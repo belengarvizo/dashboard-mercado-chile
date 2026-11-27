@@ -39,6 +39,8 @@ DECISIONES DE DISEÑO
 """
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 import streamlit as st
 
@@ -306,6 +308,45 @@ def _avisar_precio_no_contemporaneo(fila: pd.Series, valoracion) -> None:
         st.caption(f"Precio de la opción: última operación del {_hora_de(ultima.to_pydatetime())}.")
 
 
+# Volatilidad implícita que informa Yahoo: referencia del PROVEEDOR, no valor verdadero ni validación del cálculo propio.
+# Se compara solo si ambas son válidas: números finitos dentro del mismo rango que acepta el despeje de Black-Scholes.
+# Ese rango (0,1 % a 500 %) es un criterio OPERATIVO del algoritmo de FRI (límites de búsqueda del despeje), no un
+# límite financiero universal: una volatilidad fuera de él no es imposible, solo queda fuera de lo que FRI evalúa.
+VOL_VALIDA_MIN, VOL_VALIDA_MAX = bs.VOLATILIDAD_MINIMA, bs.VOLATILIDAD_MAXIMA
+CAUSAS_POSIBLES = ("la convención de tiempo al vencimiento, el precio de referencia de la opción o del subyacente, los "
+                   "dividendos, el modelo usado o que las cotizaciones no sean contemporáneas")
+
+
+def _vol_valida(v) -> float | None:
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) and VOL_VALIDA_MIN <= v <= VOL_VALIDA_MAX else None
+
+
+def comparacion_con_yahoo(vol_modelo, vol_yahoo) -> str:
+    """Texto que compara la volatilidad implícita propia con la que informa Yahoo, sin calificar la diferencia
+    ni atribuirle una causa. La diferencia se calcula con las cifras redondeadas que se muestran (27.5% − 11.2% = 16.3
+    puntos), para que el lector pueda rehacer la resta."""
+    propia, yahoo = _vol_valida(vol_modelo), _vol_valida(vol_yahoo)
+    if propia is None or yahoo is None:
+        return ("Yahoo Finance no informa una volatilidad implícita válida para este contrato (o no se pudo despejar la "
+                "propia), así que no se comparan. Se considera válida una volatilidad entre 0,1 y 500 por ciento: es el "
+                "criterio operativo del algoritmo de FRI, no un límite financiero universal.")
+    a, b = round(propia * 100, 1), round(yahoo * 100, 1)
+    diferencia = round(a - b, 1)
+    if diferencia == 0:
+        cifra = "Diferencia: 0.0 puntos porcentuales."
+    else:
+        cifra = (f"Diferencia: {abs(diferencia):.1f} puntos porcentuales ({a:.1f}% − {b:.1f}%; la propia está "
+                 f"{'por sobre' if diferencia > 0 else 'por debajo de'} la del proveedor).")
+    return (f"Referencia del proveedor: Yahoo Finance informa una volatilidad implícita de {b:.1f}% para este contrato, "
+            f"calculada con su propio método; no es un valor verdadero ni sirve para validar el cálculo de esta página. "
+            f"{cifra} Las diferencias pueden originarse en {CAUSAS_POSIBLES}; con los datos disponibles no se puede "
+            f"determinar cuál explica la de este contrato.")
+
+
 def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     st.markdown(
         "**Black-Scholes** calcula cuánto *debería* valer una opción a partir de cinco datos: el precio de hoy del "
@@ -412,10 +453,9 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if vol_implicita is not None:
         st.markdown(
             f"**Despejando al revés** — qué volatilidad hace que Black-Scholes dé exactamente el precio de mercado — "
-            f"sale una **volatilidad implícita de {vol_implicita * 100:.1f}%**. Yahoo calcula la suya propia para este "
-            f"contrato en {float(fila['impliedVolatility']) * 100:.1f}%; la diferencia es normal y viene de usar una "
-            "tasa o una convención de tiempo levemente distinta."
+            f"sale una **volatilidad implícita de {vol_implicita * 100:.1f}%**."
         )
+        st.caption(comparacion_con_yahoo(vol_implicita, fila.get("impliedVolatility")))
         if vol_realizada is not None:
             diferencia = (vol_implicita - vol_realizada) * 100
             if abs(diferencia) < 0.05:
@@ -430,8 +470,9 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     else:
         st.info(
             "No se pudo despejar una volatilidad implícita para este contrato: su precio de mercado está fuera de lo "
-            "que Black-Scholes puede explicar con una volatilidad entre 0,1% y 500% (pasa en contratos con muy poca "
-            "liquidez, donde el precio mostrado no es confiable)."
+            "que Black-Scholes puede explicar con una volatilidad entre 0,1% y 500%, el rango de búsqueda de FRI (un "
+            "criterio operativo del algoritmo, no un límite financiero universal). Pasa sobre todo en contratos con muy "
+            "poca liquidez, donde el precio mostrado no es confiable."
         )
 
     if vol_implicita is not None:
