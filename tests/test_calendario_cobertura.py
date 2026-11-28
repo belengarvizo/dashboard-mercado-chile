@@ -276,7 +276,8 @@ def test_la_politica_no_cambia_lo_que_usa_el_dashboard():
     assert list(inspect.signature(cal.proximos_eventos).parameters) == ["hoy", "dias"]
     assert inspect.signature(cal.proximos_eventos).parameters["dias"].default == 7
     assert cal.cobertura_por_tipo()["IPC"] == date(2026, 12, 7)
-    assert set(cal.INDICADOR_POR_TIPO) == {"RPM", "IPoM", "FOMC", "IPC", "IMACEC", "OPEP+"}
+    # H3-D4: se agregan las publicaciones de empleo del INE y del BLS (fuente única publicaciones_oficiales.py).
+    assert set(cal.INDICADOR_POR_TIPO) == {"RPM", "IPoM", "FOMC", "IPC", "IMACEC", "OPEP+", "EMPLEO", "EMPLEO EE.UU."}
     assert cal.CALENDARIO_VERIFICADO_AL == date(2026, 10, 1)
 
 

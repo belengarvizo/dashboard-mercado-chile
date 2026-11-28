@@ -2502,6 +2502,7 @@ ORGANISMO_EN_POR_TIPO = {
     "RPM": "Central Bank of Chile", "IPoM": "Central Bank of Chile",
     "FOMC": "US Federal Reserve", "IPC": "INE Chile",
     "IMACEC": "Central Bank of Chile", "OPEP+": "OPEC+",
+    "EMPLEO": "INE Chile", "EMPLEO EE.UU.": "US Bureau of Labor Statistics",
 }
 DESCRIPCION_EN_POR_TIPO = {
     "RPM": "Monetary Policy Meeting",
@@ -2520,6 +2521,10 @@ def _evento_en_ingles(evento) -> str:
         periodo = evento.descripcion.split("(")[-1].rstrip(")")
         nombre = "CPI release" if evento.tipo == "IPC" else "Imacec release"
         return f"{nombre} ({periodo})"
+    if evento.tipo == "EMPLEO":   # H3-D4
+        return f"National employment release (moving quarter ending {evento.periodo})"
+    if evento.tipo == "EMPLEO EE.UU.":
+        return f"US Employment Situation ({evento.periodo}; 08:30 ET)"
     return DESCRIPCION_EN_POR_TIPO.get(evento.tipo, evento.descripcion)
 
 

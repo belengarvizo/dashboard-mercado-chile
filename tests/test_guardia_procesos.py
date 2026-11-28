@@ -106,13 +106,22 @@ def test_leer_el_env_directamente_se_bloquea_por_todas_las_vias_de_python(monkey
 
 
 @esperados
-def test_tambien_se_bloquean_las_vias_que_no_pasan_por_open():
+def test_tambien_se_bloquean_las_vias_que_no_pasan_por_open(tmp_path, monkeypatch):
     """_io.open (en C) y la referencia propia que tokenize guardó al importarse (de ella dependen tokenize.open y
-    linecache). La sonda de P-2 encontró estas vías abiertas; io.FileIO sigue abierta (ver el informe)."""
+    linecache). La sonda de P-2 encontró estas vías abiertas; io.FileIO sigue abierta (ver el informe).
+
+    Si la copia de trabajo no tiene .env (por ejemplo, una copia de trabajo de git recién creada), linecache lo
+    descarta antes de abrirlo y no habría nada que bloquear: se usa un .env SINTÉTICO (sin credenciales) en una carpeta
+    temporal, agregado a las rutas protegidas solo durante esta prueba. La protección del .env real no cambia."""
     import _io
     import linecache
     import tokenize
     archivo = RAIZ / ".env"
+    if not archivo.exists():
+        archivo = tmp_path / ".env"
+        archivo.write_text("VARIABLE_SINTETICA=valor-de-prueba", encoding="utf-8")   # antes de protegerlo
+        monkeypatch.setattr(GR, "ARCHIVOS_PROTEGIDOS",
+                            GR.ARCHIVOS_PROTEGIDOS + (os.path.normcase(os.path.abspath(str(archivo))),))
     for leer in (lambda: _io.open(archivo).read(), lambda: tokenize.open(archivo).read()):
         with pytest.raises(GR.ArchivoProtegido):
             leer()

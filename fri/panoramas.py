@@ -14,12 +14,16 @@ Banco Central no se pudo confirmar en el catálogo público), así que se muestr
 from __future__ import annotations
 
 import html
+from datetime import timedelta
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import agenda_semanal as ag  # H3-D4: agenda económica semanal
 import frescura  # H3-D3: estados de frescura
+import reloj
 import renta_fija as rf
 import renta_fija_ui as rfui
 from catalogo_commodities import COMMODITIES
@@ -233,6 +237,80 @@ def panorama_macro(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
     st.markdown(f'<div class="fri-nota">Cada tarjeta muestra su fecha real y su fuente; el cambio es contra el dato anterior de la '
                 f'misma serie (diario o mensual según la serie). El análisis interpretativo («Análisis FRI») está pendiente.</div>',
                 unsafe_allow_html=True)
+    agenda_semanal(df_macro)
+
+
+# ---------------------------------------------------------------------------
+# H3-D4: agenda económica semanal (debajo del panorama y del futuro análisis de coyuntura, antes del explorador)
+# ---------------------------------------------------------------------------
+_CLASE_ESTADO = {ag.PENDIENTE: "", ag.HORA_TRANSCURRIDA: "trans", ag.FECHA_TRANSCURRIDA: "trans",
+                 ag.CONFIRMADA: "conf", ag.DATO_EN_FRI: "dato"}
+_CLAVE_AGENDA = "fri_agenda_lunes"
+
+
+def _mover_semana(dias: int | None) -> None:
+    actual = st.session_state.get(_CLAVE_AGENDA) or ag.lunes_de(reloj.hoy_santiago())
+    minimo, maximo = ag.limites_de_navegacion()
+    destino = ag.lunes_de(reloj.hoy_santiago()) if dias is None else actual + timedelta(days=dias)
+    st.session_state[_CLAVE_AGENDA] = min(max(destino, minimo), maximo)
+
+
+def _fila_agenda(f: "ag.FilaAgenda") -> str:
+    e = html.escape
+    hora = (f'<div class="fri-agenda-hora sin">{e(f.hora)}</div>' if f.hora == "Hora no publicada" else
+            f'<div class="fri-agenda-hora">{e(f.hora)}' + (f'<small>{e(f.hora_origen)}</small>' if f.hora_origen else "") + "</div>")
+    fuente = (f'<a href="{e(f.url, quote=True)}" target="_blank" rel="noopener">{e(f.fuente)}</a>' if f.url else e(f.fuente))
+    varios = f" · {e(f.fecha_texto)}" if f.fecha_texto else ""
+    clase_fecha = "conf" if f.origen_fecha == ag.FECHA_OFICIAL else "estim"
+    fecha = f'<span class="fri-agenda-est {clase_fecha}">{e(ag.TEXTO_ORIGEN[f.origen_fecha])}</span>'
+    return (f'<div class="fri-agenda-ev">{hora}<div><span class="fri-agenda-chip fri-agenda-{"cl" if f.pais == "CL" else "int"}">'
+            f'{e(f.etiqueta)}</span></div><div><div class="fri-agenda-nombre">{e(f.titulo)}{varios}</div>'
+            f'<div class="fri-agenda-meta">{e(f.institucion)} · Fuente: {fuente}</div></div>'
+            f'<div class="fri-agenda-estados">{fecha}<span class="fri-agenda-est {_CLASE_ESTADO.get(f.estado, "")}">{e(f.estado)}</span></div></div>')
+
+
+def agenda_semanal(df_macro: pd.DataFrame) -> None:
+    """Agenda de la semana (lunes a domingo, hora de Chile), con navegación limitada a la cobertura cargada."""
+    hoy = reloj.hoy_santiago()
+    lunes = st.session_state.get(_CLAVE_AGENDA) or ag.lunes_de(hoy)
+    minimo, maximo = ag.limites_de_navegacion()
+    st.markdown('<div class="fri-panel-titulo" style="margin-top:22px"><div class="t">Agenda económica de la semana</div>'
+                '<span>Hora de Chile (America/Santiago) · Chile primero</span></div>', unsafe_allow_html=True)
+    c1, c2, c3, c4 = st.columns([1.2, 3.2, 1, 1.2])
+    c1.button("◀ Semana anterior", key="fri_agenda_ant", on_click=_mover_semana, args=(-7,), disabled=lunes <= minimo)
+    c2.markdown(f'<div class="fri-agenda-semana">{html.escape(ag.texto_semana(lunes))}</div>', unsafe_allow_html=True)
+    c3.button("Semana actual", key="fri_agenda_hoy", on_click=_mover_semana, args=(None,), disabled=lunes == ag.lunes_de(hoy))
+    c4.button("Semana siguiente ▶", key="fri_agenda_sig", on_click=_mover_semana, args=(7,), disabled=lunes >= maximo)
+
+    avisos = ag.advertencias_de_cobertura(lunes, hoy)
+    incompleta = ag.cobertura_incompleta(lunes)
+    titulo = "Cobertura incompleta." if incompleta else "Cobertura."
+    st.markdown(f'<div class="fri-agenda-aviso"><b>{titulo}</b> ' + " ".join(html.escape(a) for a in avisos) + "</div>",
+                unsafe_allow_html=True)
+
+    fechas_por_serie = {}
+    if df_macro is not None and not df_macro.empty:
+        for serie in ag.SERIE_DEL_TIPO.values():
+            fechas = pd.to_datetime(df_macro.loc[df_macro["nombre"] == serie, "fecha"])
+            fechas_por_serie[serie] = set(fechas.dt.date)
+    ahora = reloj.ahora_santiago().replace(tzinfo=None)
+    por_dia = ag.filas_de_semana(lunes, ahora, fechas_por_serie)
+    if not por_dia:
+        motivo = ("Esta semana está fuera de la cobertura cargada de algunos tipos: eso NO prueba que no haya "
+                  "publicaciones programadas." if incompleta else
+                  "Ningún tipo cargado tiene eventos esta semana; eso no descarta publicaciones de tipos sin agenda "
+                  "cargada (ver advertencias).")
+        st.markdown(f'<div class="fri-agenda-vacia">Sin eventos cargados. {motivo}</div>', unsafe_allow_html=True)
+    for dia, filas in por_dia.items():
+        st.markdown(f'<div class="fri-agenda-dia"><h4>{html.escape(ag.texto_dia(dia))}</h4>'
+                    + "".join(_fila_agenda(f) for f in filas) + "</div>", unsafe_allow_html=True)
+    st.markdown('<div class="fri-nota">Fechas y horas publicadas por cada institución, salvo las rotuladas como derivadas '
+                '(IPoM, contrastado con el BCCh) o de fuente secundaria (Imacec, OPEP+); nada inventado. '
+                '«Dato disponible en FRI» exige el dato del MISMO período de esa publicación. '
+                '«Hora prevista transcurrida» no significa que el dato se publicó: solo «Dato disponible en FRI» '
+                '(la base ya lo tiene) o una confirmación registrada lo prueban. FRI no muestra expectativas de consenso '
+                'ni resultados. Las horas de EE. UU. se convierten a hora de Chile con el horario de verano de ambos '
+                'países.</div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------

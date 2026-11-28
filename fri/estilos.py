@@ -196,6 +196,29 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .fri-frescura-posible {{ color: {T['dorado']}; }}
 .fri-frescura-atrasado {{ color: {T['negativo']}; }}
 .fri-frescura-desconocida {{ color: {T['texto_3']}; font-style: italic; }}
+/* H3-D4: agenda económica semanal (Macroeconomía → Panorama general). */
+.fri-agenda-semana {{ font-family: {SERIF}; font-size: 17px; color: {T['texto']}; text-align: center; padding-top: 6px; }}
+.fri-agenda-aviso {{ background: #2a2517; border: 1px solid #5a4a2a; border-radius: 8px; padding: 9px 13px; color: #E8D9B5; font-size: 13px; margin: 8px 0 12px; line-height: 1.45; }}
+.fri-agenda-aviso b {{ color: {T['dorado']}; }}
+.fri-agenda-dia {{ border: 1px solid {T['borde']}; border-radius: 10px; background: {T['superficie']}; margin-bottom: 10px; overflow: hidden; }}
+.fri-agenda-dia h4 {{ margin: 0; padding: 8px 14px; background: {T['superficie_2']}; font-family: {SANS}; font-weight: 600; font-size: 13.5px; color: {T['texto_2']}; border-bottom: 1px solid {T['borde']}; }}
+.fri-agenda-vacia {{ border: 1px dashed {T['borde_fuerte']}; border-radius: 10px; padding: 12px 14px; color: {T['texto_3']}; font-size: 13px; margin-bottom: 10px; }}
+.fri-agenda-ev {{ display: grid; grid-template-columns: 92px 104px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid {T['borde']}; }}
+.fri-agenda-ev:first-of-type {{ border-top: none; }}
+.fri-agenda-hora {{ font-variant-numeric: tabular-nums; color: {T['texto']}; font-weight: 600; }}
+.fri-agenda-hora small {{ display: block; color: {T['texto_3']}; font-weight: 400; font-size: 11px; line-height: 1.25; }}
+.fri-agenda-hora.sin {{ color: {T['texto_3']}; font-weight: 400; font-size: 12px; }}
+.fri-agenda-chip {{ display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 11.5px; text-align: center; }}
+.fri-agenda-cl {{ background: rgba(201,171,116,.16); color: {T['dorado']}; border: 1px solid {T['dorado_suave']}; }}
+.fri-agenda-int {{ background: rgba(111,179,210,.12); color: {T['azul_dato']}; border: 1px solid #3d6f86; }}
+.fri-agenda-nombre {{ font-weight: 600; color: {T['texto']}; }}
+.fri-agenda-meta {{ color: {T['texto_3']}; font-size: 12.5px; margin-top: 2px; }}
+.fri-agenda-meta a {{ color: {T['texto_2']}; }}
+.fri-agenda-estados {{ display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }}
+.fri-agenda-est {{ font-size: 11.5px; border-radius: 999px; padding: 2px 9px; border: 1px solid {T['borde_fuerte']}; color: {T['texto_2']}; white-space: nowrap; }}
+.fri-agenda-est.conf, .fri-agenda-est.dato {{ border-color: #3f6b57; color: {T['positivo']}; }}
+.fri-agenda-est.estim, .fri-agenda-est.trans {{ border-color: #6b5a35; color: {T['dorado']}; }}
+@media (max-width: 900px) {{ .fri-agenda-ev {{ grid-template-columns: 80px 1fr; }} .fri-agenda-estados {{ justify-content: flex-start; grid-column: 1 / -1; }} }}
 .fri-enlace-clasica a {{ color: {T['texto_3']} !important; font-size: 13px; text-decoration: none !important; border-bottom: 1px dotted {T['texto_3']}; }}
 
 /* =====================================================================================================================

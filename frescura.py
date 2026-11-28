@@ -43,6 +43,7 @@ from datetime import date
 import pandas as pd
 
 import calendarios_financieros as calf
+import publicaciones_oficiales as po
 import reloj
 
 VIGENTE = "vigente"
@@ -86,21 +87,14 @@ def perfil_de_instrumento(ticker: str) -> Perfil:
 
 _BCCH = "supuesto: el BCCh publica la serie al día hábil siguiente (su calendario estadístico no pudo leerse)"
 
-# Fechas OFICIALES de publicación, consultadas el 27-11-2026. Fuera de estas fechas se usa el plazo supuesto.
-# INE, Agenda Estadística 2026 (https://www.ine.gob.cl/inicio/agendaestadistica): IPC de noviembre 2026 el 07-12-2026
-# a las 08:00; «Empleo Nacional, período septiembre – noviembre 2026» el 30-12-2026 a las 09:00. El BCCh fecha el
-# trimestre móvil con su ÚLTIMO mes (sep-nov → 01-11-2026): el 11-11-2026 la API devolvía jul-sep como 01-09-2026.
-_INE = "INE, Agenda Estadística 2026, consultada el 27-11-2026"
-_PUBLICACIONES_IPC = (("2026-11", "2026-12-07"),)
-_PUBLICACIONES_DESOCUPACION = (("2026-11", "2026-12-30"),)
-# BLS, Employment Situation (https://www.bls.gov/schedule/news_release/empsit.htm), 08:30 a.m. (la página no indica la zona).
-_BLS = "BLS, calendario de Employment Situation, consultado el 27-11-2026"
-_PUBLICACIONES_UNRATE = (
-    ("2026-10", "2026-11-06"), ("2026-11", "2026-12-04"), ("2026-12", "2027-01-08"), ("2027-01", "2027-02-05"),
-    ("2027-02", "2027-03-05"), ("2027-03", "2027-04-02"), ("2027-04", "2027-05-07"), ("2027-05", "2027-06-04"),
-    ("2027-06", "2027-07-02"), ("2027-07", "2027-08-06"), ("2027-08", "2027-09-03"), ("2027-09", "2027-10-08"),
-    ("2027-10", "2027-11-05"), ("2027-11", "2027-12-03"),
-)
+# Fechas OFICIALES de publicación: fuente única y versionada compartida con el calendario económico
+# (publicaciones_oficiales.py). Fuera de esas fechas se usa el plazo supuesto. El BCCh fecha el trimestre móvil de la
+# desocupación con su ÚLTIMO mes (sep-nov → 01-11-2026): el 11-11-2026 la API devolvía jul-sep como 01-09-2026.
+_INE = f"INE, Agenda Estadística 2026 (fuente única de fechas, versión {po.VERSION:%d-%m-%Y})"
+_PUBLICACIONES_IPC = po.como_pares("IPC")
+_PUBLICACIONES_DESOCUPACION = po.como_pares("EMPLEO_INE")
+_BLS = f"BLS, calendario de Employment Situation, 08:30 hora del Este (fuente única, versión {po.VERSION:%d-%m-%Y})"
+_PUBLICACIONES_UNRATE = po.como_pares("EMPLEO_BLS")
 
 # Series de la base (series_macro) que muestran los panoramas.
 PERFILES_DE_SERIE = {

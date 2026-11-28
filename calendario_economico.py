@@ -20,7 +20,10 @@ rompa el patrón se note en vez de pasar en silencio.
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+import publicaciones_oficiales as po
 
 CALENDARIO_VERIFICADO_AL = date(2026, 10, 1)
 
@@ -37,6 +40,27 @@ INDICADOR_POR_TIPO = {
     "IPC": {"color": "#1baf7a", "etiqueta": "IPC", "organismo": "INE Chile"},
     "IMACEC": {"color": "#eda100", "etiqueta": "IMACEC", "organismo": "Banco Central de Chile"},
     "OPEP+": {"color": "#4a3aa7", "etiqueta": "OPEP+", "organismo": "OPEC+"},
+    # H3-D4: publicaciones de empleo (fuente única: publicaciones_oficiales.py).
+    "EMPLEO": {"color": "#008300", "etiqueta": "Empleo", "organismo": "INE Chile"},
+    "EMPLEO EE.UU.": {"color": "#e34948", "etiqueta": "Empleo EE. UU.", "organismo": "Bureau of Labor Statistics (EE. UU.)"},
+}
+
+# H3-D4: institución, fuente y país de cada tipo (Chile primero en la agenda semanal). «secundaria» = la fecha no salió
+# de la institución sino de un tercero (así estaba registrada; se muestra tal cual).
+FUENTE_POR_TIPO = {
+    "RPM": ("Banco Central de Chile", "bcentral.cl · Monetary and Financial Policy calendar",
+            "https://www.bcentral.cl/en/news-and-publications/press/monetary-and-financial-policy-calendar", "CL"),
+    "IPoM": ("Banco Central de Chile", "derivado de las RPM ampliadas (bcentral.cl)",
+             "https://www.bcentral.cl/en/news-and-publications/press/monetary-and-financial-policy-calendar", "CL"),
+    "IPC": ("INE Chile", "INE, Agenda Estadística 2026", "https://www.ine.gob.cl/inicio/agendaestadistica", "CL"),
+    "IMACEC": ("Banco Central de Chile", "fuente secundaria (fxstreet.com); el BCCh no publica una lista de fechas",
+               "", "CL"),
+    "EMPLEO": ("INE Chile", "INE, Agenda Estadística 2026", "https://www.ine.gob.cl/inicio/agendaestadistica", "CL"),
+    "FOMC": ("Reserva Federal de EE. UU.", "federalreserve.gov · FOMC calendars",
+             "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "INT"),
+    "EMPLEO EE.UU.": ("Bureau of Labor Statistics (EE. UU.)", "BLS, Employment Situation schedule (Eastern Time)",
+                      "https://www.bls.gov/schedule/news_release/empsit.htm", "INT"),
+    "OPEP+": ("OPEP+", "fuente secundaria (tradingeconomics.com)", "", "INT"),
 }
 
 
@@ -48,6 +72,11 @@ class EventoCalendario:
     descripcion: str
     confirmado: bool  # False = derivado por regla, no publicado por la fuente
     hora: str = ""  # hora de Chile "HH:MM" si es un evento con hora conocida; "" si no
+    # H3-D4: hora y zona tal como las publica la fuente (la hora de Chile de arriba se calcula desde estas), y el
+    # período del dato si es una publicación de datos («AAAA-MM»).
+    hora_origen: str = ""
+    zona_origen: str = ""
+    periodo: str = ""
 
 
 # --- RPM (Banco Central de Chile) ---------------------------------------
@@ -163,23 +192,17 @@ def _fecha_ipc(anio: int, mes: int) -> date:
 
 
 # --- IPC (INE Chile) ----------------------------------------------------
-# 2026: fuente "Calendario 2026 — Indicadores de Coyuntura INE" (ine.gob.cl),
-# actualización del 10-04-2026, fila "Índice de Precios al Consumidor (IPC)".
-# Fechas oficiales, confirmadas.
-_IPC_2026_OFICIAL = [
-    (date(2026, 1, 8), "dic-25"),
-    (date(2026, 2, 6), "ene-26"),
-    (date(2026, 3, 6), "feb-26"),
-    (date(2026, 4, 8), "mar-26"),
-    (date(2026, 5, 8), "abr-26"),
-    (date(2026, 6, 8), "may-26"),
-    (date(2026, 7, 8), "jun-26"),
-    (date(2026, 8, 7), "jul-26"),
-    (date(2026, 9, 8), "ago-26"),
-    (date(2026, 10, 8), "sept-26"),
-    (date(2026, 11, 6), "oct-26"),
-    (date(2026, 12, 7), "nov-26"),
-]
+# H3-D4: las fechas viven en la fuente única versionada (publicaciones_oficiales.py), compartida con la frescura.
+# 2026: fuente "Calendario 2026 — Indicadores de Coyuntura INE" (ine.gob.cl), actualización del 10-04-2026.
+_MES_CORTO = ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"]
+
+
+def _etiqueta_periodo(periodo: str) -> str:
+    anio, mes = periodo.split("-")
+    return f"{_MES_CORTO[int(mes)]}-{anio[2:]}"
+
+
+_IPC_2026_OFICIAL = [(p.fecha, _etiqueta_periodo(p.periodo)) for p in po.de("IPC")]
 
 # 2027: el INE todavía no publicó su Agenda Estadística 2027 (verificado el
 # 01-10-2026; la publica hacia fines de año). NO se rellena con fechas
@@ -231,6 +254,23 @@ _OPEP = [
 ANIOS_CARGADOS = (2026, 2027)
 
 
+ZONA_CHILE = "America/Santiago"
+
+
+def a_hora_de_chile(fecha: date, hora: time, zona: str) -> datetime:
+    """El instante de una hora publicada en `zona`, expresado en America/Santiago (horario de verano de ambas zonas)."""
+    return datetime.combine(fecha, hora, tzinfo=ZoneInfo(zona)).astimezone(ZoneInfo(ZONA_CHILE))
+
+
+def _evento_de_publicacion(p, tipo: str, descripcion: str) -> EventoCalendario:
+    """Evento de la agenda desde una publicación oficial: fecha y hora EN CHILE, conservando la hora de origen."""
+    if p.hora is None:
+        return EventoCalendario(p.fecha, p.fecha, tipo, descripcion, True, zona_origen=p.zona, periodo=p.periodo)
+    chile = a_hora_de_chile(p.fecha, p.hora, p.zona)
+    return EventoCalendario(chile.date(), chile.date(), tipo, descripcion, True, hora=chile.strftime("%H:%M"),
+                            hora_origen=p.hora.strftime("%H:%M"), zona_origen=p.zona, periodo=p.periodo)
+
+
 def _construir_eventos() -> list[EventoCalendario]:
     eventos = []
 
@@ -255,10 +295,14 @@ def _construir_eventos() -> list[EventoCalendario]:
                 inicio, fin, "FOMC", "Reunión del FOMC (decisión de tasas Fed)", True,
             ))
 
-    for fecha, periodo in _IPC_2026_OFICIAL:
-        eventos.append(EventoCalendario(
-            fecha, fecha, "IPC", f"Publicación IPC ({periodo})", True, hora=_HORA_IPC,
-        ))
+    for p in po.de("IPC"):
+        eventos.append(_evento_de_publicacion(p, "IPC", f"Publicación IPC ({_etiqueta_periodo(p.periodo)})"))
+    for p in po.de("EMPLEO_INE"):
+        eventos.append(_evento_de_publicacion(
+            p, "EMPLEO", f"Publicación Empleo Nacional (trimestre móvil terminado en {_etiqueta_periodo(p.periodo)})"))
+    for p in po.de("EMPLEO_BLS"):
+        eventos.append(_evento_de_publicacion(
+            p, "EMPLEO EE.UU.", f"Publicación Employment Situation de EE. UU. ({_etiqueta_periodo(p.periodo)})"))
 
     for fecha, periodo in _IMACEC_OFICIAL:
         eventos.append(EventoCalendario(
