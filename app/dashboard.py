@@ -66,6 +66,7 @@ import diferencial_bcp_bcu as dif_bcp_bcu
 import fri.interfaz as fri_ui  # interfaz FRI (FRI_INTERFAZ=fri); por defecto, la clásica
 import calendarios_financieros as calf  # H3-D1: sesiones por calendario y umbral único de atraso
 import politica_fuentes as pf  # M-Y1: sin autorización, no se leen ni se muestran datos de Yahoo Finance
+import capm_chile  # H3-B: CAPM en pesos (Damodaran julio 2026, ECH en CLP como proxy)
 import reloj  # H3-D2: reloj centralizado (America/Santiago)
 from market_data import (
     calcular_resumen_mercado,
@@ -423,57 +424,52 @@ def calcular_serie_inflacion_breakeven(df_macro: pd.DataFrame) -> pd.Series:
 
 
 @st.cache_data(ttl=3600)
-def calcular_crp_y_prima_mercado(df_macro: pd.DataFrame, df_acciones: pd.DataFrame) -> dict:
-    """Tasa libre de riesgo local de corto plazo (PDBC, la base del CAPM),
-    tasa libre de riesgo EEUU a 10 años (UST10), tasa del bono BCCh en pesos
-    (BCP) a 10 años (mismo plazo que UST10, usada solo para el CRP — no
-    reemplaza a PDBC como Rf del CAPM), spread BCP10-UST10 como proxy de
-    prima de riesgo país (CRP, enfoque Damodaran, no EMBI+, ahora plazo
-    contra plazo), y prima de mercado local (retorno histórico anualizado
-    del proxy del IPSA menos PDBC). Todo en puntos porcentuales, reutilizando
-    series que ya están en la BD."""
+def calcular_insumos_capm(df_macro: pd.DataFrame, df_acciones: pd.DataFrame) -> dict:
+    """H3-B: insumos del CAPM en pesos (capm_chile.py). Rf_CLP = BCP10 − spread soberano (Damodaran, misma versión que
+    la prima), el ETF proxy ECH convertido a CLP con el dólar observado por fecha de transacción, la PDBC histórica
+    (excesos de retorno por intervalo) y la PDBC vigente (solo para Sharpe/Treynor, que no cambian de definición).
+    Ya no se calcula BCP10 − UST10 como «prima de riesgo país» ni una prima de mercado histórica."""
     df_macro = df_macro.assign(fecha=pd.to_datetime(df_macro["fecha"]))
 
-    pdbc = (
-        df_macro[df_macro["nombre"] == "Tasa libre de riesgo CLP (PDBC 14 días)"]
-        .sort_values("fecha")["valor"]
-    )
-    ust10 = (
-        df_macro[df_macro["nombre"] == "Bono del Tesoro de EEUU a 10 años (UST10Y)"]
-        .sort_values("fecha")["valor"]
-    )
-    bcp10 = (
-        df_macro[df_macro["nombre"] == "Bono BCCh en pesos (BCP) a 10 años - tasa mercado secundario"]
-        .sort_values("fecha")["valor"]
-    )
-    rf_cl = float(pdbc.iloc[-1]) if len(pdbc) else None
-    rf_ust = float(ust10.iloc[-1]) if len(ust10) else None
-    rf_cl_10y = float(bcp10.iloc[-1]) if len(bcp10) else None
-    crp = (rf_cl_10y - rf_ust) if rf_cl_10y is not None and rf_ust is not None else None
+    def _serie(nombre):
+        return df_macro[df_macro["nombre"] == nombre].sort_values("fecha").set_index("fecha")["valor"].astype(float)
 
+    pdbc = _serie(capm_chile.NOMBRE_PDBC)
     df_acciones = df_acciones.assign(fecha=pd.to_datetime(df_acciones["fecha"]))
-    datos_proxy = (
-        df_acciones[df_acciones["ticker"] == TICKER_PROXY_IPSA]
-        .sort_values("fecha")
-        .set_index("fecha")
-    )
-    retornos_proxy_reales = calcular_retornos_reales(datos_proxy["precio_cierre"], datos_proxy["volumen"]).dropna()
-    retorno_anual_mercado = (
-        retornos_proxy_reales.mean() * 252 * 100 if len(retornos_proxy_reales) >= 30 else None
-    )
-    prima_mercado_local = (
-        retorno_anual_mercado - rf_cl
-        if retorno_anual_mercado is not None and rf_cl is not None
-        else None
-    )
-
+    ech = df_acciones[df_acciones["ticker"] == capm_chile.TICKER_ETF_PROXY].sort_values("fecha").set_index("fecha")
+    mercado_clp = capm_chile.etf_en_clp(ech["precio_cierre"].astype(float), ech["volumen"], _serie(capm_chile.NOMBRE_OBSERVADO))
     return {
-        "rf_cl": rf_cl,
-        "rf_ust": rf_ust,
-        "rf_cl_10y": rf_cl_10y,
-        "crp": crp,
-        "prima_mercado_local": prima_mercado_local,
+        "rf_cl": float(pdbc.iloc[-1]) if len(pdbc) else None,
+        "tasa_libre_clp": capm_chile.tasa_libre_clp(_serie(capm_chile.NOMBRE_BCP10)),
+        "pdbc": pdbc,
+        "mercado_clp": mercado_clp,
+        "ech_usd": ech["precio_cierre"].astype(float),
+        "historica": capm_chile.rentabilidad_historica_anual_pct(mercado_clp, capm_chile.PRINCIPAL.anios),
     }
+
+
+@st.cache_data(ttl=3600)
+def calcular_comparacion_betas_ipsa(df_acciones: pd.DataFrame, df_macro: pd.DataFrame) -> pd.DataFrame:
+    """H3-B: Beta MCO de cada acción del IPSA con la especificación principal, las alternativas y el método anterior
+    (diaria 1 año contra ECH en USD), para comparar antes/después. La última fila es la mediana."""
+    insumos = calcular_insumos_capm(df_macro, df_acciones)
+    df_acciones = df_acciones.assign(fecha=pd.to_datetime(df_acciones["fecha"]))
+    filas = []
+    for ticker in TICKERS_IPSA:
+        datos = df_acciones[df_acciones["ticker"] == ticker].sort_values("fecha").set_index("fecha")
+        if len(datos) < 2:
+            continue
+        precio = datos["precio_cierre"].astype(float)
+        fila = {"Ticker": ticker.replace(".SN", ""),
+                "Anterior (diaria 1 año, ECH USD)": capm_chile.beta_metodo_anterior(precio, insumos["ech_usd"])}
+        for esp in (capm_chile.PRINCIPAL,) + capm_chile.ALTERNATIVAS:
+            reg = capm_chile.estimar(precio, datos["volumen"], insumos["mercado_clp"], insumos["pdbc"], esp)
+            fila[esp.nombre] = reg.beta if reg is not None else None
+        filas.append(fila)
+    tabla = pd.DataFrame(filas).set_index("Ticker").astype(float).round(3)
+    if not tabla.empty:
+        tabla.loc["Mediana"] = tabla.median(numeric_only=True).round(3)
+    return tabla
 
 
 def _mostrar_banner_apagon(df_precios: pd.DataFrame, tickers: list, nombre_universo: str) -> None:
@@ -577,7 +573,7 @@ def _renderizar_heatmap_con_tooltips(
     minmax_secuencial = {
         col: (df_resumen[col].min(), df_resumen[col].max()) for col in columnas_secuenciales
     }
-    columnas_mostradas = [c for c in df_resumen.columns if c != "_atrasado_bool"]
+    columnas_mostradas = [c for c in df_resumen.columns if not c.startswith("_")]  # H3-B: columnas internas
 
     filas_html = []
     for ticker, fila in df_resumen.iterrows():
@@ -652,10 +648,10 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
     )
     retornos_proxy = proxy.pct_change()
 
-    capm_insumos = calcular_crp_y_prima_mercado(df_macro, df_todas)
-    rf_cl = capm_insumos["rf_cl"]
-    crp = capm_insumos["crp"]
-    prima_mercado_local = capm_insumos["prima_mercado_local"]
+    capm_insumos = calcular_insumos_capm(df_macro, df_todas)
+    rf_cl = capm_insumos["rf_cl"]                     # PDBC vigente: solo Sharpe y Treynor (definición sin cambios)
+    tasa_clp = capm_insumos["tasa_libre_clp"]
+    rf_clp = tasa_clp["rf_clp"] if tasa_clp else None
 
     filas = []
     for ticker in TICKERS_IPSA:
@@ -670,7 +666,16 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
         fecha_ultima = serie.index[-1]
         cambios = calcular_cambios_periodo(serie)
 
-        # Beta: regresión (cov/var) de retornos diarios del último año vs el proxy del IPSA.
+        # H3-B: β y α de Jensen = MCO de excesos de retorno SEMANALES de 2 años (misma moneda, CLP) sobre el ETF proxy
+        # ECH convertido a pesos (capm_chile.py). Estimación provisional: ECH no es el IPSA oficial.
+        datos_ticker = df_todas[df_todas["ticker"] == ticker].sort_values("fecha").set_index("fecha")
+        regresion = capm_chile.estimar(
+            datos_ticker["precio_cierre"].astype(float), datos_ticker["volumen"], capm_insumos["mercado_clp"], capm_insumos["pdbc"],
+        )
+        beta = regresion.beta if regresion is not None else None
+        alfa_anual = capm_chile.alfa_anual_pct(regresion)
+
+        # Ventana de un año de la versión anterior: SOLO para el retorno realizado de Sharpe y Treynor (sin cambios).
         un_anio_atras = fecha_ultima - pd.Timedelta(days=365)
         retornos_ticker = serie.pct_change()
         conjunto = pd.concat(
@@ -680,11 +685,6 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
             ],
             axis=1, join="inner", keys=["ticker", "mercado"],
         ).dropna()
-        beta = (
-            conjunto["mercado"].cov(conjunto["ticker"]) / conjunto["mercado"].var()
-            if len(conjunto) >= 30 and conjunto["mercado"].var() > 0
-            else None
-        )
 
         # Fecha del último dato "real": Yahoo Finance suele repetir el mismo
         # precio de cierre por varias semanas para tickers .SN antes de
@@ -711,29 +711,12 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
             else None
         )
 
-        # Costo de capital CAPM: versión local, y ajustada sumando el spread
-        # PDBC-UST10 como proxy de prima de riesgo país (ver nota metodológica
-        # en el dashboard sobre por qué se muestran ambas).
-        if beta is not None and rf_cl is not None and prima_mercado_local is not None:
-            capm_local = rf_cl + beta * prima_mercado_local
-            capm_crp = capm_local + crp if crp is not None else None
-        else:
-            capm_local = None
-            capm_crp = None
+        # H3-B: Ke = Rf_CLP + β × ERP_Chile (Damodaran). El riesgo país va una sola vez, dentro de ERP_Chile.
+        ke_capm = capm_chile.ke(rf_clp, beta)
 
-        # Alpha de Jensen (simplificado, sin la segunda etapa cross-sectional
-        # del APT/CAPM académico): compara el retorno REALIZADO del último
-        # año contra el mínimo que el CAPM decía que debía rendir dado su
-        # riesgo. Usa la misma ventana de retornos diarios ("conjunto") que
-        # Beta, para que ambos números describan el mismo período.
         retorno_real_1y = (
             ((1 + conjunto["ticker"]).prod() - 1) * 100
             if len(conjunto) >= 30
-            else None
-        )
-        alpha = (
-            retorno_real_1y - capm_local
-            if retorno_real_1y is not None and capm_local is not None
             else None
         )
 
@@ -750,15 +733,9 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
             if exceso_retorno is not None and volatilidad_anualizada not in (None, 0)
             else None
         )
-        treynor = (
-            exceso_retorno / beta
-            if exceso_retorno is not None and beta not in (None, 0)
-            else None
-        )
-
-        # Beta ajustada (Blume): tira la beta cruda hacia 1 (el beta "promedio
-        # de mercado" de largo plazo), un ajuste estándar y simple.
-        beta_ajustada = (2 / 3) * beta + (1 / 3) * 1 if beta is not None else None
+        # H3-B: Treynor con los MISMOS intervalos, moneda y tasa libre que la beta; «no interpretable» si la beta es
+        # negativa, cercana a cero (IC 95 % incluye el 0) o no estimable.
+        treynor, _motivo_treynor = capm_chile.treynor_pct(regresion)
 
         filas.append({
             "Ticker": ticker.replace(".SN", ""),
@@ -766,17 +743,17 @@ def calcular_resumen_ipsa(df_todas: pd.DataFrame, df_macro: pd.DataFrame, hoy: p
             "1W %": cambios["1W %"],
             "1M %": cambios["1M %"],
             "YTD %": cambios["YTD %"],
-            "Beta": beta,
-            "Beta ajustada": beta_ajustada,
+            "Beta MCO": beta,
+            "Beta Blume": regresion.beta_blume if regresion is not None else None,
             "Volatilidad anualizada (%)": volatilidad_anualizada,
-            "CAPM local (%)": capm_local,
-            "CAPM + CRP (%)": capm_crp,
+            "Ke CAPM (%)": ke_capm,
             "Sharpe": sharpe,
             "Treynor (%)": treynor,
-            "Alpha (%)": alpha,
+            "Alfa Jensen (%, anual)": alfa_anual[0] if alfa_anual else None,
             "Última actualización": ultima_fecha_real.strftime("%Y-%m-%d"),
             "Atraso": _texto_atraso(atrasado, dias_habiles_atraso, conteo_atraso.aproximado),
             "_atrasado_bool": atrasado,
+            "_regresion": regresion,
         })
 
     return pd.DataFrame(filas).set_index("Ticker")
@@ -3405,50 +3382,45 @@ if _seccion == "Acciones IPSA":
 
         df_macro = cargar_series_macro()
         df_resumen = calcular_resumen_ipsa(df_acciones, df_macro, _hoy_normalizado())
-        capm_insumos = calcular_crp_y_prima_mercado(df_macro, df_acciones)
+        capm_insumos = calcular_insumos_capm(df_macro, df_acciones)
 
         columnas_pct = ["1D %", "1W %", "1M %", "YTD %"]
-        columnas_capm = ["CAPM local (%)", "CAPM + CRP (%)"]
 
         formato = {col: "{:+.2f}%" for col in columnas_pct}
-        formato["Beta"] = "{:.2f}"
-        formato["Beta ajustada"] = "{:.2f}"
+        formato["Beta MCO"] = "{:.2f}"
+        formato["Beta Blume"] = "{:.2f}"
         formato["Volatilidad anualizada (%)"] = "{:.2f}%"
-        formato["CAPM local (%)"] = "{:.2f}%"
-        formato["CAPM + CRP (%)"] = "{:.2f}%"
+        formato["Ke CAPM (%)"] = "{:.2f}%"
         formato["Sharpe"] = "{:.2f}"
         formato["Treynor (%)"] = "{:+.2f}%"
-        formato["Alpha (%)"] = "{:+.2f}%"
+        formato["Alfa Jensen (%, anual)"] = "{:+.2f}%"
+        rf_clp_ipsa = capm_insumos["tasa_libre_clp"]["rf_clp"] if capm_insumos["tasa_libre_clp"] else None
 
         def _tooltip_ipsa(ticker: str, fila: pd.Series) -> str:
-            beta = fila["Beta"] if pd.notna(fila["Beta"]) else None
-            beta_ajustada = fila["Beta ajustada"] if pd.notna(fila["Beta ajustada"]) else None
-            capm_local_valor = fila["CAPM local (%)"] if pd.notna(fila["CAPM local (%)"]) else None
+            regresion = fila["_regresion"] if isinstance(fila["_regresion"], capm_chile.Regresion) else None
+            beta = regresion.beta if regresion is not None else None
             return _armar_tooltip([
                 f"<b>{nombre_completo(ticker)}</b>",
                 explicacion_rendimiento(fila["1M %"] if pd.notna(fila["1M %"]) else None),
-                explicacion_beta(beta, beta_ajustada),
-                explicacion_capm(
-                    capm_local_valor,
-                    fila["CAPM + CRP (%)"] if pd.notna(fila["CAPM + CRP (%)"]) else None,
-                ),
+                capm_chile.texto_beta(regresion),
+                capm_chile.texto_ke(fila["Ke CAPM (%)"] if pd.notna(fila["Ke CAPM (%)"]) else None, rf_clp_ipsa, beta),
                 explicacion_volatilidad(
                     fila["Volatilidad anualizada (%)"] if pd.notna(fila["Volatilidad anualizada (%)"]) else None
                 ),
                 explicacion_sharpe(fila["Sharpe"] if pd.notna(fila["Sharpe"]) else None),
-                explicacion_treynor(fila["Treynor (%)"] if pd.notna(fila["Treynor (%)"]) else None),
-                explicacion_alfa(
-                    fila["Alpha (%)"] if pd.notna(fila["Alpha (%)"]) else None,
-                    (capm_local_valor + fila["Alpha (%)"]) if capm_local_valor is not None and pd.notna(fila["Alpha (%)"]) else None,
-                    capm_local_valor,
-                ),
+                capm_chile.texto_treynor(*capm_chile.treynor_pct(regresion)),
+                capm_chile.texto_alfa(capm_chile.alfa_anual_pct(regresion)),
                 explicacion_atribucion(beta),
             ])
 
+        st.warning(capm_chile.ROTULO_PROVISIONAL)
+        if capm_chile.version_superada(_hoy_normalizado()):
+            st.warning(f"La versión de Damodaran usada ({capm_chile.DAMODARAN.version}) tiene más de "
+                       f"{capm_chile.MESES_DE_VIGENCIA_DAMODARAN} meses: puede estar superada. Revisa la actualización vigente.")
         st.markdown(
             _renderizar_heatmap_con_tooltips(
                 df_resumen, columnas_pct,
-                ["Volatilidad anualizada (%)", "Sharpe", "Treynor (%)", "Alpha (%)"] + columnas_capm,
+                ["Volatilidad anualizada (%)", "Sharpe", "Treynor (%)", "Alfa Jensen (%, anual)", "Ke CAPM (%)"],
                 formato, _tooltip_ipsa,
             ),
             unsafe_allow_html=True,
@@ -3456,57 +3428,53 @@ if _seccion == "Acciones IPSA":
         st.caption(
             "Volatilidad anualizada: rolling 21 días hábiles de retornos diarios × √252, "
             "excluyendo días de precio congelado (mismo criterio que \"Atraso\"). "
-            "Beta calculado sobre retornos diarios del último año, respecto al ETF ECH "
-            "(proxy del IPSA — el índice no tiene ticker propio en Yahoo Finance). "
-            "\"Beta ajustada\" = (2/3) × Beta + (1/3) × 1 (ajuste tipo Blume): tira la beta "
-            "cruda hacia 1, el valor \"promedio de mercado\" de largo plazo, para corregir "
-            "el sesgo de que betas históricas muy altas o muy bajas tienden a acercarse a 1 "
-            "en períodos futuros. "
+            "\"Beta MCO\": regresión de excesos de retorno SEMANALES de 2 años (en pesos) sobre el ETF ECH convertido a "
+            "pesos con el dólar observado — un proxy del mercado chileno, no el IPSA oficial (el índice no tiene una serie "
+            "diaria verificada en la base). \"Beta Blume\" = (2/3) × Beta MCO + (1/3): estimación complementaria, no "
+            "reemplaza a la MCO. \"Ke CAPM\" = Rf en pesos + Beta MCO × prima de Chile (ver nota). "
             "La columna \"Atraso\" muestra \"Precio congelado — N días hábiles\" cuando Yahoo "
             "Finance no refrescó el precio de ese ticker hace más de 5 días hábiles (contados "
             "desde la última fecha con cambio real de precio) — el % de cambio mostrado no es "
             "confiable en ese caso. Mientras el calendario de la bolsa no esté verificado, los días "
             "hábiles se cuentan de lunes a viernes y el número se rotula como aproximado («aprox.»). "
             "\"Sharpe\" = (retorno realizado del último año − Rf) / volatilidad: retorno extra "
-            "por unidad de riesgo TOTAL. \"Treynor\" = (retorno realizado − Rf) / Beta: retorno "
-            "extra por unidad de riesgo NO diversificable, asumiendo que el resto ya se "
-            "diversificó teniendo otras acciones. "
-            "\"Alpha\" (Jensen, simplificado): retorno realizado del último año menos el mínimo "
-            "que el CAPM exigía dado el riesgo de esa acción — no es la versión académica "
-            "completa (le falta la segunda etapa que estima el precio de riesgo de cada factor), "
-            "así que describe lo que ya pasó, no predice lo que va a pasar. "
-            "Pasa el mouse sobre el nombre de cada ticker para ver el "
-            "nombre completo de la empresa y una explicación en simple de su rendimiento "
-            "reciente, Beta, CAPM, volatilidad, Sharpe, Treynor, Alpha, y su relación con el "
-            "modelo de atribución multi-factor (pestaña \"Atribución IPSA\") — con los números "
-            "reales de esa fila."
+            "por unidad de riesgo TOTAL (Rf = PDBC 14 días vigente; sin cambios). \"Treynor\" = exceso de retorno "
+            "anual medio de las MISMAS semanas de la beta (en pesos, PDBC de cada semana) / Beta MCO; vacío cuando "
+            "no es interpretable (beta negativa, con IC 95 % que incluye el cero o no estimable). "
+            "\"Alfa Jensen\": intercepto de la regresión de excesos de retorno realizados (mismas semanas, misma moneda, "
+            "PDBC de cada semana), anualizado × 52 sin capitalizar; describe el pasado, no predice. "
+            "Pasa el mouse sobre el nombre de cada ticker para ver el detalle de su regresión."
         )
 
-        if capm_insumos["rf_cl"] is not None:
-            spread_texto = (
-                f"spread BCP10−UST10 = {capm_insumos['crp']:+.2f} pp (proxy de CRP)"
-                if capm_insumos["crp"] is not None
-                else "spread BCP10−UST10 no disponible"
-            )
-            st.info(
-                f"**Nota metodológica — CAPM y prima de riesgo país (CRP).** "
-                f"Rf local para el CAPM base (PDBC 14 días) = {capm_insumos['rf_cl']:.2f}%. "
-                f"Para el CRP se compara **plazo contra plazo**: bono BCCh en pesos (BCP) a "
-                f"10 años = {capm_insumos['rf_cl_10y']:.2f}% vs. UST10Y = "
-                f"{capm_insumos['rf_ust']:.2f}%, {spread_texto}. La tasa a 10 años se usa "
-                "únicamente para el CRP — el CAPM base sigue usando PDBC como tasa libre de "
-                "riesgo de corto plazo, sin mezclarlas. "
-                f"Prima de mercado local = {capm_insumos['prima_mercado_local']:.2f} pp "
-                "(retorno histórico anualizado del proxy del IPSA menos PDBC). "
-                "**CAPM local** = Rf local (PDBC) + Beta × prima de mercado local. "
-                "**CAPM + CRP** = CAPM local + el spread BCP10-UST10. Se muestran ambas "
-                "versiones a propósito: sumar el spread completo puede implicar un "
-                "**doble conteo** del riesgo país, ya que el Beta y la Rf locales ya "
-                "capturan parte de ese riesgo implícitamente (el mercado chileno se mueve "
-                "distinto a EEUU en parte *por* el riesgo país). Este spread es una "
-                "**aproximación al estilo Damodaran**, no el EMBI+ oficial (que requiere una "
-                "fuente de datos de pago que este dashboard no tiene)."
-            )
+        with st.expander("Estadísticas de la regresión (beta y alfa)"):
+            filas_est = []
+            for ticker, fila in df_resumen.iterrows():
+                reg = fila["_regresion"] if isinstance(fila["_regresion"], capm_chile.Regresion) else None
+                alfa = capm_chile.alfa_anual_pct(reg)
+                filas_est.append({
+                    "Ticker": ticker,
+                    "n (semanas)": reg.n if reg else None,
+                    "Desde": reg.inicio.strftime("%d-%m-%Y") if reg else "No disponible",
+                    "Hasta": reg.fin.strftime("%d-%m-%Y") if reg else "No disponible",
+                    "Beta MCO": round(reg.beta, 3) if reg else None,
+                    "EE beta": round(reg.ee_beta, 3) if reg else None,
+                    "IC 95 % beta": f"{reg.ic_beta[0]:.2f} a {reg.ic_beta[1]:.2f}" if reg else "No disponible",
+                    "R²": round(reg.r2, 3) if reg else None,
+                    "Beta Blume": round(reg.beta_blume, 3) if reg else None,
+                    "Alfa anual (%)": round(alfa[0], 2) if alfa else None,
+                    "EE alfa anual": round(alfa[1], 2) if alfa else None,
+                })
+            st.dataframe(pd.DataFrame(filas_est).set_index("Ticker"), use_container_width=True)
+            st.caption("Intervalo de confianza del 95 % con t de Student (n − 2 grados de libertad) y errores estándar "
+                       "clásicos de MCO. Celdas vacías: sin intervalos suficientes (no se rellenan precios).")
+
+        with st.expander("Comparación de especificaciones y con el método anterior"):
+            st.dataframe(calcular_comparacion_betas_ipsa(df_acciones, df_macro), use_container_width=True)
+            st.caption("Cada columna es la Beta MCO de la misma acción con otra frecuencia u horizonte (excesos de retorno "
+                       "en pesos contra ECH en pesos). «Anterior» reproduce el método reemplazado: retornos diarios de 1 "
+                       "año de la acción en pesos contra ECH en dólares. Vacío = cobertura insuficiente.")
+
+        st.info(capm_chile.nota_metodologica(capm_insumos))
 
     except Exception as e:
         st.error(f"No se pudieron cargar los precios de acciones: {e}")

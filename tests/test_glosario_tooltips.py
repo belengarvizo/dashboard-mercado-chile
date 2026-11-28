@@ -74,7 +74,7 @@ def _correr_app(seccion: str):
 def _tabla_por_marcador(at, marcador_columna: str) -> tuple[str, pd.DataFrame]:
     """Devuelve (html_crudo, dataframe_parseado) de la tabla de heatmap
     que tiene la columna dada (para distinguir IPSA de Dow Jones:
-    IPSA tiene 'CAPM local (%)', Dow Jones tiene 'CAPM (%)' a secas)."""
+    IPSA tiene 'Ke CAPM (%)' desde H3-B, Dow Jones tiene 'CAPM (%)' a secas)."""
     for elem in at.markdown:
         html = elem.value
         if "glosario-tooltip" in html and f">{marcador_columna}<" in html:
@@ -84,11 +84,12 @@ def _tabla_por_marcador(at, marcador_columna: str) -> tuple[str, pd.DataFrame]:
 
 def test_heatmap_ipsa_completo_con_tooltips_y_atribucion():
     at = _correr_app(SECCION_IPSA)
-    html_ipsa, df_ipsa = _tabla_por_marcador(at, "CAPM local (%)")
+    html_ipsa, df_ipsa = _tabla_por_marcador(at, "Ke CAPM (%)")
 
+    assert "CAPM + CRP (%)" not in df_ipsa.columns and "_regresion" not in df_ipsa.columns   # H3-B
     assert len(df_ipsa) == 30, f"El heatmap IPSA deberia tener 30 acciones, tiene {len(df_ipsa)}"
-    for columna in ["1D %", "1W %", "1M %", "YTD %", "Beta", "Beta ajustada",
-                     "Volatilidad anualizada (%)", "CAPM local (%)", "CAPM + CRP (%)",
+    for columna in ["1D %", "1W %", "1M %", "YTD %", "Beta MCO", "Beta Blume",
+                     "Volatilidad anualizada (%)", "Ke CAPM (%)", "Alfa Jensen (%, anual)",
                      "Última actualización", "Atraso"]:
         assert columna in df_ipsa.columns, f"Falta la columna '{columna}' en el heatmap IPSA"
 
@@ -108,16 +109,16 @@ def test_heatmap_ipsa_completo_con_tooltips_y_atribucion():
     for ticker in ["LTM", "SQM-B", "CHILE", "FALABELLA", "COPEC"]:
         fila = df_ipsa.loc[ticker]
         contenido = tooltip_html_de_ticker(html_ipsa, ticker)
-        beta_valor = float(fila["Beta"])
-        capm_valor = float(fila["CAPM local (%)"].rstrip("%"))
         sharpe_valor = float(fila["Sharpe"])
         treynor_valor = float(fila["Treynor (%)"].rstrip("%"))
-        alpha_valor = float(fila["Alpha (%)"].rstrip("%"))
-        assert f"Beta = {beta_valor:.2f}" in contenido, f"{ticker}: Beta del tooltip no coincide con la fila"
-        assert f"CAPM = {capm_valor:.2f}%" in contenido, f"{ticker}: CAPM del tooltip no coincide con la fila"
         assert f"Sharpe = {sharpe_valor:.2f}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
         assert f"Treynor = {treynor_valor:+.2f}%" in contenido, f"{ticker}: Treynor del tooltip no coincide con la fila"
-        assert f"Alpha = {alpha_valor:+.2f}%" in contenido, f"{ticker}: Alpha del tooltip no coincide con la fila"
+        if fila["Beta MCO"] != "—":                               # H3-B: β, Ke y α de la regresión, o «No disponible»
+            assert f"Beta MCO = {float(fila['Beta MCO']):.2f}" in contenido, f"{ticker}: Beta del tooltip no coincide"
+            assert f"Ke CAPM = {float(fila['Ke CAPM (%)'].rstrip('%')):.2f}%" in contenido, f"{ticker}: Ke no coincide"
+            assert f"Alfa de Jensen = {float(fila['Alfa Jensen (%, anual)'].rstrip('%')):+.2f}%" in contenido, f"{ticker}: alfa no coincide"
+        else:
+            assert "Beta no disponible" in contenido
 
     # El heatmap debe pintar CADA fila con exactamente uno de los dos
     # estilos: gradiente de color (fila al dia) o grisado de "Atraso"
@@ -168,7 +169,7 @@ def test_heatmap_dow_jones_completo_con_tooltips_sin_atribucion():
 def test_tooltips_no_mencionan_lo_explicitamente_excluido():
     """Ni expectativas/consenso de analistas ni atribucion de noticias
     especifica por accion — ambas fuera de alcance a pedido explicito."""
-    html_ipsa, _ = _tabla_por_marcador(_correr_app(SECCION_IPSA), "CAPM local (%)")
+    html_ipsa, _ = _tabla_por_marcador(_correr_app(SECCION_IPSA), "Ke CAPM (%)")
     html_dow, _ = _tabla_por_marcador(_correr_app(SECCION_DOW), "CAPM (%)")
 
     for html, nombre in [(html_ipsa, "IPSA"), (html_dow, "Dow Jones")]:
