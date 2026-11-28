@@ -141,6 +141,10 @@ def estado(e, ahora_chile: datetime, fechas_por_serie: dict[str, set] | None = N
     return HORA_TRANSCURRIDA if ahora_chile >= previsto else PENDIENTE
 
 
+def _hace(dias: int) -> str:
+    return "hoy" if dias == 0 else f"hace {dias} día" + ("" if dias == 1 else "s")
+
+
 def advertencias_de_cobertura(lunes: date, hoy: date) -> list[str]:
     """Qué no cubre el calendario en esa semana, y qué tan antiguas son las verificaciones."""
     domingo = lunes + timedelta(days=6)
@@ -160,8 +164,8 @@ def advertencias_de_cobertura(lunes: date, hoy: date) -> list[str]:
     avisos.append("Imacec y OPEP+ no tienen una agenda oficial cargada (fechas sueltas de fuentes secundarias).")
     dias_reuniones = (hoy - cal.CALENDARIO_VERIFICADO_AL).days
     dias_publicaciones = (hoy - po.VERSION).days
-    avisos.append(f"Reuniones (RPM, FOMC) verificadas al {cal.CALENDARIO_VERIFICADO_AL:%d-%m-%Y} (hace {dias_reuniones} días); "
-                  f"fechas de publicación (IPC, empleo) verificadas al {po.VERSION:%d-%m-%Y} (hace {dias_publicaciones} días).")
+    avisos.append(f"Reuniones (RPM, FOMC) verificadas al {cal.CALENDARIO_VERIFICADO_AL:%d-%m-%Y} ({_hace(dias_reuniones)}); "
+                  f"fechas de publicación (IPC, empleo) verificadas al {po.VERSION:%d-%m-%Y} ({_hace(dias_publicaciones)}).")
     return avisos
 
 

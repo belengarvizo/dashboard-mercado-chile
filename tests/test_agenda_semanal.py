@@ -139,7 +139,8 @@ def test_semana_fuera_de_cobertura_se_marca_incompleta():
     assert ag.cobertura_incompleta(lunes)
     assert any("IPC: sin fechas cargadas" in a for a in ag.advertencias_de_cobertura(lunes, date(2027, 3, 1)))
     avisos = " ".join(ag.advertencias_de_cobertura(date(2026, 11, 23), date(2026, 11, 27)))
-    assert "hace 57 días" in avisos and "hace 0 días" in avisos and "Imacec y OPEP+" in avisos
+    assert "hace 57 días" in avisos and "verificadas al 27-11-2026 (hoy)" in avisos and "Imacec y OPEP+" in avisos
+    assert "(hace 1 día)" in " ".join(ag.advertencias_de_cobertura(date(2026, 11, 23), date(2026, 11, 28)))
 
 
 def test_chile_primero_dentro_del_dia():
