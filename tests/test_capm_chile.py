@@ -276,7 +276,10 @@ def test_spread_por_clasificacion_no_de_mercado_y_permiso_pendiente():
     assert "ESTIMADO POR CLASIFICACIÓN" in nota and "no un spread de mercado de Chile observado diariamente" in nota
     assert "OPERACIONES de d" in nota and "PUBLICA el día hábil siguiente" in nota and "no un tipo al cierre de ECH" in nota
     assert "base 360" in nota and "no robustos" in nota and "mínimo 52 semanas" in nota
-    assert "PENDIENTE de validar antes de publicar" in D.permisos
+    assert "Rules on using data and spreadsheets" in D.permisos and "no comercial" in D.permisos
+    atrib = cl_atrib = __import__("capm_chile").atribucion_damodaran()
+    assert "Aswath Damodaran, NYU Stern" in atrib and "julio de 2026" in atrib and D.url_datos in atrib
+    assert "01-07-2026" in atrib and "09-07-2026" in atrib and "guide.html" in atrib and "Usage" in atrib
     assert "proxy" in c.ROTULO_PROVISIONAL and "no el IPSA oficial" in c.ROTULO_PROVISIONAL
 
 

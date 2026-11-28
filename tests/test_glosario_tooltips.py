@@ -74,7 +74,7 @@ def _correr_app(seccion: str):
 def _tabla_por_marcador(at, marcador_columna: str) -> tuple[str, pd.DataFrame]:
     """Devuelve (html_crudo, dataframe_parseado) de la tabla de heatmap
     que tiene la columna dada (para distinguir IPSA de Dow Jones:
-    IPSA tiene 'Ke CAPM (%)' desde H3-B, Dow Jones tiene 'CAPM (%)' a secas)."""
+    IPSA tiene 'Ke CAPM (%)' desde H3-B y Dow Jones 'Ke CAPM USD (%)' desde H3-B2)."""
     for elem in at.markdown:
         html = elem.value
         if "glosario-tooltip" in html and f">{marcador_columna}<" in html:
@@ -136,7 +136,7 @@ def test_heatmap_ipsa_completo_con_tooltips_y_atribucion():
 
 def test_heatmap_dow_jones_completo_con_tooltips_sin_atribucion():
     at = _correr_app(SECCION_DOW)
-    html_dow, df_dow = _tabla_por_marcador(at, "CAPM (%)")
+    html_dow, df_dow = _tabla_por_marcador(at, "Ke CAPM USD (%)")
 
     assert len(df_dow) == 30, f"El heatmap Dow Jones deberia tener 30 acciones, tiene {len(df_dow)}"
 
@@ -155,22 +155,22 @@ def test_heatmap_dow_jones_completo_con_tooltips_sin_atribucion():
     assert "background-color:rgb(" in html_dow, "El heatmap Dow Jones perdio el color de fondo del gradiente"
 
     # Los numeros del tooltip coinciden con los de la fila real, para una muestra.
+    assert "CAPM (%)" not in df_dow.columns and "_regresion" not in df_dow.columns       # H3-B2
     for ticker in ["AAPL", "JPM", "WMT"]:
         fila = df_dow.loc[ticker]
         contenido = tooltip_html_de_ticker(html_dow, ticker)
-        sharpe_valor = float(fila["Sharpe"])
-        treynor_valor = float(fila["Treynor (%)"].rstrip("%"))
-        alpha_valor = float(fila["Alpha (%)"].rstrip("%"))
-        assert f"Sharpe = {sharpe_valor:.2f}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
-        assert f"Treynor = {treynor_valor:+.2f}%" in contenido, f"{ticker}: Treynor del tooltip no coincide con la fila"
-        assert f"Alpha = {alpha_valor:+.2f}%" in contenido, f"{ticker}: Alpha del tooltip no coincide con la fila"
+        assert f"Sharpe = {float(fila['Sharpe']):.2f}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
+        if fila["Beta MCO"] != "—":
+            assert f"Beta MCO = {float(fila['Beta MCO']):.2f}" in contenido, f"{ticker}: Beta del tooltip no coincide"
+            assert f"Ke CAPM USD = {float(fila['Ke CAPM USD (%)'].rstrip('%')):.2f}%" in contenido, f"{ticker}: Ke no coincide"
+            assert f"Alfa de Jensen = {float(fila['Alfa Jensen (%, anual)'].rstrip('%')):+.2f}%" in contenido, f"{ticker}: alfa no coincide"
 
 
 def test_tooltips_no_mencionan_lo_explicitamente_excluido():
     """Ni expectativas/consenso de analistas ni atribucion de noticias
     especifica por accion — ambas fuera de alcance a pedido explicito."""
     html_ipsa, _ = _tabla_por_marcador(_correr_app(SECCION_IPSA), "Ke CAPM (%)")
-    html_dow, _ = _tabla_por_marcador(_correr_app(SECCION_DOW), "CAPM (%)")
+    html_dow, _ = _tabla_por_marcador(_correr_app(SECCION_DOW), "Ke CAPM USD (%)")
 
     for html, nombre in [(html_ipsa, "IPSA"), (html_dow, "Dow Jones")]:
         texto_minuscula = html.lower()

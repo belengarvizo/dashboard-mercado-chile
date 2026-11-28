@@ -118,9 +118,12 @@ DAMODARAN = PrimaDamodaran(
     crp=1.0473430077160405,
     erp_madura=4.20,
     erp_total_publicada=5.2473430077160405,
-    permisos=("Datos de acceso público publicados por A. Damodaran (NYU Stern). No se encontró una licencia explícita "
-              "en el archivo ni en el blog; se citan la fuente y la versión. Permiso de reutilización: PENDIENTE de "
-              "validar antes de publicar."),
+    permisos=("Uso conforme a las reglas publicadas por el autor: la guía de su sitio («Rules on using data and "
+              "spreadsheets») permite usar los datos en la actividad profesional o de investigación, pide reconocer la "
+              "fuente y prohíbe revenderlos; su blog («Data Update 1 for 2026», sección «Usage») los declara de acceso "
+              "abierto y no exige pedir permiso a quien lo cita. FRI los usa con atribución, en un proyecto académico y "
+              "no comercial, y solo muestra los parámetros que usa: no redistribuye sus planillas ni datos de "
+              "proveedores externos (Bloomberg, Moody's)."),
     politica=("Damodaran actualiza el riesgo país en julio (artículo anual) y publica datos al inicio de cada año. FRI "
               "debe revisar estos valores en enero y julio; pasados 7 meses desde la fecha de los datos se advierte "
               "que la versión puede estar superada. Los valores no se mezclan entre versiones."),
@@ -278,10 +281,13 @@ def mco(y: np.ndarray, x: np.ndarray, inicio=None, fin=None, minimo: int = 3) ->
 
 
 def estimar(precio_accion: pd.Series, volumen_accion: pd.Series | None, mercado_clp: pd.Series, pdbc: pd.Series,
-            esp: Especificacion = PRINCIPAL, corte=None) -> Regresion | None:
+            esp: Especificacion = PRINCIPAL, corte=None, tasa_por_intervalo=None) -> Regresion | None:
     """Regresión de excesos de retorno de la acción sobre el ETF proxy en CLP, en la ventana que termina en el último
     intervalo común. None si no hay intervalos suficientes. Con `corte`, nada publicado después del corte (el
-    mercado debe construirse con el mismo corte: etf_en_clp(..., corte))."""
+    mercado debe construirse con el mismo corte: etf_en_clp(..., corte)).
+
+    `tasa_por_intervalo(intervalos, serie)` calcula la tasa libre de cada intervalo; por defecto, la PDBC de Chile
+    (tasa_libre_por_intervalo). H3-B2 la reutiliza con la EFFR de EE. UU. (capm_eeuu.py) sin cambiar este cálculo."""
     if corte is not None:
         corte = pd.Timestamp(corte)
         precio_accion, pdbc = precio_accion[precio_accion.index <= corte], pdbc[pdbc.index <= corte]
@@ -292,7 +298,7 @@ def estimar(precio_accion: pd.Series, volumen_accion: pd.Series | None, mercado_
         return None
     fin = iv["fin"].max()
     iv = iv[iv["fin"] > fin - pd.Timedelta(days=365 * esp.anios)]
-    rf = tasa_libre_por_intervalo(iv, pdbc)
+    rf = (tasa_por_intervalo or tasa_libre_por_intervalo)(iv, pdbc)
     ok = rf.notna()
     iv, rf = iv[ok], rf[ok]
     if len(iv) < esp.minimo_de_intervalos:
@@ -416,6 +422,24 @@ def texto_treynor(valor: float | None, motivo: str) -> str:
             "cada semana que la beta) por unidad de riesgo no diversificable.")
 
 
+URL_REGLAS_DE_USO = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/guide.html"
+URL_USO_BLOG = "https://aswathdamodaran.blogspot.com/2026/01/data-update-1-for-2026-push-and-pull-of.html"
+
+
+def atribucion_damodaran(prima: PrimaDamodaran = DAMODARAN) -> str:
+    """Atribución común a los dos CAPM (Chile y EE. UU.): autor, versión, archivo, fechas, metodología y reglas de uso."""
+    return (
+        f"**Fuente de las primas:** Aswath Damodaran, NYU Stern — versión de julio de 2026 "
+        f"([ctrypremJuly26.xlsx]({prima.url_datos})); fecha de referencia de los datos: {prima.fecha_datos:%d-%m-%Y}; "
+        f"spreads corregidos el {prima.fecha_correccion:%d-%m-%Y}; consultado el {prima.fecha_consulta:%d-%m-%Y}. "
+        f"Metodología ([blog del autor]({prima.url_metodologia})): prima madura = prima implícita del S&P 500 menos el "
+        "spread soberano de EE. UU.; prima de riesgo país = spread soberano por clasificación × volatilidad relativa "
+        f"acciones/bonos. Reglas de uso: [guía del sitio]({URL_REGLAS_DE_USO}) y [blog, «Usage»]({URL_USO_BLOG}): uso "
+        "profesional o de investigación con atribución, sin reventa comercial; FRI es académico y no comercial y no "
+        "redistribuye sus planillas."
+    )
+
+
 def nota_metodologica(insumos: dict, prima: PrimaDamodaran = DAMODARAN) -> str:
     t = insumos.get("tasa_libre_clp")
     rf = (f"BCP 10 años = {t['bcp10']:.2f}% ({t['fecha']:%d-%m-%Y}) − spread soberano {t['spread']:.2f} pp = "
@@ -443,6 +467,5 @@ def nota_metodologica(insumos: dict, prima: PrimaDamodaran = DAMODARAN) -> str:
         "(no robustos). "
         f"{historica} "
         f"**Contraste regulatorio** (no combinable): {CNE_CONTRASTE['texto']} "
-        f"Fuentes: [datos de Damodaran]({prima.url_datos}), [metodología]({prima.url_metodologia}), "
-        f"[CNE]({CNE_CONTRASTE['url']}). {prima.permisos}"
+        f"Contraste: [CNE]({CNE_CONTRASTE['url']}). {atribucion_damodaran(prima)}"
     )
