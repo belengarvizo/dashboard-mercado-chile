@@ -51,6 +51,7 @@ def _requiere_yahoo_en_vivo(request):
 def _abrir(paso=None) -> AppTest:
     at = AppTest.from_file(DASHBOARD_PATH, default_timeout=420)
     at.session_state["seccion_activa"] = SECCION
+    at.session_state["dv_subpestana"] = "Mercado y volatilidad"   # I-1: los tres pasos viven en esta subpestaña
     if paso:
         at.session_state["dv_paso"] = paso
     at.run(timeout=420)
@@ -83,6 +84,7 @@ def _numero(texto: str) -> float:
 def test_la_seccion_esta_en_el_selector_y_avisa_que_es_distinta():
     at = _abrir()
     assert any("Derivados" in h.value for h in at.header)
+    assert any("cadena de opciones de hoy" in h.value for h in at.subheader)
     assert any("Yahoo Finance" in i.value and "en vivo" in i.value for i in at.info)
 
 

@@ -77,3 +77,22 @@ El bloque «ESCALA ADAPTABLE» de `fri/estilos.py` hace cuatro cosas:
 
 Se verificó en 1366×768, 1920×1080, 2560×1440, 1536×864 (escala 1,25) y 1280×720 (escala 1,5), en las seis secciones, con
 Streamlit 1.67.0 (la versión que instala Railway).
+
+## Financial Pricing Engine en Derivados (etapa I-1)
+
+- **Motor:** copia fijada en `vendor/financial_pricing_engine/` (versión 1.0.0, contrato 1.0, commit `c3b53c0` del repositorio del motor, manifiesto SHA-256). No se edita; ver su `LEEME_FRI.md` para actualizar o volver atrás. El acceso es solo por `fri/motor.py`.
+- **Subpestañas de Derivados** (FRI_MASTER_SPEC §2.4):
+
+| Subpestaña | Contenido |
+|---|---|
+| **Valorización** | `pricing_ui.py`: forward sobre acción o ETF, forward de divisa, opción sobre acción o ETF y swap OIS. Solo los instrumentos ESTABLES; el CDS no se publica |
+| **Sensibilidades y escenarios** | Las del motor, sobre el mismo contrato |
+| **Mercado y volatilidad** | Los tres pasos de siempre (cadena en vivo, Black-Scholes contra el mercado), sin cambios. `black_scholes.py` **no** se reemplazó |
+
+- **Procedencia de cada dato:**
+  - **OBSERVADO:** último cierre en la base de FRI.
+  - **SUPUESTO:** el rendimiento del Tesoro usado como tasa continua plana, o la volatilidad realizada usada como futura.
+  - **MANUAL:** lo que ingresa el usuario.
+  - **CALIBRADO:** curva OIS construida desde tasas manuales.
+  - Los campos de mercado empiezan vacíos. FRI no tiene curvas OIS ni CLP: solo se ingresan a mano.
+- **Pruebas:** `tests/test_pricing_engine_i1.py`. Cubre integridad del paquete, contrato, equivalencia con el motor y con `black_scholes.py`, procedencia, ausencia de datos restringidos e interfaz.

@@ -499,14 +499,27 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
 # Punto de entrada
 # ---------------------------------------------------------------------------
 def render_derivados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
-    st.header("Derivados: la cadena de opciones de hoy")
+    """Tres subpestañas aprobadas (FRI_MASTER_SPEC §2.4): Valorización y Sensibilidades y escenarios usan el Financial
+    Pricing Engine (pricing_ui.py); Mercado y volatilidad conserva los tres pasos de siempre sin cambios."""
+    import pricing_ui  # import diferido: el motor solo se carga al abrir Derivados
+
+    st.header("Derivados")
+    macro = rfui._recortar(df_macro)
+    precios = rfui._precios_en_columnas(df_precios)
+    subpestana = st.segmented_control("Subpestaña de Derivados", pricing_ui.SUBPESTANAS, default=pricing_ui.SUBPESTANAS[0],
+                                      key="dv_subpestana", label_visibility="collapsed") or pricing_ui.SUBPESTANAS[0]
+    if subpestana == pricing_ui.SUBPESTANAS[0]:
+        pricing_ui.render_valorizacion(macro, precios)
+        return
+    if subpestana == pricing_ui.SUBPESTANAS[1]:
+        pricing_ui.render_sensibilidades(macro, precios)
+        return
+    st.subheader("Mercado y volatilidad: la cadena de opciones de hoy")
     st.info(
         "Esta sección es distinta a las demás: en vez de leer la base, consulta a **Yahoo Finance en vivo** cada vez "
         "que se abre. Una opción es un contrato de strike y vencimiento fijos, así que no existe un historial propio "
         "que guardar: lo que se muestra es la cadena de **hoy**, nada más."
     )
-    macro = rfui._recortar(df_macro)
-    precios = rfui._precios_en_columnas(df_precios)
     paso = st.segmented_control("Paso", PASOS, default=PASOS[0], key="dv_paso", label_visibility="collapsed") or PASOS[0]
 
     if paso == PASOS[0]:
