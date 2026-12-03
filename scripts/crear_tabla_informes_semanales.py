@@ -3,6 +3,7 @@
 Igual que las demás migraciones del proyecto (sin Alembic; ver crear_tabla_defensa_topdown.py), se corre a mano, con autorización,
 contra la base que indique DATABASE_URL. Es ADITIVA: no toca ninguna tabla existente.
 
+    python scripts/crear_tabla_informes_semanales.py --estado      # SOLO LECTURA: tablas existentes, permisos y si la tabla ya existe
     python scripts/crear_tabla_informes_semanales.py --mostrar     # imprime el SQL, sin conectarse
     python scripts/crear_tabla_informes_semanales.py --crear       # crea tabla, función y disparadores (idempotente)
     python scripts/crear_tabla_informes_semanales.py --verificar   # comprueba estructura y protección, sin escribir ediciones
@@ -52,6 +53,22 @@ def sql_tabla(engine=None) -> str:
 
     from models import InformeSemanal
     return str(CreateTable(InformeSemanal.__table__, if_not_exists=True).compile(dialect=engine.dialect if engine else postgresql.dialect())).strip()
+
+
+def estado(engine) -> bool:
+    """Solo lectura. Devuelve si el usuario conectado puede crear la tabla, la función y los disparadores."""
+    from sqlalchemy import inspect, text
+    with engine.connect() as c:
+        version = c.execute(text("SHOW server_version")).scalar()
+        usuario = c.execute(text("SELECT current_user")).scalar()
+        crear_en_public = c.execute(text("SELECT has_schema_privilege('public', 'CREATE')")).scalar()
+        plpgsql = c.execute(text("SELECT count(*) FROM pg_language WHERE lanname = 'plpgsql'")).scalar() == 1
+    tablas = sorted(inspect(engine).get_table_names())
+    print(f"PostgreSQL {version} · usuario conectado: {usuario}")
+    print(f"Tablas existentes ({len(tablas)}): {', '.join(tablas)}")
+    print(f"¿Existe informes_semanales?: {'SÍ' if 'informes_semanales' in tablas else 'no'}")
+    print(f"Permiso CREATE en el esquema public: {'sí' if crear_en_public else 'NO'} · lenguaje plpgsql: {'sí' if plpgsql else 'NO'}")
+    return bool(crear_en_public and plpgsql)
 
 
 def crear(engine) -> None:
@@ -115,6 +132,7 @@ def revertir(engine) -> None:
 def main() -> None:
     a = argparse.ArgumentParser()
     g = a.add_mutually_exclusive_group(required=True)
+    g.add_argument("--estado", action="store_true")
     g.add_argument("--mostrar", action="store_true")
     g.add_argument("--crear", action="store_true")
     g.add_argument("--verificar", action="store_true")
@@ -128,7 +146,11 @@ def main() -> None:
     engine = get_engine()
     if engine.dialect.name != "postgresql":
         raise SystemExit("Esta migración es para PostgreSQL.")
+    if args.estado:
+        sys.exit(0 if estado(engine) else 1)
     if args.crear:
+        if "informes_semanales" not in __import__("sqlalchemy").inspect(engine).get_table_names() and not estado(engine):
+            raise SystemExit("El usuario conectado no puede crear la tabla: no se hizo nada.")
         crear(engine)
         problemas = verificar(engine)
         print("Verificación: OK" if not problemas else f"Verificación con problemas: {problemas}")
