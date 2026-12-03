@@ -124,6 +124,25 @@ def proxima_publicacion(ahora: datetime) -> datetime:
     return objetivo if objetivo > ahora else objetivo + timedelta(days=7)
 
 
+# Móvil (< 768 px): los enlaces del menú recargan la página (?s=…) y Streamlit recuerda en el navegador que el menú
+# quedó abierto, así que reaparecía tapando la sección elegida. Al cargar cada página, si el menú aparece abierto en
+# una pantalla angosta, se cierra una vez con el propio botón de Streamlit. Texto fijo (sin datos del usuario); en
+# escritorio no hace nada. Se ejecuta una sola vez por carga de página.
+MENU_MOVIL_JS = """<script>
+(function () {
+  if (window.__friMenuMovil || window.innerWidth >= 768) return;
+  window.__friMenuMovil = true;
+  var intentos = 0, t = setInterval(function () {
+    if (document.querySelector('[data-testid="stExpandSidebarButton"]')) { clearInterval(t); return; }
+    var cerrar = document.querySelector('[data-testid="stSidebarCollapseButton"] button')
+              || document.querySelector('[data-testid="stSidebarCollapseButton"]');
+    if (cerrar) { cerrar.click(); clearInterval(t); return; }
+    if (++intentos > 50) clearInterval(t);
+  }, 100);
+})();
+</script>"""
+
+
 def _menu(seccion: str, autora: str = "") -> None:
     enlaces = "".join(
         f'<a href="?s={clave}" target="_self" class="{"activo" if clave == seccion else ""}">'
@@ -235,6 +254,8 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
     `cargadores`: {"macro": cargar_series_macro, "precios": cargar_precios_acciones} del dashboard, para los panoramas
     (F2). Son las mismas funciones cacheadas que usa el resto del dashboard: en producción leen la base real."""
     st.markdown(CSS, unsafe_allow_html=True)
+    with st.container(key="fri_menu_movil_js"):   # oculto (estilos.py): no ocupa espacio ni cambia la composición
+        st.html(MENU_MOVIL_JS, unsafe_allow_javascript=True)
     seccion = str(st.query_params.get("s", "inicio"))
     if seccion not in {s for s, _, _ in SECCIONES_FRI}:
         seccion = "inicio"

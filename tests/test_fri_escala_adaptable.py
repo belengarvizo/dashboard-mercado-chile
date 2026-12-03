@@ -68,3 +68,19 @@ def test_las_tablas_de_instrumentos_no_se_montan_sobre_el_recuadro_vecino():
     bloque = re.search(r"@media \(max-width: 1600px\) \{\s*\.st-key-fri_fila_tablas(.*?)\n\}", ADAPTABLE, re.S)
     assert bloque and "flex-wrap: wrap !important" in bloque.group(1) and "calc(50% - 1rem)" in bloque.group(1)
     assert '[data-testid="stMarkdownContainer"]:has(> .fri-tabla) { overflow-x: auto; }' in ADAPTABLE
+
+
+def test_en_movil_el_menu_se_abre_y_se_cierra_sin_tapar_el_contenido():
+    """Bajo 768 px: el botón de abrir (dentro de la barra de herramientas) se muestra solo, sin Deploy ni menú principal;
+    la portada crece con su texto; el script que cierra el menú tras navegar no ocupa espacio y no actúa en escritorio."""
+    import fri.interfaz as fi
+    movil = re.search(r"@media \(max-width: 767\.98px\) \{\{?(.*?)\n\}", CSS, re.S).group(1)
+    assert '[data-testid="stToolbar"] {{ display: flex !important; }}'.replace("{{", "{").replace("}}", "}") in movil
+    assert "stToolbarActions" in movil and "stMainMenu" in movil and "stAppDeployButton" in movil
+    assert ".fri-portada {" in movil and "height: auto" in movil
+    escritorio = re.search(r"@media \(min-width: 768px\) \{\s*\[data-testid=\"stSidebar\"\](.*?)\n\}", ADAPTABLE, re.S).group(1)
+    assert "stExpandSidebarButton" in escritorio                    # en escritorio el menú sigue siempre visible
+    assert "window.innerWidth >= 768) return" in fi.MENU_MOVIL_JS and "{" not in fi.MENU_MOVIL_JS.split("<script>")[0]
+    assert '[data-testid="stLayoutWrapper"]:has(> .st-key-fri_menu_movil_js)' in CSS
+    texto = open(os.path.join(RAIZ, "fri", "interfaz.py"), encoding="utf-8").read()
+    assert 'st.container(key="fri_menu_movil_js")' in texto

@@ -231,25 +231,6 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
    1280 px de ancho útil aunque el zoom del navegador esté al 100 %.
    ===================================================================================================================== */
 
-/* Menú lateral SIEMPRE visible. Streamlit recuerda en el navegador (localStorage «stSidebarCollapsed-») si alguna vez se
-   cerró el menú, por ejemplo en la interfaz clásica; entonces lo desplaza fuera de la pantalla. FRI oculta el botón para
-   abrirlo y reserva sus 248 px, así que quedaba el espacio vacío y sin forma de recuperarlo. */
-@media (min-width: 768px) {{
-  [data-testid="stSidebar"] {{ transform: none !important; visibility: visible !important; left: 0 !important; }}
-  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {{ display: none !important; }}
-}}
-/* Móvil (< 768 px): menú PLEGABLE con el comportamiento nativo de Streamlit (se abre con el botón de la cabecera, se
-   superpone mientras está abierto y se cierra con su botón o al elegir una sección): no cubre el contenido de forma
-   permanente. Mismos colores y tipografía del menú aprobado. */
-@media (max-width: 767.98px) {{
-  [data-testid="stHeader"] {{ height: 3rem; background: {T['fondo_profundo']}; border-bottom: 1px solid {T['borde']}; }}
-  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] {{ display: inline-flex !important; color: {T['dorado']} !important; }}
-  [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg {{ fill: {T['dorado']} !important; color: {T['dorado']} !important; }}
-  [data-testid="stSidebarHeader"] {{ display: flex !important; justify-content: flex-end; padding: 6px 8px 0 8px; }}
-  [data-testid="stSidebar"] {{ min-width: min(86vw, 300px) !important; max-width: min(86vw, 300px) !important; }}
-  .block-container {{ padding-left: 1rem !important; padding-right: 1rem !important; padding-top: 3.4rem !important; }}
-}}
-
 /* Los títulos no se cortan en mitad de una palabra («Macroecono-mía»). */
 .fri-portada .h1, .fri-portada .subtitulo, .fri-encabezado .h1, .fri-tarjeta-nav .h3, .fri-foco .h3, .fri-grupo b,
 .fri-panel-titulo .t, .fri-pendiente .h4, .fri-kpi .nombre, .fri-barra .titulo {{
@@ -329,6 +310,36 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
   .fri-nav a {{ padding: 10px 22px; }}
   .fri-enlace-clasica {{ padding-top: 12px; }}
   .fri-pie-menu {{ height: 96px; padding-top: 42px; }}
+}}
+/* MENÚ LATERAL: al final, para que las reglas generales de la escala adaptable queden antes de cualquier @media. */
+/* Contenedor del script que cierra el menú en móvil (interfaz.MENU_MOVIL_JS): fuera del flujo, sin espacio. */
+.st-key-fri_menu_movil_js, [data-testid="stLayoutWrapper"]:has(> .st-key-fri_menu_movil_js) {{ display: none !important; }}
+/* Menú lateral SIEMPRE visible. Streamlit recuerda en el navegador (localStorage «stSidebarCollapsed-») si alguna vez se
+   cerró el menú, por ejemplo en la interfaz clásica; entonces lo desplaza fuera de la pantalla. FRI oculta el botón para
+   abrirlo y reserva sus 248 px, así que quedaba el espacio vacío y sin forma de recuperarlo. */
+@media (min-width: 768px) {{
+  [data-testid="stSidebar"] {{ transform: none !important; visibility: visible !important; left: 0 !important; }}
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {{ display: none !important; }}
+}}
+/* Móvil (< 768 px): menú PLEGABLE con el comportamiento nativo de Streamlit (se abre con el botón de la cabecera, se
+   superpone mientras está abierto y se cierra con su botón o al elegir una sección): no cubre el contenido de forma
+   permanente. Mismos colores y tipografía del menú aprobado. */
+@media (max-width: 767.98px) {{
+  [data-testid="stHeader"] {{ height: 3rem; background: {T['fondo_profundo']}; border-bottom: 1px solid {T['borde']}; }}
+  /* En esta versión de Streamlit el botón de abrir vive dentro de la barra de herramientas, que FRI oculta: aquí se
+     muestra la barra, pero solo con ese botón (Deploy y el menú principal siguen ocultos). */
+  [data-testid="stToolbar"] {{ display: flex !important; }}
+  [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"] {{ display: none !important; }}
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] {{ display: inline-flex !important; color: {T['dorado']} !important; }}
+  [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg {{ fill: {T['dorado']} !important; color: {T['dorado']} !important; }}
+  [data-testid="stSidebarHeader"] {{ display: flex !important; justify-content: flex-end; padding: 6px 8px 0 8px; }}
+  [data-testid="stSidebar"] {{ min-width: min(86vw, 300px) !important; max-width: min(86vw, 300px) !important; }}
+  .block-container {{ padding-left: 1rem !important; padding-right: 1rem !important; padding-top: 3.4rem !important; }}
+  /* Portada: en pantalla angosta el título ocupa tres líneas y el texto (bajada y firma) quedaba bajo las tarjetas,
+     porque la portada tiene alto fijo y el texto va posicionado encima. Aquí la portada crece con su texto; misma
+     imagen, mismo orden y mismos estilos. */
+  .fri-portada {{ height: auto; min-height: 300px; }}
+  .fri-portada .contenido {{ position: relative; top: 0; left: 0; max-width: none; padding: 22px 2.2rem 44px 2.2rem; }}
 }}
 </style>
 """
