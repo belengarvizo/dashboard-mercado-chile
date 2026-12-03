@@ -1,4 +1,10 @@
-"""Derivados → «Valorización» y «Sensibilidades y escenarios» con el Financial Pricing Engine 1.0 (integración I-1).
+"""Derivados → «Valorización» y «Sensibilidades y escenarios» con el Financial Pricing Engine 1.1 (I-1 + I-2).
+
+I-2 (contrato 1.1): instrumentos organizados por FAMILIAS (Forwards y FRA, Swaps, Opciones, Futuros). Los cuatro
+formularios de I-1 siguen igual; las variantes nuevas (FRA, swap TAB, swaps en UF, CCS, opciones americanas con
+dividendos, opciones sobre divisas, futuros) usan un formulario DINÁMICO generado desde la estructura del contrato, que
+parte del ejemplo sintético oficial (pricing_ejemplos.py, rotulado y marcado como hipotético) y se edita campo a campo.
+Las sensibilidades se presentan con la capa común fri/unidades.py (vega y rho por punto porcentual, theta por día).
 
 QUÉ HACE Y QUÉ NO
     - Toda la matemática está en el motor (vendor/financial_pricing_engine, copia fijada con manifiesto). Este módulo
@@ -19,11 +25,13 @@ from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
+import pricing_ejemplos
 import renta_fija as rf
 import renta_fija_ui as rfui
 from catalogo_derivados import SUBYACENTES, nombre_de
 from formato_numerico import cifra
 from fri import motor
+from fri import unidades
 
 SUBPESTANAS = ["Valorización", "Sensibilidades y escenarios", "Mercado y volatilidad"]
 NOMBRES = {"forward_accion": "Forward sobre acción o ETF", "forward_divisa": "Forward de divisa (USD/CLP)",
@@ -46,8 +54,8 @@ def insumo(tipo: str, clave: str, origen: str, fuente: str, fecha: str | None = 
 
 def solicitud(instrumento: str, fecha_valor: date, contrato: dict, insumos: list[dict]) -> dict:
     if instrumento not in motor.INSTRUMENTOS_PUBLICADOS:
-        raise ValueError(f"{instrumento!r} no está publicado en FRI (etapa I-1)")
-    return {"version_contrato": "1.0", "instrumento": instrumento, "fecha_valor": fecha_valor.isoformat(),
+        raise ValueError(f"{instrumento!r} no está publicado en FRI")
+    return {"version_contrato": "1.1", "instrumento": instrumento, "fecha_valor": fecha_valor.isoformat(),
             "contrato": contrato, "mercado": {"insumos": insumos}}
 
 
@@ -215,6 +223,92 @@ def _formulario_swap(fv: date, macro, precios) -> dict | None:
 FORMULARIOS = {"forward_accion": _formulario_forward_accion, "forward_divisa": _formulario_forward_divisa,
                "opcion_accion": _formulario_opcion, "swap_ois": _formulario_swap}
 
+# I-2: familias → variantes. Una variante es un formulario de I-1 (clave del instrumento) o un ejemplo del contrato 1.1
+# («ej:<clave>», formulario dinámico).
+FAMILIAS = {
+    "Forwards y FRA": ["forward_accion", "forward_divisa", "ej:fra"],
+    "Swaps": ["swap_ois", "ej:swap_tasa_plazo_iniciado", "ej:swap_uf", "ej:swap_uf_reconstruccion_icp_uf", "ej:ccs"],
+    "Opciones": ["opcion_accion", "ej:opcion_accion_americana_dividendo", "ej:opcion_divisa_europea",
+                 "ej:opcion_divisa_americana"],
+    "Futuros": ["ej:futuro_accion", "ej:futuro_divisa", "ej:futuro_materia_prima", "ej:futuro_sr3_iniciado",
+                "ej:futuro_tasa_plazo"],
+}
+
+
+def nombre_variante(v: str) -> str:
+    if v.startswith("ej:"):
+        return pricing_ejemplos.EJEMPLOS[v[3:]]["nombre"]
+    return NOMBRES[v] + (" (europea o americana)" if v == "opcion_accion" else "")
+
+
+_FECHA = __import__("re").compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _opciones_de(instrumento: str, campo: str) -> list[str] | None:
+    """Valores permitidos de un campo, si el catálogo del motor los enumera («A|B|C»)."""
+    desc = str(motor.api.catalogo("1.1")["instrumentos"][instrumento]["campos"].get(campo, ""))
+    opciones = [o.strip().split(" ")[0].strip("()'") for o in desc.split("|")]
+    return opciones if "|" in desc and all(o.isupper() or "_" in o for o in opciones) else None
+
+
+def _widget(etiqueta: str, valor, clave: str, opciones: list[str] | None = None, ayuda: str = ""):
+    """Un control por campo según el tipo del valor del ejemplo; dict y list se editan como JSON."""
+    if isinstance(valor, bool):
+        return st.checkbox(etiqueta, value=valor, key=clave, help=ayuda)
+    if isinstance(valor, (int, float)):
+        return st.number_input(etiqueta, value=float(valor) if isinstance(valor, float) else int(valor), key=clave,
+                               help=ayuda, format="%.10g" if isinstance(valor, float) else "%d")
+    if isinstance(valor, str) and opciones and valor in opciones:
+        return st.selectbox(etiqueta, opciones, index=opciones.index(valor), key=clave, help=ayuda)
+    if isinstance(valor, str) and _FECHA.match(valor):
+        return st.date_input(etiqueta, value=date.fromisoformat(valor), key=clave, help=ayuda).isoformat()
+    if isinstance(valor, (dict, list)):
+        texto = st.text_area(etiqueta + " (JSON)", value=json.dumps(valor, ensure_ascii=False, indent=1), key=clave, help=ayuda,
+                             height=120)
+        try:
+            return json.loads(texto)
+        except json.JSONDecodeError as e:
+            st.error(f"{etiqueta}: JSON inválido ({e}).")
+            return None
+    return st.text_input(etiqueta, value="" if valor is None else str(valor), key=clave, help=ayuda)
+
+
+def _formulario_dinamico(clave: str, fv: date) -> dict | None:
+    """Formulario generado desde la estructura del contrato. Parte del ejemplo sintético oficial y se edita campo a
+    campo; cada insumo conserva y declara su origen y su fuente."""
+    ej = pricing_ejemplos.EJEMPLOS[clave]
+    base = ej["solicitud"]
+    instrumento = base["instrumento"]
+    campos_cat = motor.api.catalogo("1.1")["instrumentos"][instrumento]["campos"]
+    st.warning("Formulario cargado con un **ejemplo sintético de demostración** (contrato 1.1). Reemplace los valores y el "
+               "origen de cada dato por los suyos; mientras sea un ejemplo, el resultado se rotula como hipotético.")
+    hipotetico = st.checkbox("Resultado hipotético (ejemplo de demostración)", value=True, key=f"pe_g_{clave}_hip")
+    st.markdown("**Contrato**")
+    contrato = {}
+    columnas = st.columns(3)
+    for n, (campo, valor) in enumerate(base["contrato"].items()):
+        with columnas[n % 3]:
+            contrato[campo] = _widget(campo.replace("_", " "), valor, f"pe_g_{clave}_c_{campo}",
+                                      _opciones_de(instrumento, campo), str(campos_cat.get(campo, "")))
+    st.markdown("**Datos de mercado** (cada uno con su origen y su fuente; FRI no completa ningún dato por usted)")
+    origenes = motor.api.catalogo("1.1")["origenes"]
+    insumos = []
+    for i, ins in enumerate(base["mercado"]["insumos"]):
+        with st.expander(f"{ins['tipo']} · {ins['clave']}", expanded=False):
+            c1, c2 = st.columns([1, 2])
+            nuevo = dict(ins)
+            nuevo["origen"] = c1.selectbox("Origen", origenes, index=origenes.index(ins["origen"]), key=f"pe_g_{clave}_o_{i}")
+            nuevo["fuente"] = c2.text_input("Fuente", value=ins.get("fuente") or "", key=f"pe_g_{clave}_f_{i}")
+            for campo, valor in ins.items():
+                if campo in ("id", "tipo", "clave", "origen", "fuente"):
+                    continue
+                nuevo[campo] = _widget(campo.replace("_", " "), valor, f"pe_g_{clave}_i_{i}_{campo}")
+            insumos.append(nuevo)
+    if any(v is None for v in contrato.values()) or any(v is None for i in insumos for v in i.values()):
+        return None
+    return {"version_contrato": "1.1", "instrumento": instrumento, "fecha_valor": base["fecha_valor"] if hipotetico else fv.isoformat(),
+            "hipotetico": hipotetico, "contrato": contrato, "mercado": {"insumos": insumos}}
+
 
 # ---------------------------------------------------------------------------
 # Presentación de respuestas
@@ -252,12 +346,20 @@ def _error(r: dict) -> None:
 
 
 def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
-    st.markdown("Valorización con el **Financial Pricing Engine 1.0**. Cada dato muestra su origen; los campos de mercado "
-                "empiezan vacíos y FRI no completa curvas ni cotizaciones que no tiene.")
-    nombre = st.selectbox("Instrumento", list(NOMBRES), format_func=NOMBRES.get, key="pe_instrumento")
+    st.markdown("Valorización con el **Financial Pricing Engine 1.1**. Cada dato muestra su origen; FRI no completa curvas, "
+                "fijaciones ni cotizaciones que no tiene: se ingresan manualmente o se usa un ejemplo sintético rotulado.")
+    c1, c2 = st.columns([1, 2])
+    familia = c1.selectbox("Familia", list(FAMILIAS), key="pe_familia")
+    variante = c2.selectbox("Instrumento", FAMILIAS[familia], format_func=nombre_variante, key=f"pe_variante_{familia}")
     fv = st.date_input("Fecha de valorización", value=pd.Timestamp.today().date(), key="pe_fv")
-    sol = FORMULARIOS[nombre](fv, macro, precios)
+    if variante.startswith("ej:"):
+        sol = _formulario_dinamico(variante[3:], fv)
+        nombre = sol["instrumento"] if sol else pricing_ejemplos.EJEMPLOS[variante[3:]]["solicitud"]["instrumento"]
+    else:
+        nombre = variante
+        sol = FORMULARIOS[nombre](fv, macro, precios)
     st.session_state["pe_solicitud"] = sol
+    st.session_state["pe_variante"] = variante
     if sol is None:
         st.info("Complete los campos obligatorios para valorizar.")
         return
@@ -272,8 +374,16 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     c2.metric("Precio de contratación", cifra(res["precio_contratacion"], 6), help=res["unidad_precio"])
     st.dataframe(pd.DataFrame([{"Componente": k.replace("_", " "), "Valor": v} for k, v in res["componentes"].items()]),
                  hide_index=True, use_container_width=True)
+    if nombre == "futuro":
+        st.caption("Futuros: el **valor** es el margen de variación PENDIENTE desde la última liquidación (no el resultado "
+                   "acumulado ni un P&L histórico); el **precio de contratación** es el precio teórico. La liquidación diaria "
+                   "se refleja en «precio última liquidación»; el valor económico de la posición es ese margen pendiente.")
+    if nombre == "ccs":
+        st.caption("CCS: cada pata tiene su moneda, curva de proyección y curva de descuento (con su colateral); el basis "
+                   "es el spread de la pata; los componentes separan intereses y principales de cada pata.")
     if r.get("flujos"):
-        st.markdown("**Flujos de caja pendientes** (proyectados por el motor)")
+        st.markdown("**Flujos contractuales y descontados** (proyectados por el motor" +
+                    ("; en UF y en CLP" if nombre == "swap_uf" else "") + ")")
         st.dataframe(pd.DataFrame(r["flujos"]), hide_index=True, use_container_width=True)
     _metodologia(nombre, r)
 
@@ -288,6 +398,19 @@ ESCENARIOS_BASE = {
                                    "volatilidad": {s["contrato"]["subyacente"]: 0.05}}],
     "swap_ois": lambda s: [{"nombre": f"tasas {b:+d} pb", "curva": {"OIS": b}} for b in (-100, -50, -25, 25, 50, 100)],
 }
+
+
+def escenarios_genericos(sol: dict) -> list[dict]:
+    """Escenarios desde los insumos de la solicitud: spot ±5 % y ±10 %, curvas ±25 y ±100 pb, volatilidad ±5 puntos."""
+    esc = []
+    for i in sol["mercado"]["insumos"]:
+        if i["tipo"] == "spot":
+            esc += [{"nombre": f"{i['clave']} {x:+d} %", "spot": {i["clave"]: x / 100}} for x in (-10, -5, 5, 10)]
+        elif i["tipo"] in ("curva_plana", "curva_nodos", "curva_swaps_isda_rfr"):
+            esc += [{"nombre": f"curva {i['clave']} {b:+d} pb", "curva": {i["clave"]: b}} for b in (-100, -25, 25, 100)]
+        elif i["tipo"] == "volatilidad":
+            esc += [{"nombre": f"vol {i['clave']} {v:+d} pts", "volatilidad": {i["clave"]: v / 100}} for v in (-5, 5)]
+    return esc
 
 
 def _grafico_escenarios(escenarios: list[dict]) -> None:
@@ -312,23 +435,32 @@ def render_sensibilidades(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         st.info("Defina y complete un instrumento en «Valorización»: las sensibilidades y los escenarios usan ese mismo contrato.")
         return
     nombre = sol["instrumento"]
+    variante = st.session_state.get("pe_variante", nombre)
     s = llamar("sensibilidades", sol)
     if not s["ok"]:
         _error(s)
         return
     _cabecera(s)
-    filas = []
-    for k, m in s["medidas"].items():
-        if k == "griegas":
-            filas += [{"Medida": g, "Valor": v, "Método": m["metodo"]} for g, v in m["valor"].items() if g != "precio"]
-        else:
-            filas.append({"Medida": k.replace("_", " "), "Valor": m["valor"], "Método": f"{m.get('unidad', '')} · {m.get('metodo', '')}"})
-    st.markdown(f"**Sensibilidades** · {NOMBRES[nombre]}")
-    st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
+    moneda = llamar("valorizar", sol).get("resultado", {}).get("moneda", "")
+    st.markdown(f"**Sensibilidades** · {nombre_variante(variante)}")
+    filas_pv01, comparacion = unidades.pv01(s["medidas"], moneda)
+    if filas_pv01:
+        st.dataframe(pd.DataFrame(filas_pv01), hide_index=True, use_container_width=True)
+        if comparacion:
+            st.caption(f"Suma de los PV01 por curva: {cifra(comparacion['suma_por_curva'], 2)} · PV01 paralelo: "
+                       f"{cifra(comparacion['paralelo'], 2)}. No se asume que coincidan: mover todas las curvas a la vez no "
+                       "equivale exactamente a sumar los movimientos de cada una.")
     if "griegas" in s["medidas"]:
-        st.caption("Unidades del motor: vega y rho por 1,00 de volatilidad o de tasa (100 puntos); theta por año. "
-                   "La pestaña «Mercado y volatilidad» muestra vega y rho por punto y theta por día.")
-    e = llamar("escenarios", sol, ESCENARIOS_BASE[nombre](sol))
+        st.dataframe(pd.DataFrame(unidades.griegas(s["medidas"]["griegas"], moneda)), hide_index=True, use_container_width=True)
+        st.caption("Unidades de presentación comunes de FRI (fri/unidades.py): vega y rho por punto porcentual, theta por día "
+                   "calendario (÷ 365). Se conserva el valor del motor (vega y rho por 1,00; theta por año).")
+    otras = [{"Medida": k.replace("_", " "), "Valor": m["valor"], "Unidad y método": f"{m.get('unidad', '')} · {m.get('metodo', '')}"}
+             for k, m in s["medidas"].items() if k not in ("griegas", "pv01_paralelo", "pv01_por_curva")]
+    if otras:
+        st.dataframe(pd.DataFrame(otras), hide_index=True, use_container_width=True)
+    escenarios = ESCENARIOS_BASE[nombre](sol) if (nombre in ESCENARIOS_BASE and not variante.startswith("ej:")) \
+        else escenarios_genericos(sol)
+    e = llamar("escenarios", sol, escenarios)
     if not e["ok"]:
         _error(e)
         return

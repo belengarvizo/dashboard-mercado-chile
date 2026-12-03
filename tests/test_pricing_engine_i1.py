@@ -1,4 +1,4 @@
-"""Integración I-1 del Financial Pricing Engine 1.0 en Derivados. Datos SINTÉTICOS salvo que se diga otra cosa.
+"""Integración I-1 del Financial Pricing Engine en Derivados (actualizada a la copia 1.1 en I-2). Datos SINTÉTICOS salvo que se diga otra cosa.
 
 Comprueba: integridad del paquete fijado, contrato API, equivalencia con el motor (sin otra implementación),
 equivalencia con black_scholes.py en su dominio válido, procedencia de los insumos, ausencia de datos restringidos,
@@ -24,7 +24,7 @@ from fri import motor
 
 RAIZ = Path(__file__).resolve().parents[1]
 VENDOR = RAIZ / "vendor" / "financial_pricing_engine"
-COMMIT_MOTOR = "c3b53c01ffba3353f3e74a43dc6fe103f3668847"
+COMMIT_MOTOR = "0649a77171e1b8955e1ba695410df2ce90f97369"   # I-2: paquete fri_motor_1.1.0_0649a77
 
 
 # ------------------------------- paquete -------------------------------
@@ -32,7 +32,7 @@ def test_paquete_integro_y_fijado_al_commit_del_motor():
     ok, salida = motor.verificar_paquete()
     assert ok, salida
     man = json.loads((VENDOR / "fri_motor" / "MANIFIESTO.json").read_text(encoding="utf-8"))
-    assert man["commit_origen"] == COMMIT_MOTOR and man["version_motor"] == "1.0.0" and man["version_contrato"] == "1.0"
+    assert man["commit_origen"] == COMMIT_MOTOR and man["version_motor"] == "1.1.0" and man["version_contrato"] == "1.1"
     assert motor.version()["commit"] == COMMIT_MOTOR
 
 
@@ -50,12 +50,13 @@ def test_sin_datos_restringidos_ni_archivos_fuera_del_manifiesto():
 
 # ------------------------------- contrato -------------------------------
 def test_contrato_y_solo_instrumentos_estables_publicados():
-    c = motor.api.catalogo()
-    assert c["version_contrato"] == "1.0"
+    c = motor.api.catalogo("1.1")
+    assert c["version_contrato"] == "1.1"
     for nombre in motor.INSTRUMENTOS_PUBLICADOS:
         assert c["instrumentos"][nombre]["estado"] == "ESTABLE"
     assert c["instrumentos"]["cds"]["estado"] == "EXPERIMENTAL"
     assert "cds" not in motor.INSTRUMENTOS_PUBLICADOS and "cds" not in pu.NOMBRES
+    assert not any("cds" in v for variantes in pu.FAMILIAS.values() for v in variantes)
     with pytest.raises(ValueError):
         pu.solicitud("cds", date(2025, 1, 15), {}, [])
 
@@ -156,7 +157,7 @@ def _abrir(subpestana: str) -> AppTest:
 
 def test_valorizacion_se_dibuja_sin_valores_de_mercado_inventados():
     at = _abrir("Valorización")
-    assert [s.options for s in at.selectbox if s.label == "Instrumento"][0] == list(pu.NOMBRES.values())
+    assert [s.options for s in at.selectbox if s.label == "Familia"][0] == list(pu.FAMILIAS)
     mercado = [n for n in at.number_input if "ingreso manual" in n.label or "pactado" in n.label or "Strike" in n.label]
     assert all(n.value is None for n in mercado)                   # campos de mercado y precio pactado: vacíos
     assert any("Complete los campos obligatorios" in i.value for i in at.info)
@@ -169,7 +170,8 @@ def test_sensibilidades_sin_contrato_pide_definirlo():
 
 def test_flujo_completo_con_ingresos_manuales_rotulados():
     at = _abrir("Valorización")
-    at.selectbox(key="pe_instrumento").set_value("opcion_accion").run()
+    at.selectbox(key="pe_familia").set_value("Opciones").run()
+    at.selectbox(key="pe_variante_Opciones").set_value("opcion_accion").run()
     at.radio(key="pe_modo_op_spot").set_value("Ingreso manual").run()
     at.number_input(key="pe_op_k").set_value(100.0)
     at.number_input(key="pe_val_op_spot").set_value(100.0)

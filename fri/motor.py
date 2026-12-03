@@ -1,6 +1,6 @@
 """Punto ÚNICO de acceso de FRI al Financial Pricing Engine (copia fijada en vendor/financial_pricing_engine/).
 
-FRI no importa ``valorizacion`` ni edita la copia: solo usa ``api`` (contrato 1.0, docs del motor en su repositorio
+FRI no importa ``valorizacion`` ni edita la copia: solo usa ``api`` (contrato 1.1, compatible con 1.0; docs del motor en su repositorio
 de origen: docs/CONTRATO_API_FRI.md). La copia se actualiza regenerándola con el empaquetador del motor
 (procedimiento en vendor/financial_pricing_engine/LEEME_FRI.md).
 
@@ -18,7 +18,10 @@ if str(VENDOR) not in sys.path:
 
 from fri_motor import api  # noqa: E402
 
-INSTRUMENTOS_PUBLICADOS = ("forward_accion", "forward_divisa", "opcion_accion", "swap_ois")
+# I-2 (contrato 1.1): todas las familias ESTABLES. El CDS (EXPERIMENTAL) sigue fuera de la publicación inicial.
+INSTRUMENTOS_PUBLICADOS = ("forward_accion", "forward_divisa", "opcion_accion", "swap_ois", "fra", "swap_uf", "ccs",
+                           "opcion_divisa", "futuro")
+VERSION_CONTRATO = "1.1"
 
 
 def verificar_paquete() -> tuple[bool, str]:
