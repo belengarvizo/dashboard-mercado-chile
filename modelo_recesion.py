@@ -121,6 +121,21 @@ def estimar_modelo(df: pd.DataFrame, predictores: list[str]) -> dict:
     }
 
 
+class HistoriaInsuficiente(ValueError):
+    """La muestra disponible no permite estimar ni comparar los modelos (se explica en pantalla)."""
+
+
+def motivo_historia_insuficiente(modelos: dict) -> str | None:
+    """Por qué no se puede mostrar la comparación, o None si la muestra alcanza. Sin trimestres en recesión (o sin trimestres
+    fuera de ella) no hay episodios que desglosar ni sensibilidad que medir: es falta de historia, no un error del modelo."""
+    for clave in ("original_restringido", "extendido"):
+        m = modelos[clave]
+        if m["y_real"].nunique() < 2:
+            return (f"las series de FRED disponibles solo permiten estimar {m['n_obs']} trimestres ({m['fecha_min'].date()} a "
+                    f"{m['fecha_max'].date()}) y en ellos no hay a la vez trimestres con y sin recesión")
+    return None
+
+
 def desglose_por_episodio(modelo: dict) -> pd.DataFrame:
     """Agrupa los trimestres con R=1 de un modelo ya estimado en episodios
     de recesión consecutivos (ej. los 6 trimestres de 2008-09 son un solo
@@ -149,7 +164,7 @@ def desglose_por_episodio(modelo: dict) -> pd.DataFrame:
             "Corte mínimo para detectarlo": f"≤{prob_maxima:.2%}",
         })
 
-    return pd.DataFrame(filas).set_index("Episodio")
+    return pd.DataFrame(filas, columns=["Episodio", "Probabilidad máxima alcanzada", "Corte mínimo para detectarlo"]).set_index("Episodio")
 
 
 def corte_optimo_por_precision(modelo: dict) -> dict:

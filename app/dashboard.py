@@ -6312,6 +6312,9 @@ if _seccion == "Modelo de Recesión EEUU":
     try:
         df_series_macro = cargar_series_macro()
         modelos = comparar_modelos_recesion_cacheado(_preparar_series_macro_recesion(df_series_macro))
+        _motivo = mr.motivo_historia_insuficiente(modelos)
+        if _motivo:
+            raise mr.HistoriaInsuficiente(_motivo)
         m_original = modelos["original"]
         m_restringido = modelos["original_restringido"]
         m_extendido = modelos["extendido"]
@@ -6478,6 +6481,8 @@ if _seccion == "Modelo de Recesión EEUU":
             "subperíodo."
         )
 
+    except mr.HistoriaInsuficiente as e:
+        st.warning(f"El modelo de recesión necesita una historia más larga de las series de FRED: {e}. No se muestran resultados parciales.")
     except Exception as e:
         st.error(f"No se pudo calcular el modelo de recesión: {e}")
 

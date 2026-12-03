@@ -228,3 +228,28 @@ def test_los_enlaces_de_cada_seccion_son_unicos():
     for seccion, pestañas in fri.PESTANAS.items():
         slugs = [fri._slug(n) for n, _ in pestañas]
         assert len(slugs) == len(set(slugs)) or seccion in ("mercados", "informes", "investigacion"), (seccion, slugs)
+
+
+# ---------------------------------------------------------------------------
+# Ajustes previos a publicar la Entrega 1
+# ---------------------------------------------------------------------------
+def test_carry_trade_advierte_del_look_ahead_antes_de_cada_resultado_historico():
+    fuente = open(os.path.join(RAIZ, "fx_carry_ui.py"), encoding="utf-8").read()
+    for tabla in ("_tabla_de_carry_html(resumen, macro), unsafe", "_tabla_de_estrategias_html(estadisticas, lados), unsafe"):
+        assert f"st.warning(AVISO_LOOKAHEAD)\n    st.markdown({tabla}" in fuente
+    import fx_carry_ui
+    assert "no son una estimación válida del desempeño" in fx_carry_ui.AVISO_LOOKAHEAD and "look-ahead bias" in fx_carry_ui.AVISO_LOOKAHEAD
+    assert "no con datos del futuro" not in fuente
+
+
+def test_modelo_de_recesion_explica_la_falta_de_historia():
+    import modelo_recesion as mr
+    def modelo(y):
+        return {"y_real": pd.Series(y), "n_obs": len(y), "fecha_min": pd.Timestamp("2023-01-01"), "fecha_max": pd.Timestamp("2025-01-01"),
+                "fechas": pd.Series(pd.date_range("2023-01-01", periods=len(y), freq="QS")), "prob_predicha": pd.Series([.1] * len(y))}
+    corto, bueno = modelo([0, 0, 0]), modelo([0, 1, 0])
+    assert "no hay a la vez" in mr.motivo_historia_insuficiente({"original_restringido": corto, "extendido": corto})
+    assert mr.motivo_historia_insuficiente({"original_restringido": bueno, "extendido": bueno}) is None
+    assert mr.desglose_por_episodio(corto).empty and len(mr.desglose_por_episodio(bueno)) == 1
+    fuente = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
+    assert fuente.index("except mr.HistoriaInsuficiente") < fuente.index("No se pudo calcular el modelo de recesión")

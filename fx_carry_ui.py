@@ -94,6 +94,17 @@ def _recortar(df_macro: pd.DataFrame) -> pd.DataFrame:
     return df_macro[df_macro["nombre"].isin(NOMBRES_USADOS)]
 
 
+# H3-C (diagnosticado, sin corregir): mientras siga así, toda pantalla con retornos históricos del carry lleva este aviso.
+AVISO_LOOKAHEAD = (
+    "**Resultados históricos afectados por *look-ahead bias* (uso de información que todavía no existía).** Las tasas de Japón, México y "
+    "Brasil son mensuales: la base las fecha al **inicio** del mes y el cálculo las usa desde ese día, aunque el promedio del mes solo se "
+    "conoce cuando termina y se publica semanas después. Las tasas diarias también se fechan en el día al que corresponden, no en el que se "
+    "publicaron. Por eso los retornos, el riesgo, las razones y la curva de la **cartera** que ves abajo **no son una estimación válida del "
+    "desempeño que habría tenido una estrategia**: úsalos solo para entender cómo se descompone un carry (spot + diferencial de tasas). "
+    "Los niveles de tasas y de tipo de cambio sí son datos observados."
+)
+
+
 def _tasa_de_la_moneda(macro: pd.DataFrame, codigo: str) -> pd.Series:
     return rfui._serie(macro, MONEDAS_CARRY[codigo]["serie_tasa"])
 
@@ -337,6 +348,7 @@ def _paso_carry(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if resumen is None:
         rfui._sin_datos("tasas y tipos de cambio para calcular el carry")
         return
+    st.warning(AVISO_LOOKAHEAD)
     st.markdown(_tabla_de_carry_html(resumen, macro), unsafe_allow_html=True)
     st.caption(
         f"Datos al {rfui._fecha(resumen['hasta'].max())}. La tasa de EEUU es la tasa efectiva de fondos federales"
@@ -407,8 +419,8 @@ def _tabla_de_estrategias_html(estadisticas: dict, lados: dict) -> str:
 def _paso_estrategia(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     st.markdown(
         "La **estrategia de carry** es mecánica: cada día compra la moneda cuya tasa supera a la de EEUU (financiándose en dólares) y "
-        "vende la que tiene tasa menor (comprando dólares). El lado de cada día se decide con el diferencial que se conocía **el día "
-        "anterior**, no con datos del futuro. La **cartera** reparte el dinero en partes iguales entre las monedas con dato."
+        "vende la que tiene tasa menor (comprando dólares). El lado de cada día se decide con el diferencial **fechado** hasta el día "
+        "anterior, pero algunas de esas tasas aún no se habían publicado en esa fecha (ver el aviso). La **cartera** reparte el dinero en partes iguales entre las monedas con dato."
     )
     retornos = _retornos_de_las_monedas(macro, precios)
     if not retornos:
@@ -422,6 +434,7 @@ def _paso_estrategia(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if all(e is None for e in estadisticas.values()):
         rfui._sin_datos("suficientes días para medir la estrategia en este período")
         return
+    st.warning(AVISO_LOOKAHEAD)
     st.markdown(_tabla_de_estrategias_html(estadisticas, lados), unsafe_allow_html=True)
     st.caption(
         "**Retorno/año** es geométrico; **Peor mes** es el peor retorno de 21 ruedas seguidas; **Meses gan.** es el porcentaje de meses "

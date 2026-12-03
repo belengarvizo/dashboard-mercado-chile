@@ -28,7 +28,7 @@ aprendizaje: macroeconomía, mercados, valorización de derivados, riesgo, regul
 - **Fuentes:** la variable que habilita Yahoo Finance es una configuración, **no un permiso del proveedor**. Sus términos restringen la
   obtención automatizada y la publicación (ver `politica_fuentes.py`). Las decisiones sobre esa variable son de la dueña.
 - **Carry trade (H3-C):** look-ahead sin corregir en las series mensuales de la OCDE (se fechan al inicio del mes y se usan desde ahí).
-  Sus resultados históricos **no son una estimación válida** de lo que se habría obtenido.
+  Sus resultados históricos **no son una estimación válida** de lo que se habría obtenido; la pantalla lo advierte.
 - **IPSA:** la base no tiene una serie diaria directa. ECH es un ETF en dólares y no se presenta como IPSA.
 - **Sin datos en la base:** PIB, apertura del Imacec, componentes del IPC, expectativas, ocupación, participación, balanza comercial,
   actividad de China, curva swap chilena completa, tasas de créditos y spreads corporativos chilenos. No se reemplazan.

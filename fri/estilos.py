@@ -345,6 +345,14 @@ a.fri-control:hover, a.fri-control:focus-visible {{ border-color: {T['dorado']};
   .fri-portada .contenido {{ position: relative; top: 0; left: 0; max-width: none; padding: 22px 1rem 44px 1rem; }}
   /* La cabecera y la portada se salían 19 px por lado: su margen negativo era mayor que el relleno de la página en móvil. */
   .fri-encabezado, .fri-portada {{ margin-left: -1rem; margin-right: -1rem; }}
+  /* Los títulos de los paneles y su nota pasan a dos líneas en vez de empujar la página hacia el lado. */
+  .fri-panel-titulo {{ flex-wrap: wrap; gap: 2px 12px; }}
+  .fri-panel-titulo span {{ white-space: normal; }}
+  /* Fila de indicadores con rótulo («Chile», «Entorno internacional»): rótulo a todo el ancho e indicadores en dos columnas. */
+  .fri-kpis.fri-kpis-grupo {{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }}
+  .fri-kpis.fri-kpis-grupo > :first-child {{ grid-column: 1 / -1; grid-row: auto; }}
+  .fri-kpi .fila {{ flex-wrap: wrap; }}
+  .fri-kpi .fri-frescura {{ white-space: normal; }}
   /* Tablas anchas: se desplazan dentro de su recuadro, y la explicación emergente se abre fija al pie para poder leerla. */
   [data-testid="stMarkdownContainer"]:has(> table) {{ overflow-x: auto; }}
   .glosario-tooltip .glosario-tooltip-texto {{ position: fixed !important; left: 12px !important; right: 12px !important; top: auto !important;
