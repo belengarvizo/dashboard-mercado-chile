@@ -184,12 +184,19 @@ def _decidir_exit_code(resultados, racha_por_fuente: dict) -> tuple[int, list[st
     return exit_code, mensajes
 
 
+def pasos_para(ahora_utc: datetime) -> list:
+    """Qué pasos corre este disparo. El de las 13:00 UTC nunca corre la actualización diaria ni el Brief; el informe, solo si está activado."""
+    if semanal.es_disparo_solo_semanal(ahora_utc):
+        return [PASO_SEMANAL] if semanal.automatico() else []
+    return PASOS
+
+
 def actualizar_todo():
     resultados = []
-    pasos = PASOS
-    if semanal.es_disparo_solo_semanal(datetime.now(timezone.utc)):
-        print("Disparo de las 13:00 UTC: solo el informe semanal (la actualización diaria es a las 14:00 UTC).")
-        pasos = [PASO_SEMANAL]
+    pasos = pasos_para(datetime.now(timezone.utc))
+    if pasos is not PASOS:
+        print("Disparo de las 13:00 UTC: " + ("solo el informe semanal." if pasos else "informe semanal apagado; nada que hacer.")
+              + " La actualización diaria es a las 14:00 UTC.")
 
     for paso in pasos:
         print(f"\n== Actualizando {paso.nombre.lower()} ==")

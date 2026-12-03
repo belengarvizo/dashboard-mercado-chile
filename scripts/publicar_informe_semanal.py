@@ -13,7 +13,14 @@ la semana aún no tiene edición. En verano publica el disparo de las 13:00 UTC 
 invierno el de las 13:00 UTC (09:00) no hace nada y publica el de las 14:00 UTC (10:00). Si el primero falla, el segundo reintenta
 (en verano, a las 11:00). Fuera del domingo no publica: una semana sin edición se publica a mano (scripts/generar_informe_semanal.py).
 DUPLICADOS: se comprueba antes y la base lo impide igual (clave única semana + versión).
-DATOS: sin dólar observado o TPM de los últimos 10 días no se publica (la edición sería engañosa); queda registrado.
+DATOS, según su naturaleza (no por antigüedad a secas):
+    - Dólar observado (dato de mercado de días hábiles): debe haber uno en los últimos DIAS_HABILES_MAX días hábiles antes del corte;
+      eso cubre fines de semana y feriados. Si no, la descarga diaria falló y la edición sería engañosa: no se publica.
+    - TPM (tasa vigente hasta que el Banco Central la cambie): basta con que exista; un último cambio antiguo no la invalida.
+    - Series mensuales (IPC, Imacec, empleo): no bloquean; la edición muestra el mes de cada dato.
+FECHAS: cada cifra lleva la fecha que le da su fuente (observación; en el dólar observado, la de publicación del BCCh, que resume
+las operaciones del día hábil anterior). La edición usa lo disponible en la base al generarla, sin datos posteriores al corte, y
+guarda la fecha de corte y la de publicación.
 FALLAS: no se escribe nada; las ediciones anteriores quedan intactas y el error va a errores_actualizacion (fuente
 «informe_semanal»), igual que los demás pasos del cron."""
 from __future__ import annotations
@@ -32,7 +39,7 @@ import reloj
 VARIABLE = "FRI_INFORME_SEMANAL_AUTOMATICO"
 FUENTE = "informe_semanal"
 HORA = 10
-DIAS_MAX_SIN_DATO = 10
+DIAS_HABILES_MAX = 5
 HORA_UTC_SOLO_SEMANAL = 13
 
 
@@ -45,8 +52,9 @@ def automatico() -> bool:
 
 
 def es_disparo_solo_semanal(ahora_utc: datetime) -> bool:
-    """El disparo extra de las 13:00 UTC existe solo para cubrir el domingo 10:00 en horario de verano."""
-    return automatico() and ahora_utc.hour == HORA_UTC_SOLO_SEMANAL
+    """El disparo de las 13:00 UTC existe solo para cubrir el domingo 10:00 en horario de verano. NUNCA corre la actualización diaria
+    (ni el Brief), esté o no activado el informe: así cambiar la expresión del cron no duplica nada, en cualquier orden."""
+    return ahora_utc.hour == HORA_UTC_SOLO_SEMANAL
 
 
 def toca_publicar(ahora_santiago: datetime) -> bool:
@@ -54,15 +62,20 @@ def toca_publicar(ahora_santiago: datetime) -> bool:
 
 
 def faltantes(macro: pd.DataFrame, corte) -> list[str]:
-    """Series sin las que la edición no se publica: deben tener un dato en los últimos DIAS_MAX_SIN_DATO días."""
+    """Motivos por los que la edición no se publica (lista vacía = se publica)."""
     from catalogo_fx import NOMBRE_TASA_CHILE, NOMBRE_TIPO_DE_CAMBIO_OBSERVADO
     corte = pd.Timestamp(corte).normalize()
+    fechas = lambda n: pd.to_datetime(macro.loc[macro["nombre"] == n, "fecha"])[lambda f: f <= corte]  # noqa: E731
     salida = []
-    for nombre in (NOMBRE_TIPO_DE_CAMBIO_OBSERVADO, NOMBRE_TASA_CHILE):
-        f = pd.to_datetime(macro.loc[macro["nombre"] == nombre, "fecha"])
-        f = f[f <= corte]
-        if f.empty or (corte - f.max()).days > DIAS_MAX_SIN_DATO:
-            salida.append(nombre)
+    obs = fechas(NOMBRE_TIPO_DE_CAMBIO_OBSERVADO)
+    if obs.empty:
+        salida.append(f"{NOMBRE_TIPO_DE_CAMBIO_OBSERVADO}: sin datos")
+    else:
+        habiles = len(pd.bdate_range(obs.max(), corte)) - 1          # días hábiles entre el último dato y el corte
+        if habiles > DIAS_HABILES_MAX:
+            salida.append(f"{NOMBRE_TIPO_DE_CAMBIO_OBSERVADO}: último dato del {obs.max():%d-%m-%Y}, {habiles} días hábiles antes del corte")
+    if fechas(NOMBRE_TASA_CHILE).empty:
+        salida.append(f"{NOMBRE_TASA_CHILE}: sin datos")
     return salida
 
 
@@ -97,7 +110,7 @@ def publicar_semanal(ahora_santiago: datetime | None = None, cargar=None) -> str
         corte = ahora.date().isoformat()
         falta = faltantes(macro, corte)
         if falta:
-            raise DatosInsuficientes(f"sin dato reciente de: {', '.join(falta)}; no se publica una edición incompleta")
+            raise DatosInsuficientes(f"{'; '.join(falta)}. No se publica una edición incompleta")
         ed = informe_semanal.construir(macro, precios, briefs, corte, prueba=False)
         datos = informe_semanal.pdf(ed)
         e = archivo_semanal.publicar(datos, ed.lunes.isoformat(), ed.domingo.isoformat(), corte, "Informe semanal de mercados",

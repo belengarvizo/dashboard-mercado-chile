@@ -199,11 +199,14 @@ def test_apagado_por_defecto_el_cron_hace_lo_de_siempre(monkeypatch):
 
     import publicar_informe_semanal as pub
     monkeypatch.delenv(pub.VARIABLE, raising=False)
-    assert not pub.automatico() and not pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 13, tzinfo=timezone.utc))
     import actualizar_todo as at
-    assert pub.FUENTE not in [p.fuente for p in at.PASOS]
+    trece, catorce = datetime(2026, 12, 6, 13, tzinfo=timezone.utc), datetime(2026, 12, 6, 14, tzinfo=timezone.utc)
+    assert not pub.automatico() and pub.FUENTE not in [p.fuente for p in at.PASOS]
+    # El disparo de las 13:00 UTC nunca corre la actualización diaria ni el Brief (no duplica), esté o no activado el informe.
+    assert at.pasos_para(trece) == [] and at.pasos_para(catorce) is at.PASOS
     monkeypatch.setenv(pub.VARIABLE, "si")
-    assert pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 13, tzinfo=timezone.utc)) and not pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 14, tzinfo=timezone.utc))
+    assert at.pasos_para(trece) == [at.PASO_SEMANAL]
+    assert all(p.fuente != "brief" for p in at.pasos_para(trece))
 
 
 def _cargar_prueba(macro):
@@ -248,6 +251,46 @@ def test_si_falla_la_generacion_no_escribe_nada_y_registra(carpeta, monkeypatch)
     with pytest.raises(RuntimeError):
         pub.publicar_semanal(datetime(2026, 11, 22, 10, tzinfo=reloj.ZONA_SANTIAGO), _cargar_prueba(_macro()))
     assert registrados and arch.ediciones() == []
+
+
+def _serie(nombre, fechas):
+    return pd.DataFrame({"nombre": nombre, "fecha": pd.to_datetime(fechas).date, "valor": 1.0})
+
+
+def test_frescura_segun_la_naturaleza_del_dato():
+    import catalogo_fx as cfx
+    import publicar_informe_semanal as pub
+    tpm_antigua = _serie(cfx.NOMBRE_TASA_CHILE, ["2025-01-02"])             # último cambio hace casi dos años: sigue vigente
+    obs_viernes = _serie(cfx.NOMBRE_TIPO_DE_CAMBIO_OBSERVADO, ["2026-11-20"])
+    assert pub.faltantes(pd.concat([tpm_antigua, obs_viernes]), "2026-11-22") == []              # domingo: el viernes basta
+    feriados = _serie(cfx.NOMBRE_TIPO_DE_CAMBIO_OBSERVADO, ["2026-09-16"])                      # 17, 18 y 19 de septiembre sin dato
+    assert pub.faltantes(pd.concat([tpm_antigua, feriados]), "2026-09-20") == []
+    viejo = _serie(cfx.NOMBRE_TIPO_DE_CAMBIO_OBSERVADO, ["2026-11-10"])
+    assert "días hábiles" in pub.faltantes(pd.concat([tpm_antigua, viejo]), "2026-11-22")[0]
+    assert pub.faltantes(obs_viernes, "2026-11-22") == [f"{cfx.NOMBRE_TASA_CHILE}: sin datos"]
+    futuro = _serie(cfx.NOMBRE_TIPO_DE_CAMBIO_OBSERVADO, ["2026-11-27"])                        # posterior al corte: no cuenta
+    assert pub.faltantes(pd.concat([tpm_antigua, futuro]), "2026-11-22")
+
+
+def test_se_publica_exactamente_el_pdf_revisado(carpeta, tmp_path):
+    import hashlib
+    import json
+
+    import generar_informe_semanal as gen
+    ruta = tmp_path / "revision.pdf"
+    ruta.write_bytes(b"%PDF-1.4 revisado")
+    ficha = {"lunes": "2026-11-30", "domingo": "2026-12-06", "corte": "2026-12-06", "resumen": ["uno"], "paginas": 3, "prueba": False,
+             "sha256": hashlib.sha256(b"%PDF-1.4 revisado").hexdigest()}
+    (tmp_path / "revision.pdf.json").write_text(json.dumps(ficha), encoding="utf-8")
+    e = gen.publicar_revisado(str(ruta))
+    assert e.id == "IS-2026-12-06-v1" and arch.leer(e) == b"%PDF-1.4 revisado"
+    ruta.write_bytes(b"%PDF-1.4 otro")
+    with pytest.raises(SystemExit, match="no coincide"):
+        gen.publicar_revisado(str(ruta))
+    ruta.write_bytes(b"%PDF-1.4 revisado")
+    (tmp_path / "revision.pdf.json").write_text(json.dumps({**ficha, "prueba": True}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="prueba"):
+        gen.publicar_revisado(str(ruta))
 
 
 # ---------------------------------------------------------------------------

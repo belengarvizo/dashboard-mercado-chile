@@ -394,6 +394,9 @@ def pdf(ed: Edicion) -> bytes:
         "Banco Central de Chile (dólar observado, UF, TPM, Swap Promedio Cámara, BCP, BCU, cobre, Imacec, IPC), INE (empleo), Reserva Federal vía FRED (fondos federales, Treasury H.15, "
         "spread Baa, NFCI) y Yahoo Finance (precios de mercado, cuando están). Cálculos con las mismas funciones que las pantallas de FRI y el Financial Pricing Engine 1.1. "
         "El informe no pronostica ni recomienda. Una edición publicada no se modifica: las correcciones van en una versión nueva."),
+        nota("**Fechas.** Cada cifra lleva la fecha que le asigna su fuente: la de observación (en el dólar observado, la de publicación del BCCh, "
+             "que resume las operaciones del día hábil anterior). La edición usa solo lo disponible en la base al generarla, hasta la fecha de corte; "
+             "las series mensuales muestran su mes y la TPM es la vigente, aunque su último cambio sea antiguo."),
         nota("**Cómo leer las cifras.** OBSERVADO: dato publicado por la fuente, con su fecha (series del BCCh, INE y FRED; cierres de mercado). "
              "SUPUESTO: insumo que FRI elige cuando falta el dato exacto, y que se nombra (p. ej., una tasa soberana en lugar de una curva de swaps). "
              "TEÓRICO: resultado de un modelo con esos insumos (Financial Pricing Engine); no es una cotización ni un precio negociable.")]
