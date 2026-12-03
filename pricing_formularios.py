@@ -16,6 +16,7 @@ ALCANCE DE LOS FORMULARIOS MANUALES
 """
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 
 import pandas as pd
@@ -26,6 +27,13 @@ import pricing_ejemplos
 NOMBRE_DOLAR_OBSERVADO = "Tipo de cambio observado"
 NOMBRE_UF = "Unidad de fomento (UF)"
 FUENTE_BCCH = "Banco Central de Chile (base de FRI)"
+SERIES_BCCH = {NOMBRE_DOLAR_OBSERVADO: "F073.TCO.PRE.Z.D", NOMBRE_UF: "F073.UFF.PRE.Z.D"}
+FUENTE_SINTETICA = "base local SINTÉTICA de la vista previa (cifras inventadas; no es un dato del BCCh)"
+
+
+def base_sintetica() -> bool:
+    """True en la vista previa local (FRI-local/fri_local.py): sus «datos del BCCh» son inventados."""
+    return os.environ.get("FRI_DATOS_LOCALES_SINTETICOS") == "1"
 MANUAL = "ingresado por el usuario en FRI"
 FDS = {"id": "calendario.FDS", "tipo": "calendario", "clave": "FDS", "origen": "SUPUESTO",
        "fuente": "solo fines de semana (FRI no tiene feriados cargados para este uso)", "fecha": None, "feriados": []}
@@ -64,15 +72,33 @@ def _curva(col, etiqueta: str, clave_ui: str, clave_curva: str, **extra) -> dict
     return None if t is None else _ins("curva_plana", clave_curva, "MANUAL", MANUAL, None, tasa_continua=t, **extra)
 
 
-def _observado_o_manual(col, etiqueta: str, clave_ui: str, observado: tuple | None, unidad: str):
-    """(valor, origen, fuente, fecha) con el dato oficial del BCCh si existe, o ingreso manual."""
-    opciones = ["Dato oficial del BCCh", "Ingreso manual"] if observado else ["Ingreso manual"]
+def _observado_o_manual(col, etiqueta: str, clave_ui: str, observado: tuple | None, unidad: str, serie: str = ""):
+    """(valor, origen, fuente, fecha) con el dato oficial del BCCh si existe, o ingreso manual.
+
+    OBSERVADO solo si el dato viene de la serie oficial del BCCh (con su fecha y código de serie). En la vista previa con
+    base sintética el mismo dato se rotula SUPUESTO y «base local SINTÉTICA»: nunca se presenta como observado."""
+    sintetica = base_sintetica()
+    primera = "Dato de la base local (SINTÉTICO)" if sintetica else "Dato oficial del BCCh"
+    opciones = [primera, "Ingreso manual"] if observado else ["Ingreso manual"]
     modo = col.radio(etiqueta, opciones, horizontal=True, key=f"{clave_ui}_modo")
-    if modo.startswith("Dato oficial"):
-        col.caption(f"{observado[0]:,.2f} {unidad} · OBSERVADO · {FUENTE_BCCH} · {observado[1]}")
-        return observado[0], "OBSERVADO", FUENTE_BCCH, observado[1]
+    if modo == primera:
+        if sintetica:
+            col.caption(f"{observado[0]:,.2f} {unidad} · SUPUESTO · {FUENTE_SINTETICA} · {observado[1]}")
+            return observado[0], "SUPUESTO", FUENTE_SINTETICA, observado[1]
+        fuente = f"{FUENTE_BCCH}, serie {SERIES_BCCH.get(serie, serie)}" if serie else FUENTE_BCCH
+        col.caption(f"{observado[0]:,.2f} {unidad} · OBSERVADO · {fuente} · {observado[1]}")
+        return observado[0], "OBSERVADO", fuente, observado[1]
     v = col.number_input(f"{etiqueta} ({unidad})", value=None, key=f"{clave_ui}_val", placeholder="obligatorio")
     return v, "MANUAL", MANUAL, None
+
+
+POS_SWAP = {"Pagador de tasa fija": "PAGADOR_FIJA", "Receptor de tasa fija": "RECEPTOR_FIJA"}
+POS_COMPRA = {"Compra (larga)": "LARGA", "Venta (corta)": "CORTA"}
+TIPO_OPCION = {"Call (derecho a comprar)": "CALL", "Put (derecho a vender)": "PUT"}
+
+
+def _elegir(col, etiqueta: str, opciones: dict, clave: str) -> str:
+    return opciones[col.radio(etiqueta, list(opciones), horizontal=True, key=clave)]
 
 
 def _posicion(col, clave: str, opciones: dict) -> str:
@@ -98,7 +124,7 @@ def fra(fv: date, macro) -> dict | None:
     c4, c5, c6 = st.columns(3)
     ini = c4.date_input("Inicio del período", value=fv + timedelta(days=180), min_value=fv + timedelta(days=1), key="pf_fra_ini")
     fin = c5.date_input("Fin del período", value=fv + timedelta(days=360), min_value=fv + timedelta(days=2), key="pf_fra_fin")
-    pos = _posicion(c6, "pf_fra_pos", {"Paga fija (larga)": "LARGA", "Recibe fija (corta)": "CORTA"})
+    pos = _posicion(c6, "pf_fra_pos", {"Pagador de tasa fija (comprador del FRA)": "LARGA", "Receptor de tasa fija (vendedor del FRA)": "CORTA"})
     curva = _curva(st, f"Curva {moneda}", "pf_fra_curva", moneda)
     return _sol("fra", fv, {"moneda": moneda, "curva_proyeccion": moneda, "fecha_inicio": ini.isoformat(),
                             "fecha_fin": fin.isoformat(), "tasa_pactada": tasa, "nocional": nocional, "posicion": pos}, [curva])
@@ -112,7 +138,7 @@ def swap_tab(fv: date, macro) -> dict | None:
     c4, c5, c6 = st.columns(3)
     ini = c4.date_input("Inicio", value=fv + timedelta(days=2), min_value=fv + timedelta(days=1), key="pf_tab_ini")
     fin = c5.date_input("Vencimiento", value=fv + timedelta(days=2 * 365), min_value=fv + timedelta(days=60), key="pf_tab_fin")
-    pos = _posicion(c6, "pf_tab_pos", {"Paga fija": "PAGADOR_FIJA", "Recibe fija": "RECEPTOR_FIJA"})
+    pos = _posicion(c6, "pf_tab_pos", POS_SWAP)
     curva = _curva(st, "Curva CLP (proyecta la TAB y descuenta)", "pf_tab_curva", "CLP")
     return _sol("swap_ois", fv, {"moneda": "CLP", "nocional": nocional, "tasa_fija": tasa, "inicio": ini.isoformat(),
                                  "vencimiento": fin.isoformat(), "frecuencia_meses": frec, "calendario": "FDS", "curva": "CLP",
@@ -127,13 +153,13 @@ def swap_uf(fv: date, macro) -> dict | None:
     c4, c5, c6 = st.columns(3)
     ini = c4.date_input("Inicio", value=fv + timedelta(days=2), min_value=fv + timedelta(days=1), key="pf_uf_ini")
     fin = c5.date_input("Vencimiento", value=fv + timedelta(days=2 * 365), min_value=fv + timedelta(days=60), key="pf_uf_fin")
-    pos = _posicion(c6, "pf_uf_pos", {"Recibe fija": "RECEPTOR_FIJA", "Paga fija": "PAGADOR_FIJA"})
+    pos = _posicion(c6, "pf_uf_pos", {"Receptor de tasa fija": "RECEPTOR_FIJA", "Pagador de tasa fija": "PAGADOR_FIJA"})
     fuente = st.radio("Fuente de la tasa real de la pata flotante", ["ICP Real publicado (predeterminada)", "ICP nominal y UF (solo si está pactada)"],
                       horizontal=True, key="pf_uf_fuente")
     c7, c8 = st.columns(2)
     real = _curva(c7, "Curva real (UF)", "pf_uf_real", "REAL", moneda="CLF")
     nominal = _curva(c8, "Curva nominal (CLP)", "pf_uf_nom", "NOM", moneda="CLP")
-    uf = _observado_o_manual(st, "UF de la fecha de valorización", "pf_uf_uf", dato_bcch(macro, NOMBRE_UF, fv), "CLP por UF")
+    uf = _observado_o_manual(st, "UF de la fecha de valorización", "pf_uf_uf", dato_bcch(macro, NOMBRE_UF, fv), "CLP por UF", NOMBRE_UF)
     fij = None if uf[0] is None else _ins("fijaciones", "UF", uf[1], uf[2], uf[3], valores=[[fv.isoformat(), uf[0]]])
     return _sol("swap_uf", fv, {"nocional_uf": nocional, "tasa_real_fija": tasa, "inicio": ini.isoformat(),
                                 "vencimiento": fin.isoformat(), "frecuencia_meses": frec, "calendario": "FDS",
@@ -152,7 +178,8 @@ def ccs(fv: date, macro) -> dict | None:
     ini = c5.date_input("Inicio", value=fv + timedelta(days=2), min_value=fv + timedelta(days=1), key="pf_ccs_ini")
     fin = c6.date_input("Vencimiento", value=fv + timedelta(days=2 * 365), min_value=fv + timedelta(days=60), key="pf_ccs_fin")
     frec = st.selectbox("Frecuencia de pago (meses)", [6, 3, 12], key="pf_ccs_frec")
-    spot = _observado_o_manual(st, "Tipo de cambio spot", "pf_ccs_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD")
+    spot = _observado_o_manual(st, "Tipo de cambio spot", "pf_ccs_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD",
+                                  NOMBRE_DOLAR_OBSERVADO)
     st.caption("Curvas: SOFR (colateral USD), ICP (colateral CLP) y descuento CLP con colateral USD; el basis es el spread.")
     c7, c8, c9 = st.columns(3)
     usd = _curva(c7, "USD (SOFR)", "pf_ccs_cusd", "USD", moneda="USD", moneda_colateral="USD")
@@ -172,14 +199,15 @@ def ccs(fv: date, macro) -> dict | None:
 
 def opcion_divisa(fv: date, macro) -> dict | None:
     c1, c2, c3 = st.columns(3)
-    tipo = c1.radio("Tipo", ["CALL", "PUT"], horizontal=True, key="pf_od_tipo")
-    ejercicio = c2.radio("Ejercicio", ["EUROPEO", "AMERICANO"], horizontal=True, key="pf_od_ej")
-    pos = _posicion(c3, "pf_od_pos", {"Compra (larga)": "LARGA", "Venta (corta)": "CORTA"})
+    tipo = _elegir(c1, "Tipo", TIPO_OPCION, "pf_od_tipo")
+    ejercicio = _elegir(c2, "Ejercicio", {"Europeo": "EUROPEO", "Americano": "AMERICANO"}, "pf_od_ej")
+    pos = _posicion(c3, "pf_od_pos", POS_COMPRA)
     c4, c5, c6 = st.columns(3)
     k = c4.number_input("Strike (CLP por USD)", value=None, key="pf_od_k", placeholder="obligatorio")
     n = c5.number_input("Nocional (USD)", value=1_000_000.0, min_value=1.0, key="pf_od_n")
     venc = c6.date_input("Vencimiento", value=fv + timedelta(days=180), min_value=fv + timedelta(days=1), key="pf_od_venc")
-    spot = _observado_o_manual(st, "Tipo de cambio spot", "pf_od_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD")
+    spot = _observado_o_manual(st, "Tipo de cambio spot", "pf_od_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD",
+                                  NOMBRE_DOLAR_OBSERVADO)
     c7, c8, c9 = st.columns(3)
     vol = _pct(c7, "Volatilidad (% anual)", "pf_od_vol", "FRI no tiene volatilidades implícitas de USD/CLP: ingrese la suya.")
     usd = _curva(c8, "Tasa USD", "pf_od_usd", "USD")
@@ -197,10 +225,10 @@ def opcion_dividendos(fv: date, macro) -> dict | None:
     c1, c2, c3 = st.columns(3)
     sub = c1.text_input("Subyacente (nombre o nemotécnico)", value="", key="pf_odv_sub", placeholder="obligatorio")
     moneda = c2.selectbox("Moneda", ["CLP", "USD"], key="pf_odv_mon")
-    pos = _posicion(c3, "pf_odv_pos", {"Compra (larga)": "LARGA", "Venta (corta)": "CORTA"})
+    pos = _posicion(c3, "pf_odv_pos", POS_COMPRA)
     c4, c5, c6 = st.columns(3)
-    tipo = c4.radio("Tipo", ["CALL", "PUT"], horizontal=True, key="pf_odv_tipo")
-    ejercicio = c5.radio("Ejercicio", ["AMERICANO", "EUROPEO"], horizontal=True, key="pf_odv_ej")
+    tipo = _elegir(c4, "Tipo", TIPO_OPCION, "pf_odv_tipo")
+    ejercicio = _elegir(c5, "Ejercicio", {"Americano": "AMERICANO", "Europeo": "EUROPEO"}, "pf_odv_ej")
     cantidad = c6.number_input("Cantidad (acciones)", value=1.0, min_value=0.0001, key="pf_odv_n")
     c7, c8, c9 = st.columns(3)
     k = c7.number_input(f"Strike ({moneda})", value=None, key="pf_odv_k", placeholder="obligatorio")
@@ -278,7 +306,8 @@ def futuro(fv: date, macro) -> dict | None:
         c5, c6, c7 = st.columns(3)
         ini = c5.date_input("Inicio del período de referencia", value=fv + timedelta(days=150), min_value=fv + timedelta(days=1), key="pf_fut_tini")
         fin = c6.date_input("Fin del período de referencia", value=fv + timedelta(days=240), key="pf_fut_tfin")
-        sigma = c7.number_input("Volatilidad Ho-Lee (decimal)", value=None, format="%.4f", key="pf_fut_sigma", placeholder="obligatoria")
+        sigma = _pct(c7, "Volatilidad de la tasa corta, Ho-Lee (% anual, normal)", "pf_fut_sigma",
+                     "Volatilidad absoluta de la tasa corta: 1 % = 100 pb por año. FRI no la tiene: ingrese la suya.")
         curva = _curva(st, "Curva CLP", "pf_fut_cclp", "CLP")
         esp = _especificacion(tipo, "CLP")
         return _sol("futuro", fv, {**base, "especificacion": esp, "indice": "TAB", "curva_proyeccion": "CLP",
@@ -287,7 +316,8 @@ def futuro(fv: date, macro) -> dict | None:
     c5, c6 = st.columns(2)
     venc = c5.date_input("Vencimiento", value=fv + timedelta(days=180), min_value=fv + timedelta(days=1), key="pf_fut_venc")
     if tipo == "DIVISA":
-        spot = _observado_o_manual(c6, "Tipo de cambio spot", "pf_fut_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD")
+        spot = _observado_o_manual(c6, "Tipo de cambio spot", "pf_fut_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD",
+                                  NOMBRE_DOLAR_OBSERVADO)
         c7, c8 = st.columns(2)
         usd, clp = _curva(c7, "Tasa USD", "pf_fut_dusd", "USD"), _curva(c8, "Tasa CLP", "pf_fut_dclp", "CLP")
         esp = _especificacion(tipo, "CLP")
@@ -328,19 +358,80 @@ VARIANTES = {
 }
 
 
+# Presentación del ejemplo: códigos del contrato → español; tasas en %, spreads y convexidad en pb (el motor no cambia).
+CODIGOS = {"LARGA": "Larga (compra)", "CORTA": "Corta (venta)", "PAGADOR_FIJA": "Pagador de tasa fija",
+           "RECEPTOR_FIJA": "Receptor de tasa fija", "CALL": "Call", "PUT": "Put", "EUROPEO": "Europeo", "AMERICANO": "Americano",
+           "OVERNIGHT": "overnight", "PLAZO": "a plazo", "PAGA": "la pata que paga", "RECIBE": "la pata que recibe",
+           "ICP_REAL_PUBLICADO": "ICP Real publicado", "ICP_NOMINAL_Y_UF": "ICP nominal y UF", "ACCION": "acción o índice",
+           "DIVISA": "divisa", "MATERIA_PRIMA": "materia prima", "TASA_COMPUESTA": "tasa compuesta (SR3)",
+           "TASA_PLAZO": "tasa a plazo", "PRECIO": "precio", "INDICE_100_MENOS_TASA": "100 − tasa",
+           "FDS": "solo fines de semana", "SR3_CME": "SOFR a tres meses (CME)"}
+CAMPOS_TASA = {"tasa_fija", "tasa_real_fija", "tasa_pactada", "tasa_continua", "costo_almacenamiento_continuo",
+               "rendimiento_conveniencia", "sigma_ho_lee"}
+CAMPOS_PB = {"spread"}
+NOMBRES_CAMPO = {"sigma_ho_lee": "volatilidad de la tasa corta (Ho-Lee)", "ajuste_convexidad_pb": "ajuste de convexidad",
+                 "posicion": "posición", "pata_cotizada": "pata cotizada", "fecha_vencimiento": "vencimiento",
+                 "frecuencia_meses": "frecuencia de pago (meses)", "pasos_arbol": "pasos del árbol binomial",
+                 "nocional_uf": "nocional (UF)", "nocional_base": "nocional (moneda base)"}
+TIPOS_DATO = {"curva_plana": "Curva plana", "spot": "Precio spot", "volatilidad": "Volatilidad", "fijaciones": "Fijaciones",
+              "calendario": "Calendario", "dividendo_discreto": "Dividendo discreto", "curva_swaps_isda_rfr": "Curva swap"}
+ORIGEN_EJEMPLO = "SINTÉTICO (ejemplo)"
+
+
+def _campo(k: str) -> str:
+    return NOMBRES_CAMPO.get(k, k.replace("_", " "))
+
+
+def valor_legible(k: str, v) -> str:
+    """Valor de un campo del contrato tal como lo lee una persona: %, pb, códigos en español."""
+    if isinstance(v, dict):
+        return "; ".join(f"{_campo(a)}: {valor_legible(a, b)}" for a, b in v.items())
+    if isinstance(v, bool) or v is None:
+        return "" if v is None else ("sí" if v else "no")
+    if isinstance(v, (int, float)):
+        if k in CAMPOS_TASA:
+            return f"{v * 100:,.4f} %"
+        if k in CAMPOS_PB:
+            return f"{v * 10_000:,.2f} pb"
+        if k == "ajuste_convexidad_pb":
+            return f"{v:,.2f} pb"
+        if isinstance(v, float):
+            return f"{v:,.2f}" if abs(v) >= 1_000 else f"{v:,.6g}"      # nocionales sin notación científica
+        return f"{v:,}"
+    if isinstance(v, list):
+        return ", ".join(valor_legible(k, x) for x in v) if v else "ninguno"
+    return CODIGOS.get(str(v), str(v))
+
+
+def dato_legible(i: dict) -> str:
+    """Valor de un insumo de mercado: tasas y volatilidades en %, fijaciones con su fecha."""
+    if "tasa_continua" in i:
+        return f"{i['tasa_continua'] * 100:,.4f} % (cero continua)"
+    if i["tipo"] == "volatilidad" and "valor" in i:
+        return f"{i['valor'] * 100:,.2f} % anual"
+    if "valores" in i:
+        return "; ".join(f"{f}: {v:,.2f}" if abs(v) >= 1_000 else f"{f}: {v:,.6g}" for f, v in i["valores"])
+    if "tasas" in i:
+        return "; ".join(f"{p}: {v * 100:,.4f} %" for p, v in i["tasas"])
+    if i["tipo"] == "calendario":
+        return "solo fines de semana" if not i.get("feriados") else f"{len(i['feriados'])} feriados"
+    if "monto" in i:
+        return f"{i['monto']:,.6g} (fecha ex {i.get('fecha_ex', '')})"
+    if "valor" in i:
+        return f"{i['valor']:,.6g}"
+    return ""
+
+
 def ejemplo_legible(clave_ejemplo: str) -> None:
-    """Muestra el ejemplo de demostración como tablas legibles (contrato y datos de mercado), no como JSON."""
+    """Muestra el ejemplo de demostración como tablas legibles (contrato y datos de mercado), no como JSON.
+
+    Todos sus datos se rotulan SINTÉTICO, aunque el caso oficial del motor les asigne otro origen (p. ej., OBSERVADO):
+    en FRI solo es observado lo que viene de una fuente real autorizada."""
     sol = pricing_ejemplos.EJEMPLOS[clave_ejemplo]["solicitud"]
-    def legible(v):
-        if isinstance(v, dict):
-            return "; ".join(f"{a.replace('_', ' ')}: {b}" for a, b in v.items())
-        return str(v)
-    filas = [{"Campo": k.replace("_", " "), "Valor": legible(v)} for k, v in sol["contrato"].items()]
+    filas = [{"Campo": _campo(k).capitalize(), "Valor": valor_legible(k, v)} for k, v in sol["contrato"].items()]
     st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
-    datos = []
-    for i in sol["mercado"]["insumos"]:
-        valor = next((i[c] for c in ("valor", "tasa_continua", "valores", "feriados", "monto") if c in i), "")
-        datos.append({"Dato": f"{i['tipo'].replace('_', ' ')} · {i['clave']}", "Valor": str(valor), "Origen": i["origen"]})
+    datos = [{"Dato": f"{TIPOS_DATO.get(i['tipo'], i['tipo'].replace('_', ' '))} · {i['clave']}", "Valor": dato_legible(i),
+              "Origen": ORIGEN_EJEMPLO} for i in sol["mercado"]["insumos"]]
     st.dataframe(pd.DataFrame(datos), hide_index=True, use_container_width=True)
     st.caption(f"Todos los datos son sintéticos ({pricing_ejemplos.ROTULO}).")
 

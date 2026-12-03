@@ -178,11 +178,11 @@ def test_flujo_completo_con_ingresos_manuales_rotulados():
     if at.radio(key="pe_modo_op_vol").value != "Ingreso manual":
         at.radio(key="pe_modo_op_vol").set_value("Ingreso manual")
     at.run()
-    at.number_input(key="pe_val_op_vol").set_value(0.2)
+    at.number_input(key="pe_val_op_vol").set_value(20.0)          # % anual
     if at.radio(key="pe_modo_op_tasa").value != "Ingreso manual":
         at.radio(key="pe_modo_op_tasa").set_value("Ingreso manual")
     at.run()
-    at.number_input(key="pe_val_op_tasa").set_value(0.04).run()
+    at.number_input(key="pe_val_op_tasa").set_value(4.0).run()   # % anual
     assert not at.exception, at.exception
     assert any("Estimación condicionada" in w.value for w in at.warning)
     assert any(m.label.startswith("Valor de la posición") for m in at.metric)

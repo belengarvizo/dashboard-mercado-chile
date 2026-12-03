@@ -87,7 +87,7 @@ def test_pv01_paralelo_y_por_curva_no_se_igualan():
 def test_escenarios_genericos_desde_los_insumos():
     esc = pu.escenarios_genericos(pe.EJEMPLOS["opcion_divisa_europea"]["solicitud"])
     nombres = [e["nombre"] for e in esc]
-    assert "USD/CLP +5 %" in nombres and "curva USD +100 pb" in nombres and "vol USD/CLP +5 pts" in nombres
+    assert "USD/CLP +5 %" in nombres and "curva USD +100 pb" in nombres and "volatilidad USD/CLP +5 pp" in nombres
     r = motor.api.escenarios(pe.EJEMPLOS["opcion_divisa_europea"]["solicitud"], esc)
     assert r["ok"] and r["naturaleza"] == "RESULTADO_HIPOTETICO"      # hipotético tiene prioridad sobre SIMULACION
 
@@ -164,3 +164,147 @@ def test_rendimiento_familias_nuevas():
     for clave in pe.EJEMPLOS:
         motor.api.valorizar(pe.EJEMPLOS[clave]["solicitud"])
     assert (time.perf_counter() - t0) / len(pe.EJEMPLOS) < 1.0       # < 1 s por valorización (árboles de 300 pasos)
+
+
+# ---------------------------------------------------------------------------
+# Unidades y lenguaje de presentación (tasas y volatilidades en %, spreads en pb, etiquetas en español)
+# ---------------------------------------------------------------------------
+def _app_i1():
+    """SINTÉTICO, sin datos de mercado: solo ingresos manuales."""
+    import pandas as pd
+    import pricing_ui
+    pricing_ui.render_valorizacion(pd.DataFrame(columns=["nombre", "fecha", "valor"]), pd.DataFrame())
+
+
+def _manual(at, clave):
+    if at.radio(key=f"pe_modo_{clave}").value != "Ingreso manual":
+        at.radio(key=f"pe_modo_{clave}").set_value("Ingreso manual").run()
+
+
+def test_swap_ois_en_porcentaje_llega_en_decimal_al_motor_y_sin_codigos_crudos(monkeypatch):
+    monkeypatch.delenv("FRI_DATOS_LOCALES_SINTETICOS", raising=False)
+    at = AppTest.from_function(_app_i1, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Swaps").run()
+    at.selectbox(key="pe_variante_Swaps").set_value("swap_ois").run()
+    pos = at.radio(key="pe_sw_pos")
+    assert pos.options == ["Pagador de tasa fija", "Receptor de tasa fija"]       # no «PAGADOR_FIJA»
+    pos.set_value("Receptor de tasa fija")
+    at.number_input(key="pe_sw_k").set_value(5.25)                                  # % anual
+    import pandas as pd
+    at.session_state["pe_sw_tasas"] = {"edited_rows": {0: {"Tasa par (% anual)": 5.0}, 3: {"Tasa par (% anual)": 5.5}},
+                                       "added_rows": [], "deleted_rows": []}
+    at.run()
+    assert not at.exception, at.exception
+    sol = at.session_state["pe_solicitud"]
+    assert sol["contrato"]["tasa_fija"] == pytest.approx(0.0525) and sol["contrato"]["posicion"] == "RECEPTOR_FIJA"
+    tasas = next(i for i in sol["mercado"]["insumos"] if i["tipo"] == "curva_swaps_isda_rfr")["tasas"]
+    assert [t for _, t in tasas] == pytest.approx([0.05, 0.055])                    # % → decimal, sin error de escala
+    assert 0.03 < sol["contrato"]["tasa_fija"] < 0.08
+
+
+def test_opcion_volatilidad_y_tasa_en_porcentaje(monkeypatch):
+    at = AppTest.from_function(_app_i1, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Opciones").run()
+    at.selectbox(key="pe_variante_Opciones").set_value("opcion_accion").run()
+    assert at.radio(key="pe_op_tipo").options == ["Call (derecho a comprar)", "Put (derecho a vender)"]
+    assert at.radio(key="pe_op_ej").options == ["Europeo", "Americano"]
+    for c in ("op_spot", "op_vol", "op_tasa"):
+        _manual(at, c)
+    at.number_input(key="pe_op_k").set_value(100.0)
+    at.number_input(key="pe_val_op_spot").set_value(100.0)
+    at.number_input(key="pe_val_op_vol").set_value(25.0)
+    at.number_input(key="pe_val_op_tasa").set_value(4.0).run()
+    assert not at.exception, at.exception
+    ins = {i["tipo"]: i for i in at.session_state["pe_solicitud"]["mercado"]["insumos"]}
+    assert ins["volatilidad"]["valor"] == pytest.approx(0.25) and ins["curva_plana"]["tasa_continua"] == pytest.approx(0.04)
+    assert any("(% anual" in n.label for n in at.number_input if n.key == "pe_val_op_vol")
+
+
+def test_formularios_nuevos_usan_pagador_y_receptor_de_tasa_fija():
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Swaps").run()
+    for variante, clave in (("pf:swap_tab", "pf_tab_pos"), ("pf:swap_uf", "pf_uf_pos")):
+        at.selectbox(key="pe_variante_Swaps").set_value(variante).run()
+        assert set(at.radio(key=clave).options) == {"Pagador de tasa fija", "Receptor de tasa fija"}
+    at.selectbox(key="pe_familia").set_value("Forwards y FRA").run()
+    at.selectbox(key="pe_variante_Forwards y FRA").set_value("pf:fra").run()
+    assert all("tasa fija" in o for o in at.radio(key="pf_fra_pos").options)
+    assert not at.exception, at.exception
+
+
+def test_ho_lee_en_porcentaje_llega_en_decimal():
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Futuros").run()
+    at.selectbox(key="pf_fut_tipo").set_value("Tasa a plazo (por ejemplo, TAB)").run()
+    at.number_input(key="pf_fut_liq").set_value(95.0)
+    at.number_input(key="pf_fut_sigma").set_value(1.0)                              # 1 % = 100 pb
+    at.number_input(key="pf_fut_cclp").set_value(5.0)
+    at.text_input(key="pf_fut_esp_n_TASA_PLAZO").input("Futuro TAB 90")
+    at.number_input(key="pf_fut_esp_x_TASA_PLAZO").set_value(2500.0)
+    at.text_input(key="pf_fut_esp_f_TASA_PLAZO").input("reglamento de ejemplo").run()
+    assert not at.exception, at.exception
+    sol = at.session_state["pe_solicitud"]
+    assert sol["contrato"]["sigma_ho_lee"] == pytest.approx(0.01)
+    assert next(i for i in sol["mercado"]["insumos"] if i["tipo"] == "curva_plana")["tasa_continua"] == pytest.approx(0.05)
+
+
+def test_uf_de_la_base_sintetica_no_se_presenta_como_observada(monkeypatch):
+    monkeypatch.setenv("FRI_DATOS_LOCALES_SINTETICOS", "1")
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Swaps").run()
+    at.selectbox(key="pe_variante_Swaps").set_value("pf:swap_uf").run()
+    at.number_input(key="pf_uf_k").set_value(2.1)
+    at.number_input(key="pf_uf_real").set_value(2.0)
+    at.number_input(key="pf_uf_nom").set_value(5.0).run()
+    assert not at.exception, at.exception
+    uf = next(i for i in at.session_state["pe_solicitud"]["mercado"]["insumos"] if i["tipo"] == "fijaciones")
+    assert uf["origen"] == "SUPUESTO" and "SINTÉTICA" in uf["fuente"] and uf["fecha"] == "2026-12-01"
+
+
+def test_uf_observada_declara_serie_oficial_y_fecha(monkeypatch):
+    monkeypatch.delenv("FRI_DATOS_LOCALES_SINTETICOS", raising=False)
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Swaps").run()
+    at.selectbox(key="pe_variante_Swaps").set_value("pf:swap_uf").run()
+    at.number_input(key="pf_uf_k").set_value(2.1)
+    at.number_input(key="pf_uf_real").set_value(2.0)
+    at.number_input(key="pf_uf_nom").set_value(5.0).run()
+    uf = next(i for i in at.session_state["pe_solicitud"]["mercado"]["insumos"] if i["tipo"] == "fijaciones")
+    assert uf["origen"] == "OBSERVADO" and "F073.UFF.PRE.Z.D" in uf["fuente"] and uf["fecha"] == "2026-12-01"
+
+
+@pytest.mark.parametrize("clave", list(pe.EJEMPLOS))
+def test_ejemplo_legible_sin_codigos_ni_decimales_ni_observado(clave, monkeypatch):
+    tablas = []
+    monkeypatch.setattr(pform.st, "dataframe", lambda df, **_: tablas.append(df))
+    monkeypatch.setattr(pform.st, "caption", lambda *a, **k: None)
+    pform.ejemplo_legible(clave)
+    contrato, datos = tablas
+    texto = " ".join(contrato["Valor"].astype(str)) + " " + " ".join(datos["Valor"].astype(str))
+    for crudo in ("PAGADOR_FIJA", "RECEPTOR_FIJA", "LARGA", "CORTA", "EUROPEO", "AMERICANO", "[["):
+        assert crudo not in texto, (clave, crudo)
+    assert set(datos["Origen"]) == {pform.ORIGEN_EJEMPLO}                            # nunca OBSERVADO en un ejemplo
+    sol = pe.EJEMPLOS[clave]["solicitud"]
+    for k in pform.CAMPOS_TASA & set(sol["contrato"]):
+        fila = contrato[contrato["Campo"] == pform._campo(k).capitalize()]["Valor"].iloc[0]
+        assert fila.endswith(" %") and abs(float(fila[:-2].replace(",", "")) - sol["contrato"][k] * 100) < 1e-3
+
+
+def test_valor_legible_escala():
+    assert pform.valor_legible("tasa_fija", 0.0525) == "5.2500 %"
+    assert pform.valor_legible("spread", 0.0015) == "15.00 pb"
+    assert pform.valor_legible("ajuste_convexidad_pb", 0.5) == "0.50 pb"
+    assert pform.valor_legible("posicion", "PAGADOR_FIJA") == "Pagador de tasa fija"
+    assert pform.dato_legible({"tipo": "volatilidad", "valor": 0.2}) == "20.00 % anual"
+    assert pform.dato_legible({"tipo": "curva_plana", "tasa_continua": 0.05}) == "5.0000 % (cero continua)"
+
+
+def test_nocionales_sin_notacion_cientifica():
+    assert pform.valor_legible("nocional_uf", 1_000_000.0) == "1,000,000.00"
+    assert pform.dato_legible({"tipo": "fijaciones", "valores": [["2025-01-15", 38000.0]]}) == "2025-01-15: 38,000.00"

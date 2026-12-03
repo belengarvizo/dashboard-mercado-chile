@@ -106,17 +106,35 @@ def llamar(funcion: str, sol: dict, escenarios: list | None = None) -> dict:
 # Formularios
 # ---------------------------------------------------------------------------
 def _dato_mercado(etiqueta: str, clave: str, observado: tuple | None, unidad: str, fuente_obs: str,
-                  origen_obs: str = "OBSERVADO", formato: str = "%.6f") -> tuple[float | None, str, str, str | None]:
-    """Devuelve (valor, origen, fuente, fecha). Si hay dato de FRI, el usuario elige usarlo o ingresar uno manual."""
+                  origen_obs: str = "OBSERVADO", formato: str = "%.6f",
+                  porcentaje: bool = False) -> tuple[float | None, str, str, str | None]:
+    """Devuelve (valor, origen, fuente, fecha). Si hay dato de FRI, el usuario elige usarlo o ingresar uno manual.
+
+    porcentaje=True: tasas y volatilidades se muestran y se ingresan en %; el valor devuelto (para el motor) es decimal."""
     opciones = (["Dato de FRI", "Ingreso manual"] if observado else ["Ingreso manual"])
     modo = st.radio(etiqueta, opciones, horizontal=True, key=f"pe_modo_{clave}")
     if modo == "Dato de FRI":
         valor, fecha = observado[0], observado[1]
-        st.caption(f"{cifra(valor, 4)} {unidad} · {origen_obs} · {fuente_obs} · {fecha}")
+        texto = f"{cifra(valor * 100, 4)} {unidad}" if porcentaje else f"{cifra(valor, 4)} {unidad}"
+        st.caption(f"{texto} · {origen_obs} · {fuente_obs} · {fecha}")
         return valor, origen_obs, fuente_obs, fecha
-    valor = st.number_input(f"{etiqueta} ({unidad}), ingreso manual", value=None, format=formato, key=f"pe_val_{clave}",
-                            placeholder="sin valor: ingréselo")
+    valor = st.number_input(f"{etiqueta} ({unidad}), ingreso manual", value=None, format="%.4f" if porcentaje else formato,
+                            key=f"pe_val_{clave}", placeholder="sin valor: ingréselo")
+    if porcentaje and valor is not None:
+        valor = valor / 100.0
     return valor, "MANUAL", "ingresado por el usuario en FRI", None
+
+
+def _elegir(col, etiqueta: str, opciones: dict, clave: str) -> str:
+    """Radio con etiquetas financieras en español; devuelve el código del contrato del motor."""
+    return opciones[col.radio(etiqueta, list(opciones), horizontal=True, key=clave)]
+
+
+TASA_CONTINUA = "% anual, cero continua"
+POS_COMPRA = {"Compra (larga)": "LARGA", "Venta (corta)": "CORTA"}
+POS_SWAP = {"Pagador de tasa fija": "PAGADOR_FIJA", "Receptor de tasa fija": "RECEPTOR_FIJA"}
+TIPO_OPCION = {"Call (derecho a comprar)": "CALL", "Put (derecho a vender)": "PUT"}
+EJERCICIO = {"Europeo": "EUROPEO", "Americano": "AMERICANO"}
 
 
 def _formulario_forward_accion(fv: date, macro, precios) -> dict | None:
@@ -125,12 +143,12 @@ def _formulario_forward_accion(fv: date, macro, precios) -> dict | None:
     venc = c1.date_input("Vencimiento", value=fv + timedelta(days=365), min_value=fv + timedelta(days=1), key="pe_fa_venc")
     k = c2.number_input("Precio pactado (USD por unidad)", value=None, min_value=0.0, key="pe_fa_k", placeholder="obligatorio")
     n = c3.number_input("Cantidad (unidades)", value=1.0, min_value=0.0001, key="pe_fa_n")
-    pos = st.radio("Posición", ["LARGA", "CORTA"], horizontal=True, key="pe_fa_pos")
+    pos = _elegir(st, "Posición", {"Compra a plazo (larga)": "LARGA", "Venta a plazo (corta)": "CORTA"}, "pe_fa_pos")
     spot = _dato_mercado("Precio del subyacente", "fa_spot", spot_observado(precios, ticker), "USD", "último cierre en la base de FRI")
     plazo = (venc - fv).days / 365.0
     tes = tasa_tesoro_supuesta(macro, plazo)
-    tasa = _dato_mercado("Tasa de descuento", "fa_tasa", (tes[0], tes[1]) if tes else None, "decimal anual", FUENTE_TESORO,
-                         origen_obs="SUPUESTO")
+    tasa = _dato_mercado("Tasa de descuento", "fa_tasa", (tes[0], tes[1]) if tes else None, TASA_CONTINUA, FUENTE_TESORO,
+                         origen_obs="SUPUESTO", porcentaje=True)
     if None in (k, spot[0], tasa[0]):
         return None
     return solicitud("forward_accion", fv,
@@ -145,12 +163,13 @@ def _formulario_forward_divisa(fv: date, macro, precios) -> dict | None:
     venc = c1.date_input("Vencimiento", value=fv + timedelta(days=180), min_value=fv + timedelta(days=1), key="pe_fd_venc")
     k = c2.number_input("Tipo de cambio pactado (CLP por USD)", value=None, min_value=0.0, key="pe_fd_k", placeholder="obligatorio")
     n = c3.number_input("Nocional (USD)", value=1_000_000.0, min_value=1.0, key="pe_fd_n")
-    pos = st.radio("Posición (LARGA = compra USD a plazo)", ["LARGA", "CORTA"], horizontal=True, key="pe_fd_pos")
+    pos = _elegir(st, "Posición", {"Compra USD a plazo (larga)": "LARGA", "Vende USD a plazo (corta)": "CORTA"}, "pe_fd_pos")
     spot = _dato_mercado("Tipo de cambio spot", "fd_spot", None, "CLP por USD", "")
     plazo = (venc - fv).days / 365.0
     tes = tasa_tesoro_supuesta(macro, plazo)
-    usd = _dato_mercado("Tasa USD", "fd_usd", (tes[0], tes[1]) if tes else None, "decimal anual", FUENTE_TESORO, origen_obs="SUPUESTO")
-    clp = _dato_mercado("Tasa CLP", "fd_clp", None, "decimal anual continua", "")
+    usd = _dato_mercado("Tasa USD", "fd_usd", (tes[0], tes[1]) if tes else None, TASA_CONTINUA, FUENTE_TESORO, origen_obs="SUPUESTO",
+                        porcentaje=True)
+    clp = _dato_mercado("Tasa CLP", "fd_clp", None, TASA_CONTINUA, "", porcentaje=True)
     st.caption("FRI no tiene una curva CLP (OIS ni de depósitos) para este uso: la tasa CLP solo se ingresa manualmente.")
     if None in (k, spot[0], usd[0], clp[0]):
         return None
@@ -169,21 +188,21 @@ def _formulario_opcion(fv: date, macro, precios) -> dict | None:
     k = c2.number_input("Strike (USD)", value=None, min_value=0.0, key="pe_op_k", placeholder="obligatorio")
     n = c3.number_input("Cantidad (unidades del subyacente)", value=1.0, min_value=0.0001, key="pe_op_n")
     c4, c5, c6 = st.columns(3)
-    tipo = c4.radio("Tipo", ["CALL", "PUT"], horizontal=True, key="pe_op_tipo")
-    ej = c5.radio("Ejercicio", ["EUROPEO", "AMERICANO"], horizontal=True, key="pe_op_ej")
-    pos = c6.radio("Posición", ["LARGA", "CORTA"], horizontal=True, key="pe_op_pos")
+    tipo = _elegir(c4, "Tipo", TIPO_OPCION, "pe_op_tipo")
+    ej = _elegir(c5, "Ejercicio", EJERCICIO, "pe_op_ej")
+    pos = _elegir(c6, "Posición", POS_COMPRA, "pe_op_pos")
     spot = _dato_mercado("Precio del subyacente", "op_spot", spot_observado(precios, ticker), "USD", "último cierre en la base de FRI")
     vol_real = None
     if precios is not None and ticker in getattr(precios, "columns", []):
         v = rf.volatilidad_anualizada(precios[ticker].dropna())
         if v is not None:
             vol_real = (v / 100.0, pd.Timestamp(precios[ticker].dropna().index[-1]).date().isoformat())
-    vol = _dato_mercado("Volatilidad", "op_vol", vol_real, "decimal anual",
+    vol = _dato_mercado("Volatilidad", "op_vol", vol_real, "% anual",
                         "volatilidad REALIZADA del último año (base de FRI) usada como volatilidad futura: SUPUESTO",
-                        origen_obs="SUPUESTO")
+                        origen_obs="SUPUESTO", porcentaje=True)
     tes = tasa_tesoro_supuesta(macro, max((venc - fv).days, 1) / 365.0)
-    tasa = _dato_mercado("Tasa libre de riesgo", "op_tasa", (tes[0], tes[1]) if tes else None, "decimal anual", FUENTE_TESORO,
-                         origen_obs="SUPUESTO")
+    tasa = _dato_mercado("Tasa libre de riesgo", "op_tasa", (tes[0], tes[1]) if tes else None, TASA_CONTINUA, FUENTE_TESORO,
+                         origen_obs="SUPUESTO", porcentaje=True)
     if None in (k, spot[0], vol[0], tasa[0]):
         return None
     return solicitud("opcion_accion", fv,
@@ -198,23 +217,23 @@ def _formulario_swap(fv: date, macro, precios) -> dict | None:
     c1, c2, c3 = st.columns(3)
     moneda = c1.selectbox("Moneda", ["USD", "CLP"], key="pe_sw_mon")
     n = c2.number_input("Nocional", value=10_000_000.0, min_value=1.0, key="pe_sw_n")
-    k = c3.number_input("Tasa fija (decimal anual simple, ACT/360)", value=None, format="%.6f", key="pe_sw_k", placeholder="obligatoria")
+    k = c3.number_input("Tasa fija (% anual simple, ACT/360)", value=None, format="%.4f", key="pe_sw_k", placeholder="obligatoria")
     c4, c5, c6 = st.columns(3)
     ini = c4.date_input("Inicio", value=fv + timedelta(days=2), min_value=fv, key="pe_sw_ini")
     fin = c5.date_input("Vencimiento", value=fv + timedelta(days=5 * 365), min_value=fv + timedelta(days=30), key="pe_sw_fin")
     frec = c6.selectbox("Frecuencia (meses)", [12, 6, 3], key="pe_sw_frec")
-    pos = st.radio("Posición", ["PAGADOR_FIJA", "RECEPTOR_FIJA"], horizontal=True, key="pe_sw_pos")
+    pos = _elegir(st, "Posición", POS_SWAP, "pe_sw_pos")
     st.markdown("**Curva OIS: tasas swap par ingresadas manualmente.** FRI no tiene cotizaciones OIS; no se completa "
                 "ninguna tasa por usted. Deje en blanco los plazos que no tenga.")
-    tabla = st.data_editor(pd.DataFrame({"Plazo": PLAZOS_SWAP, "Tasa par (decimal)": [None] * len(PLAZOS_SWAP)}),
+    tabla = st.data_editor(pd.DataFrame({"Plazo": PLAZOS_SWAP, "Tasa par (% anual)": [None] * len(PLAZOS_SWAP)}),
                            key="pe_sw_tasas", hide_index=True, disabled=["Plazo"], use_container_width=True)
-    tasas = [[p, float(t)] for p, t in zip(tabla["Plazo"], tabla["Tasa par (decimal)"]) if pd.notna(t)]
+    tasas = [[p, float(t) / 100.0] for p, t in zip(tabla["Plazo"], tabla["Tasa par (% anual)"]) if pd.notna(t)]   # % → decimal
     st.caption("Calibración del motor: inicio a 2 días hábiles, cupón cero hasta 1 año, anual después, log-lineal en DF. "
                "Calendario: solo fines de semana (SUPUESTO: FRI no tiene feriados cargados para este uso).")
     if k is None or len(tasas) < 2:
         return None
     return solicitud("swap_ois", fv,
-                     {"moneda": moneda, "nocional": n, "tasa_fija": k, "inicio": ini.isoformat(), "vencimiento": fin.isoformat(),
+                     {"moneda": moneda, "nocional": n, "tasa_fija": k / 100.0, "inicio": ini.isoformat(), "vencimiento": fin.isoformat(),
                       "frecuencia_meses": frec, "calendario": "FDS", "curva": "OIS", "posicion": pos},
                      [insumo("calendario", "FDS", "SUPUESTO", "solo fines de semana (sin feriados)", feriados=[]),
                       insumo("curva_swaps_isda_rfr", "OIS", "CALIBRADO", "calibrada por el motor desde tasas MANUALES",
@@ -268,8 +287,13 @@ def _cabecera(r: dict) -> None:
     (st.success if r["naturaleza"] == "VALORIZACION_CON_DATOS_OBSERVADOS" else st.warning)(f"**{texto}**{detalle}")
 
 
+def _origen_mostrado(i: dict) -> str:
+    """Los insumos de un ejemplo de demostración se rotulan SINTÉTICO aunque el caso del motor diga otra cosa."""
+    return pricing_formularios.ORIGEN_EJEMPLO if "EJEMPLO SINTÉTICO" in str(i.get("fuente") or "") else i["origen"]
+
+
 def _insumos(r: dict) -> None:
-    st.dataframe(pd.DataFrame([{"Insumo": i["id"], "Origen": i["origen"], "Fuente": i.get("fuente") or "",
+    st.dataframe(pd.DataFrame([{"Insumo": i["id"], "Origen": _origen_mostrado(i), "Fuente": i.get("fuente") or "",
                                 "Fecha": i.get("fecha") or ""} for i in r["insumos"]]), hide_index=True, use_container_width=True)
 
 
@@ -344,15 +368,15 @@ ESCENARIOS_BASE = {
     "forward_divisa": lambda s: [{"nombre": f"USD/CLP {x:+d} %", "spot": {"USD/CLP": x / 100}} for x in (-10, -5, 5, 10)]
                                 + [{"nombre": f"tasa CLP {b:+d} pb", "curva": {"CLP": b}} for b in (-100, 100)],
     "opcion_accion": lambda s: [{"nombre": f"spot {x:+d} %", "spot": {s["contrato"]["subyacente"]: x / 100}} for x in (-20, -10, 10, 20)]
-                               + [{"nombre": f"volatilidad {v:+d} pts", "volatilidad": {s["contrato"]["subyacente"]: v / 100}} for v in (-5, 5)]
-                               + [{"nombre": "spot −10 % y vol +5 pts", "spot": {s["contrato"]["subyacente"]: -0.10},
+                               + [{"nombre": f"volatilidad {v:+d} pp", "volatilidad": {s["contrato"]["subyacente"]: v / 100}} for v in (-5, 5)]
+                               + [{"nombre": "spot −10 % y volatilidad +5 pp", "spot": {s["contrato"]["subyacente"]: -0.10},
                                    "volatilidad": {s["contrato"]["subyacente"]: 0.05}}],
     "swap_ois": lambda s: [{"nombre": f"tasas {b:+d} pb", "curva": {"OIS": b}} for b in (-100, -50, -25, 25, 50, 100)],
 }
 
 
 def escenarios_genericos(sol: dict) -> list[dict]:
-    """Escenarios desde los insumos de la solicitud: spot ±5 % y ±10 %, curvas ±25 y ±100 pb, volatilidad ±5 puntos."""
+    """Escenarios desde los insumos de la solicitud: spot ±5 % y ±10 %, curvas ±25 y ±100 pb, volatilidad ±5 pp."""
     esc = []
     for i in sol["mercado"]["insumos"]:
         if i["tipo"] == "spot":
@@ -360,7 +384,7 @@ def escenarios_genericos(sol: dict) -> list[dict]:
         elif i["tipo"] in ("curva_plana", "curva_nodos", "curva_swaps_isda_rfr"):
             esc += [{"nombre": f"curva {i['clave']} {b:+d} pb", "curva": {i["clave"]: b}} for b in (-100, -25, 25, 100)]
         elif i["tipo"] == "volatilidad":
-            esc += [{"nombre": f"vol {i['clave']} {v:+d} pts", "volatilidad": {i["clave"]: v / 100}} for v in (-5, 5)]
+            esc += [{"nombre": f"volatilidad {i['clave']} {v:+d} pp", "volatilidad": {i["clave"]: v / 100}} for v in (-5, 5)]
     return esc
 
 
