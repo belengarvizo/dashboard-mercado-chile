@@ -45,7 +45,9 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 [data-testid="stSidebar"] {{ background: linear-gradient(180deg, #0A1D27 0%, {T['fondo_profundo']} 100%) !important; border-right: 1px solid {T['borde']};
   min-width: 248px !important; max-width: 248px !important; }}
 [data-testid="stSidebar"] > div:first-child {{ padding-top: 0; }}
-[data-testid="stSidebarCollapseButton"], [data-testid="stSidebarHeader"] {{ display: none !important; }}
+@media (min-width: 768px) {{   /* escritorio: sin botones de plegar (diseño aprobado) */
+  [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarHeader"] {{ display: none !important; }}
+}}
 .fri-marca {{ text-align: center; padding: 30px 12px 16px 12px; }}
 .fri-marca .logo {{ font-family: {SERIF}; font-size: 40px; color: {T['texto']}; display: flex; align-items: center; justify-content: center; gap: 10px; }}
 .fri-marca .nombre {{ font-family: {SERIF}; font-size: 17.5px; color: {T['texto']}; line-height: 1.25; margin-top: 6px; }}
@@ -232,8 +234,21 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 /* Menú lateral SIEMPRE visible. Streamlit recuerda en el navegador (localStorage «stSidebarCollapsed-») si alguna vez se
    cerró el menú, por ejemplo en la interfaz clásica; entonces lo desplaza fuera de la pantalla. FRI oculta el botón para
    abrirlo y reserva sus 248 px, así que quedaba el espacio vacío y sin forma de recuperarlo. */
-[data-testid="stSidebar"] {{ transform: none !important; visibility: visible !important; left: 0 !important; }}
-[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {{ display: none !important; }}
+@media (min-width: 768px) {{
+  [data-testid="stSidebar"] {{ transform: none !important; visibility: visible !important; left: 0 !important; }}
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {{ display: none !important; }}
+}}
+/* Móvil (< 768 px): menú PLEGABLE con el comportamiento nativo de Streamlit (se abre con el botón de la cabecera, se
+   superpone mientras está abierto y se cierra con su botón o al elegir una sección): no cubre el contenido de forma
+   permanente. Mismos colores y tipografía del menú aprobado. */
+@media (max-width: 767.98px) {{
+  [data-testid="stHeader"] {{ height: 3rem; background: {T['fondo_profundo']}; border-bottom: 1px solid {T['borde']}; }}
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] {{ display: inline-flex !important; color: {T['dorado']} !important; }}
+  [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg {{ fill: {T['dorado']} !important; color: {T['dorado']} !important; }}
+  [data-testid="stSidebarHeader"] {{ display: flex !important; justify-content: flex-end; padding: 6px 8px 0 8px; }}
+  [data-testid="stSidebar"] {{ min-width: min(86vw, 300px) !important; max-width: min(86vw, 300px) !important; }}
+  .block-container {{ padding-left: 1rem !important; padding-right: 1rem !important; padding-top: 3.4rem !important; }}
+}}
 
 /* Los títulos no se cortan en mitad de una palabra («Macroecono-mía»). */
 .fri-portada .h1, .fri-portada .subtitulo, .fri-encabezado .h1, .fri-tarjeta-nav .h3, .fri-foco .h3, .fri-grupo b,
