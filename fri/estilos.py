@@ -265,6 +265,11 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .fri-portada .subtitulo {{ font-size: clamp(20px, 1.67vw, 28px); margin-bottom: clamp(8px, .84vw, 14px); }}
 .fri-portada .bajada {{ font-size: clamp(14.5px, 1.05vw, 17.5px); }}
 .fri-portada .fecha {{ font-size: clamp(13px, .87vw, 14.5px); }}
+/* Firma de autoría en la portada: discreta, tipografía editorial y acento dorado (no cambia la composición). */
+.fri-portada .firma {{ font-family: {SERIF}; font-style: italic; font-size: clamp(13px, .9vw, 15px); color: {T['dorado']};
+  margin-top: clamp(10px, 1vw, 16px); letter-spacing: .3px; opacity: .92; }}
+.fri-portada .firma::before {{ content: ""; display: inline-block; width: 28px; height: 1px; margin: 0 10px 4px 0;
+  vertical-align: middle; background: {T['dorado_suave']}; }}
 
 /* Tarjetas de Inicio: la ilustración ocupa su propio espacio sobre el enlace y nunca tapa el texto. */
 .fri-tarjetas {{ gap: clamp(12px, 1.08vw, 18px); margin-top: clamp(-36px, -2.15vw, -20px); }}

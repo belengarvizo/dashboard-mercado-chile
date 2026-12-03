@@ -186,7 +186,7 @@ def _texto_actualizacion(cargar_ultima_actualizacion) -> str:
 # ---------------------------------------------------------------------------
 # Inicio
 # ---------------------------------------------------------------------------
-def _inicio(actualizacion: str = "") -> None:
+def _inicio(actualizacion: str = "", autora: str = "") -> None:
     ahora = reloj.ahora_santiago()
     prox = proxima_publicacion(ahora)
     st.markdown(
@@ -195,6 +195,7 @@ def _inicio(actualizacion: str = "") -> None:
         <div class="contenido"><div class="ruta">INICIO <span class="linea"></span></div>
         <div class="h1">Financial Research<br>Intelligence</div><div class="subtitulo">Análisis económico y financiero</div>
         <div class="bajada">Investigación, mercados, riesgo y valorización con un enfoque riguroso en la economía chilena y su contexto global.</div>
+        {f'<div class="firma">Creado por {autora}</div>' if autora else ""}
         </div></div>""",
         unsafe_allow_html=True,
     )
@@ -240,7 +241,7 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
     _menu(seccion, autora)
     if seccion == "inicio":   # la portada no lleva barra superior (diseño aprobado)
         _aviso_base_local()
-        _inicio(_texto_actualizacion(cargar_ultima_actualizacion))
+        _inicio(_texto_actualizacion(cargar_ultima_actualizacion), autora)
         return None
     _barra_superior()
     _encabezado(seccion, _texto_actualizacion(cargar_ultima_actualizacion))
