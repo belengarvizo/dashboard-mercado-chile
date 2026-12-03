@@ -82,16 +82,20 @@ def _panel_fuentes(citas: list[tuple[str, int]], lista: bool) -> None:
             for d, n in citas:
                 st.markdown(f"- `{d}`, n.º {n}")
             return
-        fichas = {d["id"]: d for d in k.documentos()}
+        fichas = {d["id"]: d for d in k.documentos(referencias=True)}
         ocultas = [x for x in citas if x[0] not in fichas]
         if ocultas:
             st.caption(f"{len(ocultas)} {'cita' if len(ocultas) == 1 else 'citas'} a documentos que la propietaria no autorizó mostrar en FRI.")
         for doc, numero in [x for x in citas if x[0] in fichas]:
-            f, pag = fichas[doc], k.pagina(doc, numero)
+            f = fichas[doc]
+            pag = k.pagina(doc, numero) if f["texto"] else None
             with st.expander(f"{f['titulo'][:60]}… · {f['unidad']} {numero}"):
                 st.markdown(_etiqueta(f["etiqueta"], _color(f["clase"])), unsafe_allow_html=True)
-                _literal(pag, 260)
-                _pie(f, pag)
+                if pag:
+                    _literal(pag, 260)
+                    _pie(f, pag)
+                else:
+                    _referencia(f, numero)
 
 
 def _literal(pag: dict, alto: int = 420) -> None:
@@ -101,6 +105,14 @@ def _literal(pag: dict, alto: int = 420) -> None:
             st.markdown(pag["texto"])
         else:
             st.markdown(f'<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.5">{html.escape(pag["texto"])}</div>', unsafe_allow_html=True)
+
+
+def _referencia(f: dict, numero: int | None = None) -> None:
+    """Documento disponible solo como referencia: ficha bibliográfica y enlace oficial, sin su texto."""
+    url = f["url"] or ""
+    st.markdown(f"**Solo referencia.** El texto de este documento no se publica en FRI; la cita y sus conexiones se conservan."
+                + (f" Léelo en la [fuente oficial]({url})" + (f", {f['unidad']} {numero}." if numero else ".") if url.startswith("https://") else ""))
+    st.caption(f"{f['atribucion'] or f['institucion']} · versión: {f['version']} · vigencia declarada: {f['vigencia'] or 'sin dato'}")
 
 
 def _pie(f: dict, pag: dict) -> None:
@@ -206,19 +218,25 @@ def _buscar() -> list[tuple[str, int]]:
 
 
 def _documentos() -> list[tuple[str, int]]:
-    docs = k.documentos()
+    docs = k.documentos(referencias=True)
     tipos = {"Todas": None, **{d["etiqueta"]: d["clase"] for d in docs}}
     clase = st.selectbox("Tipo de fuente", list(tipos), key="inv_tipo")
     visibles = [d for d in docs if tipos[clase] in (None, d["clase"])]
-    d = {x["id"]: x for x in visibles}[st.selectbox("Documento", [x["id"] for x in visibles], format_func=lambda i: next(x["titulo"] for x in visibles if x["id"] == i), key=f"inv_doc_{clase}")]
+    d = {x["id"]: x for x in visibles}[st.selectbox("Documento", [x["id"] for x in visibles], key=f"inv_doc_{clase}",
+                                                    format_func=lambda i: next(x["titulo"] + ("" if x["texto"] else " (solo referencia)") for x in visibles if x["id"] == i))]
     st.markdown(_etiqueta(d["etiqueta"], _color(d["clase"])), unsafe_allow_html=True)
     st.caption(f"{d['institucion'] or d['atribucion']} · {d['jurisdiccion'] or ''} · idioma {d['idioma']} · versión: {d['version']}")
+    usos = [n for n in grafo.NODOS.values() if any(f[0] == d["id"] for f in n.fuentes)]
+    if not d["texto"]:
+        _referencia(d)
+        if usos:
+            st.markdown("**Conceptos que citan este documento:** " + " · ".join(f"[{n.nombre}]({grafo.enlace(n)})" for n in usos))
+        return []
     indice = k.indice_de(d["id"])
     elegida = st.selectbox(f"{d['unidad'].capitalize()}", [n for n, _ in indice], format_func=lambda n: f"{n} · {dict(indice)[n]}", key=f"inv_pag_{d['id']}")
     pag = k.pagina(d["id"], elegida)
     _literal(pag, 560)
     _pie(d, pag)
-    usos = [n for n in grafo.NODOS.values() if any(f[0] == d["id"] for f in n.fuentes)]
     if usos:
         st.markdown("**Conceptos que citan este documento:** " + " · ".join(f"[{n.nombre}]({grafo.enlace(n)})" for n in usos))
     return [(d["id"], elegida)]
@@ -295,15 +313,16 @@ def regulacion(_cargadores: dict) -> None:
     if not _biblioteca_lista():
         _brechas()
         return
-    fichas = {d["id"]: d for d in k.documentos() if d["clase"] != "documentacion_interna_fri"}
-    st.caption(f"{len(fichas)} documentos oficiales, descargados entre el 27-11 y el 03-12-2026. FRI **no** vigila cambios normativos: antes de usar una disposición, comprueba su vigencia en la fuente oficial.")
+    fichas = {d["id"]: d for d in k.documentos(referencias=True) if d["clase"] != "documentacion_interna_fri"}
+    solo_ref = sum(not f["texto"] for f in fichas.values())
+    st.caption(f"{len(fichas)} documentos oficiales ({len(fichas) - solo_ref} con su texto en FRI, {solo_ref} solo como referencia), descargados entre el 27-11 y el 03-12-2026. FRI **no** vigila cambios normativos: antes de usar una disposición, comprueba su vigencia en la fuente oficial.")
     jur = st.segmented_control("Jurisdicción", ["Todas", "Chile", "Estados Unidos"], default="Todas", key="reg_jur") or "Todas"
     novedades = []
     for i, f in fichas.items():
         chile = f["clase"] == "normativa_oficial"
         if (jur == "Chile" and not chile) or (jur == "Estados Unidos" and chile):
             continue
-        circ = _circulares(i) if chile else []
+        circ = _circulares(i) if chile and f["texto"] else []
         novedades.append((circ[0]["fecha"] if circ else (f["fecha"] or ""), i, f, circ))
     novedades.sort(key=lambda x: x[0], reverse=True)
     for _, i, f, circ in novedades:
@@ -315,6 +334,8 @@ def regulacion(_cargadores: dict) -> None:
 def _texto_cambio(f: dict, n: dict, circ: list[dict]) -> str:
     if n.get("cambio"):
         return n["cambio"]
+    if not f["texto"]:
+        return "Solo referencia: FRI no publica su texto, así que no identifica las circulares que lo modificaron. Revísalo en la fuente oficial."
     if circ:
         u = circ[0]
         return (f"La Circular N° {u['circular']} ({p._fecha(u['fecha'])}) es la más reciente en el texto: figura en {len(u['hojas'])} de {f['paginas']} hojas ({', '.join(map(str, u['hojas']))}). "
@@ -334,6 +355,9 @@ def _norma(i: str, f: dict, circ: list[dict]) -> None:
         b.markdown(f"**Institución:** {f['institucion']}  \n**Jurisdicción:** {f['jurisdiccion']}  \n**Fecha del documento:** {f['fecha'] or 'no declarada'}  \n"
                    f"**Versión:** {f['version']}  \n**Disposición pertinente:** {n['disposicion']}  \n**Alcance:** {n['alcance']}")
         st.caption(f"**Vigencia declarada:** {f['vigencia'] if f['vigencia'] != 'no_aplica' else 'no aplica (guía o declaración, no una norma)'}" + (f" · [Fuente oficial]({f['url']})" if (f["url"] or "").startswith("https://") else ""))
+        if not f["texto"]:
+            _referencia(f, n["fuentes"][0][1] if n["fuentes"] else None)
+            return
         with st.expander("Leer la disposición"):
             numero = st.selectbox("Página", [x[1] for x in n["fuentes"]], key=f"reg_pag_{i}")
             pag = k.pagina(i, numero)

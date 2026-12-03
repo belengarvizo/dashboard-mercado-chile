@@ -97,7 +97,11 @@ def con_dolar_observado(df: pd.DataFrame, macro: pd.DataFrame | None) -> pd.Data
 
     Yahoo fecha los pares «=X» con otra convención (trading_correlacion.py) y desplazarlos sería una suposición. El observado tiene una
     convención oficial: lo publicado el día D resume las operaciones del día hábil bancario anterior, y capm_chile ya la aplica. No se
-    adelanta información ni se rellena: cada valor queda en el día en que se transó, y sin dato no hay fila. Sin la serie, queda el par de Yahoo."""
+    adelanta información ni se rellena: cada valor queda en el día en que se transó, y sin dato no hay fila. Sin la serie, queda el par de Yahoo.
+
+    SOLO DESCRIPTIVO. Ordena por FECHA ECONÓMICA (cuándo se transó), no por FECHA DE DISPONIBILIDAD (cuándo se publicó: un día hábil
+    después). Sirve para medir co-movimientos históricos; NO para backtesting ni para estrategias que decidan con la información
+    disponible en cada momento: ahí el valor de D solo puede usarse desde su publicación (ver capm_chile.etf_en_clp con `corte`)."""
     if df.empty or USDCLP not in set(df["ticker"]):
         return df
     obs = p.serie_macro(macro, capm_chile.NOMBRE_OBSERVADO) if macro is not None else pd.Series(dtype=float)

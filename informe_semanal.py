@@ -296,7 +296,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
             filas_m.append({"Instrumento": nombre, "Último": n(x.iloc[-1]), "Semana": f"{n((x.iloc[-1] / en_o_antes(x, hace7)[0] - 1) * 100, 1, True)} %",
                             "Año": f"{n((x.iloc[-1] / x[x.index >= pd.Timestamp(corte.year, 1, 1)].iloc[0] - 1) * 100, 1, True)} %" if len(x[x.index >= pd.Timestamp(corte.year, 1, 1)]) else "—",
                             "Dato de": ib.fecha(x.index[-1])})
-    m = [tabla(pd.DataFrame(filas_m), [.4, .15, .15, .15, .15]), nota("Precios de Yahoo Finance en la base de FRI (sujetos a sus términos de uso).")] if filas_m else \
+    m = [tabla(pd.DataFrame(filas_m), [.4, .15, .15, .15, .15]), nota("COTIZACIONES OBSERVADAS: precios de cierre de Yahoo Finance guardados en la base de FRI (sujetos a sus términos de uso), en la fecha indicada.")] if filas_m else \
         [p("Precios de mercado no disponibles para esta edición: la base consultada no tiene precios de acciones, ETF ni índices.")]
     riesgo = []
     if len(nfci):
@@ -309,9 +309,10 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
     t = []
     forward = forward_usdclp(macro, corte, motor_api)
     if forward:
-        t.append(f"**Forward USD/CLP a 3 meses.** Con el dólar observado ({n(forward['spot'])}), el Swap Cámara a 90 días como tasa en pesos y el Treasury a 3 meses como tasa en dólares, "
-                 f"el motor da un forward de {n(forward['forward'])}: {n(forward['puntos'], 2, True)} pesos de puntos forward. Es paridad cubierta con tasas usadas como SUPUESTO: "
-                 "refleja el diferencial de tasas, no un pronóstico del dólar.")
+        t.append(f"**Forward USD/CLP a 3 meses: VALORIZACIÓN TEÓRICA, no una cotización.** El motor da {n(forward['forward'])} "
+                 f"({n(forward['puntos'], 2, True)} pesos de puntos forward) con estos insumos: dólar observado {n(forward['spot'])} (OBSERVADO, BCCh); "
+                 "Swap Cámara a 90 días como tasa en pesos y Treasury a 3 meses como tasa en dólares (SUPUESTOS: no son las curvas de un forward). "
+                 "Es paridad cubierta: refleja el diferencial de tasas, no un pronóstico del dólar ni el precio de mercado.")
     if len(spc) and en_o_antes(spc, hace7):
         d = (spc.iloc[-1] - en_o_antes(spc, hace7)[0]) * 100
         t.append(f"**Swaps en pesos.** La tasa swap a 90 días se movió {n(d, 0, True)} pb en la semana: un swap pagador de tasa fija gana valor si las tasas suben (PV01 positivo).")
@@ -392,5 +393,8 @@ def pdf(ed: Edicion) -> bytes:
     piezas += seccion("Fuentes y método") + [nota(
         "Banco Central de Chile (dólar observado, UF, TPM, Swap Promedio Cámara, BCP, BCU, cobre, Imacec, IPC), INE (empleo), Reserva Federal vía FRED (fondos federales, Treasury H.15, "
         "spread Baa, NFCI) y Yahoo Finance (precios de mercado, cuando están). Cálculos con las mismas funciones que las pantallas de FRI y el Financial Pricing Engine 1.1. "
-        "El informe no pronostica ni recomienda. Una edición publicada no se modifica: las correcciones van en una edición nueva.")]
+        "El informe no pronostica ni recomienda. Una edición publicada no se modifica: las correcciones van en una versión nueva."),
+        nota("**Cómo leer las cifras.** OBSERVADO: dato publicado por la fuente, con su fecha (series del BCCh, INE y FRED; cierres de mercado). "
+             "SUPUESTO: insumo que FRI elige cuando falta el dato exacto, y que se nombra (p. ej., una tasa soberana en lugar de una curva de swaps). "
+             "TEÓRICO: resultado de un modelo con esos insumos (Financial Pricing Engine); no es una cotización ni un precio negociable.")]
     return ib.construir_pdf(piezas, "Informe semanal de mercados", f"Informe semanal {ed.lunes.isoformat()}")

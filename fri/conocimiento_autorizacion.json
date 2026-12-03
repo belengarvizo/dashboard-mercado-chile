@@ -1,0 +1,140 @@
+{
+ "version": 2,
+ "paquete_sha256": "e89e4ff7fdf75e6500fdc226fa5da8d38df1728cea0034a4236243de9b0a75b2",
+ "nota": "Permisos por documento y por modalidad. No modifica el catálogo del Knowledge Brain. Un documento ausente no se muestra.",
+ "documentos": {
+  "cmf-ran-21-8-riesgo-operacional": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (reproduccion_autorizada_con_mencion_de_fuente): «La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente.» (https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "cmf-ran-21-1-patrimonio": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (reproduccion_autorizada_con_mencion_de_fuente): «La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente.» (https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "cmf-ran-21-6-apr-credito": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (reproduccion_autorizada_con_mencion_de_fuente): «La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente.» (https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "cmf-ran-21-7-apr-mercado": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (reproduccion_autorizada_con_mencion_de_fuente): «La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente.» (https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "fed-sr-26-2-riesgo-de-modelo": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (dominio_publico_citar_fuente): «is in the public domain and may be copied and distributed without permission» (https://www.federalreserve.gov/disclaimer.htm (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "fed-fomc-objetivos-largo-plazo": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Licencia verificada (dominio_publico_citar_fuente): «is in the public domain and may be copied and distributed without permission» (https://www.federalreserve.gov/disclaimer.htm (leído 2026-11-27)). Se muestra siempre con la fuente. Autorizado por la propietaria el 03-12-2026."
+  },
+  "cmf-compendio-normas-contables-bancos": {
+   "modalidad": "referencia",
+   "texto_en_repositorio": false,
+   "mostrar_extractos": false,
+   "mostrar_paginas": false,
+   "fundamento": "Solo referencia por decisión de la propietaria (03-12-2026). Su licencia permite redistribuir con mención de la fuente, pero el catálogo lo clasifica de acceso local, sin extractos; FRI conserva su ficha, sus citas y sus conexiones, y enlaza la fuente oficial."
+  },
+  "fed-manual-trading-capital-markets": {
+   "modalidad": "referencia",
+   "texto_en_repositorio": false,
+   "mostrar_extractos": false,
+   "mostrar_paginas": false,
+   "fundamento": "Solo referencia por decisión de la propietaria (03-12-2026). Su licencia permite redistribuir con mención de la fuente, pero el catálogo lo clasifica de acceso local, sin extractos; FRI conserva su ficha, sus citas y sus conexiones, y enlaza la fuente oficial."
+  },
+  "fri-motor-v1-forwards-fra-curvas": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-v2-irs-ois": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-v3b-ccs": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-v4-opciones": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-v6-cds-experimental": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-contrato-api": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-version-1-1": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "us-fr-sa-ccr-2020": {
+   "modalidad": "referencia",
+   "texto_en_repositorio": false,
+   "mostrar_extractos": false,
+   "mostrar_paginas": false,
+   "fundamento": "Solo referencia por decisión de la propietaria (03-12-2026). Su licencia permite redistribuir con mención de la fuente, pero el catálogo lo clasifica de acceso local, sin extractos; FRI conserva su ficha, sus citas y sus conexiones, y enlaza la fuente oficial."
+  },
+  "us-fr-sa-ccr-correccion-2020": {
+   "modalidad": "referencia",
+   "texto_en_repositorio": false,
+   "mostrar_extractos": false,
+   "mostrar_paginas": false,
+   "fundamento": "Solo referencia por decisión de la propietaria (03-12-2026). Su licencia permite redistribuir con mención de la fuente, pero el catálogo lo clasifica de acceso local, sin extractos; FRI conserva su ficha, sus citas y sus conexiones, y enlaza la fuente oficial."
+  },
+  "fri-motor-v3a-swap-uf-distribuible": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  },
+  "fri-motor-v5-futuros-distribuible": {
+   "modalidad": "texto",
+   "texto_en_repositorio": true,
+   "mostrar_extractos": true,
+   "mostrar_paginas": true,
+   "fundamento": "Metodología original de FRI (titular: la propietaria), versión distribuible del paquete 1.2; autorizada por la propietaria el 03-12-2026. Cita normas o convenciones de terceros (ISDA, CME, CBF) solo como referencia, sin reproducir su texto."
+  }
+ }
+}

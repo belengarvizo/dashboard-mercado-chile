@@ -6,7 +6,7 @@ Usamos SQLAlchemy para no escribir SQL a mano.
 import os
 import threading
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, Column, Integer, String, Date, Numeric, BigInteger, DateTime, Text, Index
+from sqlalchemy import create_engine, Column, Integer, String, Date, Numeric, BigInteger, DateTime, Text, Index, LargeBinary, UniqueConstraint, CheckConstraint
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -81,6 +81,29 @@ class BriefDiario(Base):
     # cuando falta, el PDF sale solo en inglés desde `contenido`.
     contenido_bilingue = Column(Text, nullable=True)
     generado_en = Column(DateTime, nullable=False)
+
+
+class InformeSemanal(Base):
+    """Ediciones del informe semanal de mercados (PDF), una o más versiones por semana. Igual que brief_diario, una fila por
+    publicación generada por el cron; a diferencia de él, guarda el PDF ya armado y su SHA-256, porque una edición publicada
+    no debe cambiar aunque cambien los datos o el código. NO se crea con create_all en el arranque: se crea con
+    scripts/crear_tabla_informes_semanales.py, que además instala el disparador que impide modificarlas o borrarlas."""
+    __tablename__ = "informes_semanales"
+
+    id = Column(String(32), primary_key=True)                    # "IS-2026-12-06-v1": domingo de publicación y versión
+    semana_lunes = Column(Date, nullable=False)
+    semana_domingo = Column(Date, nullable=False)
+    version = Column(Integer, nullable=False, default=1)         # una corrección es una versión nueva; nunca reemplaza la anterior
+    publicado_en = Column(DateTime(timezone=True), nullable=False)
+    corte_datos = Column(Date, nullable=False)
+    titulo = Column(Text, nullable=False)
+    resumen = Column(Text, nullable=False)                       # JSON: lista de frases del resumen
+    paginas = Column(Integer, nullable=False)
+    pdf = Column(LargeBinary, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    generador = Column(String(40), nullable=False)               # "informe_semanal 1.0"
+    __table_args__ = (UniqueConstraint("semana_lunes", "version", name="informes_semanales_semana_version"),
+                      CheckConstraint("version >= 1", name="informes_semanales_version_positiva"))
 
 
 class ErrorActualizacion(Base):

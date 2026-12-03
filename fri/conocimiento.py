@@ -2,15 +2,23 @@
 
 DÓNDE ESTÁ EL PAQUETE (la primera que exista):
     1. FRI_CONOCIMIENTO_DIR: una carpeta ya descomprimida (vista previa local).
-    2. vendor/fri_knowledge/: carpeta descomprimida, ignorada por Git.
-    3. vendor/fri-knowledge-v1-2.zip: el zip distribuible ORIGINAL, sin editar, que solo entra al repositorio si la propietaria lo
-       autoriza. Se comprueba su SHA-256 y se descomprime en una carpeta temporal del servicio al primer uso (el disco del servicio es
-       efímero: se repite en cada arranque, sin costo).
-AUTORIZACIÓN POR DOCUMENTO (sin tocar el catálogo del Knowledge Brain): fri/conocimiento_autorizacion.json, o el archivo que indique
-FRI_CONOCIMIENTO_AUTORIZACION. Separa «guardar en Git» de «mostrar en FRI». Un documento sin «mostrar_en_fri: true» no se busca, no se cita
-ni se abre. Sin el archivo no se muestra ninguno. Sin el paquete, FRI funciona igual y las pantallas lo dicen.
+    2. vendor/fri_knowledge/: el paquete ORIGINAL completo, descomprimido e ignorado por Git (solo en el equipo de la propietaria).
+    3. vendor/fri-knowledge-distribuible/: paquete DERIVADO del original por scripts/derivar_conocimiento_distribuible.py. Trae el código
+       y el catálogo sin cambios, y en el índice SOLO el texto de los documentos autorizados para el repositorio; los demás no están
+       (ni en las páginas ni en el índice de búsqueda). Es lo único del Knowledge Brain que puede ir a Git.
+El zip original nunca va al repositorio.
 
-VERIFICACIÓN. Antes de usarlo se comprueba MANIFIESTO.json: contrato, los 19 documentos y el SHA-256 de cada archivo. Si algo difiere, no se usa.
+AUTORIZACIÓN POR DOCUMENTO Y POR MODALIDAD (sin tocar el catálogo del Knowledge Brain): fri/conocimiento_autorizacion.json, o el archivo
+que indique FRI_CONOCIMIENTO_AUTORIZACION. Cada documento tiene:
+    modalidad             «texto» (su texto está en FRI) o «referencia» (solo ficha bibliográfica y enlace oficial; sus citas y
+                          conexiones se conservan, pero no se muestra ni se guarda su texto).
+    texto_en_repositorio  su texto puede entrar al paquete distribuible (Git público = distribución).
+    mostrar_extractos     aparece en las búsquedas, con su extracto.
+    mostrar_paginas       se puede leer página por página.
+Lo que no está autorizado no se busca, no se cita con texto ni se abre. Sin el archivo no se muestra ninguno.
+
+VERIFICACIÓN. Antes de usarlo se comprueba MANIFIESTO.json contra un SHA-256 anclado en este código (el del paquete original o el del
+distribuible) y el SHA-256 de cada archivo. Si algo difiere, no se usa.
 
 LÍMITES. Solo FTS5 (biblioteca estándar), en solo lectura: sin red, embeddings ni modelos externos. `contexto_para_modelo_externo` no se usa.
 La recuperación medida es baja (la página correcta está entre las cinco primeras en menos de la mitad de las preguntas): los resultados
@@ -24,8 +32,6 @@ import os
 import re
 import sqlite3
 import sys
-import tempfile
-import zipfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,6 +39,8 @@ CONTRATO = "1.2"
 SHA256_PAQUETE = "e89e4ff7fdf75e6500fdc226fa5da8d38df1728cea0034a4236243de9b0a75b2"
 # SHA-256 del MANIFIESTO.json de ese paquete: ancla la verificación en el código, no en la carpeta que se verifica.
 SHA256_MANIFIESTO = "825799600b7138ff1782f6be9820fb3ac800612d3788151aff04c0fd0fa61a57"
+# SHA-256 del MANIFIESTO.json del paquete distribuible derivado (lo imprime scripts/derivar_conocimiento_distribuible.py).
+SHA256_MANIFIESTO_DISTRIBUIBLE = "fe1a15884ccded5c0d8aabf62a89e64edd8cf6534d45cf77541a78826d36bc54"
 
 # Qué es cada clase de fuente y cómo se rotula. La metodología interna nunca es evidencia regulatoria.
 ETIQUETAS = {
@@ -42,6 +50,8 @@ ETIQUETAS = {
     "publicacion_banca_central": "Banco central",
     "documentacion_interna_fri": "Metodología interna de FRI: no es evidencia regulatoria",
 }
+MODALIDADES = ("texto", "referencia")
+PERMISOS = ("texto_en_repositorio", "mostrar_extractos", "mostrar_paginas")
 
 
 class ConocimientoNoDisponible(RuntimeError):
@@ -49,46 +59,41 @@ class ConocimientoNoDisponible(RuntimeError):
 
 
 REPO = Path(__file__).resolve().parents[1]
-ZIP = REPO / "vendor" / "fri-knowledge-v1-2.zip"
-
-
-def _desde_zip() -> Path:
-    destino = Path(tempfile.gettempdir()) / f"fri_knowledge_{SHA256_PAQUETE[:12]}"
-    if (destino / "MANIFIESTO.json").exists():
-        return destino
-    if _sha(ZIP) != SHA256_PAQUETE:
-        raise ConocimientoNoDisponible("el zip del repositorio no es el paquete fri-knowledge 1.2 aprobado")
-    with zipfile.ZipFile(ZIP) as z:
-        if any(n.startswith(("/", "\\")) or ".." in Path(n).parts for n in z.namelist()):
-            raise ConocimientoNoDisponible("el zip contiene rutas no permitidas")
-        provisoria = Path(tempfile.mkdtemp(prefix="fri_knowledge_"))
-        z.extractall(provisoria)
-    try:
-        provisoria.replace(destino)
-    except OSError:          # otro proceso ya lo descomprimió
-        pass
-    return destino
+DISTRIBUIBLE = REPO / "vendor" / "fri-knowledge-distribuible"
 
 
 def raiz() -> Path:
     propia = os.environ.get("FRI_CONOCIMIENTO_DIR")
     if propia:
         return Path(propia)
-    carpeta = REPO / "vendor" / "fri_knowledge"
-    if (carpeta / "MANIFIESTO.json").exists() or not ZIP.exists():
-        return carpeta
-    return _desde_zip()
+    completo = REPO / "vendor" / "fri_knowledge"
+    if (completo / "MANIFIESTO.json").exists() or not (DISTRIBUIBLE / "MANIFIESTO.json").exists():
+        return completo
+    return DISTRIBUIBLE
+
+
+def validar_autorizacion(docs: dict) -> None:
+    """Coherencia de cada entrada: una referencia no muestra ni guarda texto; un texto se muestra de algún modo."""
+    for i, d in docs.items():
+        if d.get("modalidad") not in MODALIDADES or any(not isinstance(d.get(p), bool) for p in PERMISOS):
+            raise ConocimientoNoDisponible(f"autorización mal formada para {i}: modalidad y los tres permisos son obligatorios")
+        if d["modalidad"] == "referencia" and any(d[p] for p in PERMISOS):
+            raise ConocimientoNoDisponible(f"{i} es solo referencia: no puede guardar ni mostrar texto")
+        if d["modalidad"] == "texto" and not (d["mostrar_extractos"] or d["mostrar_paginas"]):
+            raise ConocimientoNoDisponible(f"{i} tiene modalidad texto pero no se muestra de ningún modo")
 
 
 def autorizacion() -> dict:
-    """{doc_id: {"almacenar_en_git": bool, "mostrar_en_fri": bool}} decidido por la propietaria. Vacío = nada autorizado."""
+    """{doc_id: {modalidad, texto_en_repositorio, mostrar_extractos, mostrar_paginas, fundamento}} decidido por la propietaria."""
     ruta = Path(os.environ.get("FRI_CONOCIMIENTO_AUTORIZACION") or REPO / "fri" / "conocimiento_autorizacion.json")
     if not ruta.exists():
         return {}
     datos = json.loads(ruta.read_text(encoding="utf-8"))
     if datos.get("paquete_sha256") != SHA256_PAQUETE:
         raise ConocimientoNoDisponible("la autorización corresponde a otro paquete")
-    return {i: d for i, d in datos.get("documentos", {}).items() if isinstance(d, dict)}
+    docs = {i: d for i, d in datos.get("documentos", {}).items() if isinstance(d, dict)}
+    validar_autorizacion(docs)
+    return docs
 
 
 def _sha(ruta: Path) -> str:
@@ -100,17 +105,29 @@ def _sha(ruta: Path) -> str:
 
 
 def verificar(carpeta: Path) -> dict:
-    """Manifiesto verificado, o ConocimientoNoDisponible con el motivo."""
+    """Manifiesto verificado (original o distribuible), o ConocimientoNoDisponible con el motivo."""
     ruta = carpeta / "MANIFIESTO.json"
     if not ruta.exists():
         raise ConocimientoNoDisponible("el paquete fri-knowledge 1.2 no está instalado en este servicio")
-    if _sha(ruta) != SHA256_MANIFIESTO:
-        raise ConocimientoNoDisponible("el manifiesto no corresponde al paquete fri-knowledge 1.2 aprobado")
+    huella = _sha(ruta)
+    if huella not in (SHA256_MANIFIESTO, SHA256_MANIFIESTO_DISTRIBUIBLE):
+        raise ConocimientoNoDisponible("el manifiesto no corresponde al paquete fri-knowledge 1.2 aprobado ni a su versión distribuible")
     m = json.loads(ruta.read_text(encoding="utf-8"))
+    if huella == SHA256_MANIFIESTO_DISTRIBUIBLE and (m.get("derivado_de") or {}).get("paquete_sha256") != SHA256_PAQUETE:
+        raise ConocimientoNoDisponible("el paquete distribuible no deriva del paquete aprobado")
     malos = [n for n, h in m["archivos"].items() if not (carpeta / n).exists() or _sha(carpeta / n) != h]
     if malos:
         raise ConocimientoNoDisponible(f"archivos que no coinciden con el manifiesto: {', '.join(malos)}")
     return m
+
+
+def _con_texto(base: Path) -> set[str]:
+    """Documentos cuyo texto está de verdad en el índice de esta carpeta."""
+    con = sqlite3.connect(f"file:{(base / 'indice_fri.sqlite').as_posix()}?mode=ro", uri=True)
+    try:
+        return {r[0] for r in con.execute("SELECT DISTINCT doc_id FROM paginas_texto")}
+    finally:
+        con.close()
 
 
 @lru_cache(maxsize=2)
@@ -127,15 +144,21 @@ def _cargar(carpeta: str, _autorizacion: str):
     from bf.contrato import VERSION_CONTRATO, Biblioteca
     if VERSION_CONTRATO != CONTRATO:
         raise ConocimientoNoDisponible(f"contrato {VERSION_CONTRATO}; FRI espera {CONTRATO}")
-    aut = autorizacion()
-    docs = [d for d in cargar(base / "catalogo" / "catalogo.json") if aut.get(d.id, {}).get("mostrar_en_fri") is True]
-    if not docs:
+    aut, presentes = autorizacion(), _con_texto(base)
+    catalogo = cargar(base / "catalogo" / "catalogo.json")
+    textos = [d for d in catalogo if aut.get(d.id, {}).get("modalidad") == "texto" and aut[d.id]["mostrar_extractos"] and d.id in presentes]
+    referencias = {d.id: d for d in catalogo if d.id in aut and d.id not in {x.id for x in textos}}
+    if not textos and not referencias:
         raise ConocimientoNoDisponible("la propietaria aún no autorizó mostrar documentos del paquete en FRI")
-    return Biblioteca(base / "indice_fri.sqlite", docs, modalidad="paquete_fri")
+    return Biblioteca(base / "indice_fri.sqlite", textos, modalidad="paquete_fri"), referencias, presentes
 
 
 def biblioteca():
-    return _cargar(str(raiz()), json.dumps(autorizacion(), sort_keys=True))
+    return _cargar(str(raiz()), json.dumps(autorizacion(), sort_keys=True))[0]
+
+
+def _referencias() -> dict:
+    return _cargar(str(raiz()), json.dumps(autorizacion(), sort_keys=True))[1]
 
 
 def disponible() -> tuple[bool, str]:
@@ -146,18 +169,22 @@ def disponible() -> tuple[bool, str]:
         return False, str(e)
 
 
-def documentos() -> list[dict]:
-    """Ficha de cada documento del paquete, con su clase de fuente ya resuelta por el contrato."""
-    docs = biblioteca().cat.values()          # primero: verifica el paquete y deja importable el módulo «bf»
+def _ficha(d, texto: bool) -> dict:
     from bf.contrato import clase_fuente
-    return [{"id": d.id, "titulo": d.titulo, "clase": clase_fuente(d), "etiqueta": ETIQUETAS.get(clase_fuente(d), clase_fuente(d)),
-             "institucion": d.datos.get("institucion") or ", ".join(d.datos.get("autores") or []) or (d.datos.get("atribucion") or "no registrada").split(",")[0], "jurisdiccion": d.datos.get("jurisdiccion"), "version": d.version,
-             "vigencia": d.vigencia, "fecha": d.datos.get("fecha_documento"), "idioma": d.datos.get("idioma"), "paginas": d.datos.get("paginas"),
-             "url": (d.fuente or {}).get("url_oficial"), "atribucion": d.datos.get("atribucion"),
-             "licencia": (d.datos.get("licencia") or {}).get("tipo"), "motor": d.datos.get("motor"),
-             "unidad": "sección" if d.datos.get("formato") == "markdown" else "página",
-             "categorias": [d.datos.get("categoria_principal"), *(d.datos.get("categorias_secundarias") or [])]}
-            for d in docs]
+    return {"id": d.id, "titulo": d.titulo, "clase": clase_fuente(d), "etiqueta": ETIQUETAS.get(clase_fuente(d), clase_fuente(d)),
+            "institucion": d.datos.get("institucion") or ", ".join(d.datos.get("autores") or []) or (d.datos.get("atribucion") or "no registrada").split(",")[0], "jurisdiccion": d.datos.get("jurisdiccion"), "version": d.version,
+            "vigencia": d.vigencia, "fecha": d.datos.get("fecha_documento"), "idioma": d.datos.get("idioma"), "paginas": d.datos.get("paginas"),
+            "url": (d.fuente or {}).get("url_oficial"), "atribucion": d.datos.get("atribucion"),
+            "licencia": (d.datos.get("licencia") or {}).get("tipo"), "motor": d.datos.get("motor"),
+            "unidad": "sección" if d.datos.get("formato") == "markdown" else "página",
+            "categorias": [d.datos.get("categoria_principal"), *(d.datos.get("categorias_secundarias") or [])],
+            "texto": texto}
+
+
+def documentos(referencias: bool = False) -> list[dict]:
+    """Ficha de cada documento con texto en FRI; con `referencias`, también los que están solo como referencia (texto=False)."""
+    fichas = [_ficha(d, True) for d in biblioteca().cat.values()]   # primero: verifica el paquete y deja importable el módulo «bf»
+    return fichas + ([_ficha(d, False) for d in _referencias().values()] if referencias else [])
 
 
 def _consulta(sql: str, parametros: tuple = ()) -> list[tuple]:
@@ -171,7 +198,7 @@ def _consulta(sql: str, parametros: tuple = ()) -> list[tuple]:
 def pagina(doc_id: str, numero: int) -> dict | None:
     """Texto literal de una página o sección, con su cita. Acceso directo: no pasa por el buscador."""
     b = biblioteca()
-    if doc_id not in b.cat:
+    if doc_id not in b.cat or not autorizacion().get(doc_id, {}).get("mostrar_paginas"):
         return None
     from bf.contrato import cita_doc
     fila = _consulta("SELECT p.texto, p.etiqueta, p.calidad, m.encabezado FROM paginas_texto p JOIN paginas_meta m USING (doc_id, pagina) "
@@ -185,7 +212,7 @@ def pagina(doc_id: str, numero: int) -> dict | None:
 
 
 def indice_de(doc_id: str) -> list[tuple[int, str]]:
-    if doc_id not in biblioteca().cat:
+    if doc_id not in biblioteca().cat or not autorizacion().get(doc_id, {}).get("mostrar_paginas"):
         return []
     return [(p, (e or "").lstrip("# ")[:110]) for p, e in _consulta("SELECT pagina, encabezado FROM paginas_meta WHERE doc_id=? ORDER BY pagina", (doc_id,))]
 

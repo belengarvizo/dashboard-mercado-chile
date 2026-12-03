@@ -32,6 +32,11 @@ from fri import comprender, conocimiento as k, grafo, investigacion as inv, moto
 
 INSTALADO = k.raiz().joinpath("MANIFIESTO.json").exists()
 TODOS = {"paquete_sha256": k.SHA256_PAQUETE, "documentos": {}}
+TEXTO = {"modalidad": "texto", "texto_en_repositorio": False, "mostrar_extractos": True, "mostrar_paginas": True}
+REFERENCIA = {"modalidad": "referencia", "texto_en_repositorio": False, "mostrar_extractos": False, "mostrar_paginas": False}
+DISTRIBUIBLE = k.DISTRIBUIBLE
+CON_DISTRIBUIBLE = (DISTRIBUIBLE / "MANIFIESTO.json").exists()
+REFERENCIAS = {"cmf-compendio-normas-contables-bancos", "fed-manual-trading-capital-markets", "us-fr-sa-ccr-2020", "us-fr-sa-ccr-correccion-2020"}
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +44,7 @@ def _todo_autorizado(tmp_path_factory, monkeypatch):
     """Las pruebas de contenido usan una autorización completa de PRUEBA; las de autorización la cambian."""
     if INSTALADO and not TODOS["documentos"]:
         catalogo = json.loads((k.raiz() / "catalogo" / "catalogo.json").read_text(encoding="utf-8"))["documentos"]
-        TODOS["documentos"] = {d["id"]: {"almacenar_en_git": False, "mostrar_en_fri": True} for d in catalogo}
+        TODOS["documentos"] = {d["id"]: dict(TEXTO) for d in catalogo}
     ruta = tmp_path_factory.getbasetemp() / "autorizacion_prueba.json"
     ruta.write_text(json.dumps(TODOS), encoding="utf-8")
     monkeypatch.setenv("FRI_CONOCIMIENTO_AUTORIZACION", str(ruta))
@@ -72,6 +77,53 @@ def test_el_paquete_se_verifica_y_una_alteracion_lo_invalida(monkeypatch, tmp_pa
 
 def test_los_textos_de_los_documentos_no_entran_a_git():
     assert "vendor/fri_knowledge/" in open(os.path.join(RAIZ, ".gitignore"), encoding="utf-8").read()
+    assert not list((k.REPO / "vendor").glob("*.zip")), "el zip original no va al repositorio"
+
+
+@pytest.mark.skipif(not CON_DISTRIBUIBLE, reason="paquete distribuible no generado")
+def test_el_distribuible_solo_trae_el_texto_autorizado_y_se_verifica(monkeypatch, tmp_path):
+    m = k.verificar(DISTRIBUIBLE)
+    aut = json.loads((k.REPO / "fri" / "conocimiento_autorizacion.json").read_text(encoding="utf-8"))["documentos"]
+    con_texto = {i for i, d in aut.items() if d["texto_en_repositorio"]}
+    assert set(m["documentos"]) == con_texto and set(m["solo_referencia"]) == REFERENCIAS and len(con_texto) == 15
+    assert k._con_texto(DISTRIBUIBLE) == con_texto
+    assert m["derivado_de"]["paquete_sha256"] == k.SHA256_PAQUETE
+    # El catálogo viaja sin cambios: el mismo archivo que el del paquete original.
+    original = k.REPO / "vendor" / "fri_knowledge" / "catalogo" / "catalogo.json"
+    if original.exists():
+        assert m["archivos"]["catalogo/catalogo.json"] == k._sha(original)
+    copia = tmp_path / "kb"
+    shutil.copytree(DISTRIBUIBLE, copia)
+    with open(copia / "indice_fri.sqlite", "ab") as f:
+        f.write(b"0")
+    with pytest.raises(k.ConocimientoNoDisponible, match="indice_fri.sqlite"):
+        k.verificar(copia)
+
+
+@pytest.mark.skipif(not CON_DISTRIBUIBLE, reason="paquete distribuible no generado")
+def test_con_el_distribuible_las_referencias_conservan_ficha_y_conexiones(monkeypatch):
+    monkeypatch.setenv("FRI_CONOCIMIENTO_DIR", str(DISTRIBUIBLE))
+    monkeypatch.delenv("FRI_CONOCIMIENTO_AUTORIZACION")
+    fichas = {d["id"]: d for d in k.documentos(referencias=True)}
+    assert {i for i, d in fichas.items() if not d["texto"]} == REFERENCIAS and len(fichas) == 19
+    assert all(fichas[i]["url"].startswith("https://") for i in REFERENCIAS)
+    assert k.pagina("us-fr-sa-ccr-2020", 14) is None and k.indice_de("cmf-compendio-normas-contables-bancos") == []
+    assert k.pagina(grafo.CMF_CRED, 2)["texto"]
+    r = k.biblioteca().recuperar("SA-CCR exposure derivatives replacement cost")
+    assert not {x["documento"]["id"] for x in r["resultados"] + r["evidencia_complementaria"]} & REFERENCIAS
+    assert any(f[0] == grafo.SACCR for n in grafo.NODOS.values() for f in n.fuentes)   # la conexión sigue en la red
+
+
+def test_la_autorizacion_exige_modalidad_y_permisos_coherentes():
+    with pytest.raises(k.ConocimientoNoDisponible, match="solo referencia"):
+        k.validar_autorizacion({"x": {**REFERENCIA, "mostrar_paginas": True}})
+    with pytest.raises(k.ConocimientoNoDisponible, match="mal formada"):
+        k.validar_autorizacion({"x": {"mostrar_en_fri": True}})
+    with pytest.raises(k.ConocimientoNoDisponible, match="ningún modo"):
+        k.validar_autorizacion({"x": {**TEXTO, "mostrar_extractos": False, "mostrar_paginas": False}})
+    aut = json.loads((k.REPO / "fri" / "conocimiento_autorizacion.json").read_text(encoding="utf-8"))
+    k.validar_autorizacion(aut["documentos"])
+    assert {i for i, d in aut["documentos"].items() if d["modalidad"] == "referencia"} == REFERENCIAS and all(d["fundamento"] for d in aut["documentos"].values())
 
 
 @con_paquete
@@ -345,9 +397,10 @@ def test_sin_autorizacion_no_se_muestra_ningun_documento(monkeypatch, tmp_path):
 @con_paquete
 def test_solo_los_documentos_autorizados_se_buscan_citan_y_abren(monkeypatch, tmp_path):
     ruta = tmp_path / "a.json"
-    ruta.write_text(json.dumps({"paquete_sha256": k.SHA256_PAQUETE, "documentos": {grafo.CMF_CRED: {"mostrar_en_fri": True}, grafo.V2: {"mostrar_en_fri": False}}}), encoding="utf-8")
+    ruta.write_text(json.dumps({"paquete_sha256": k.SHA256_PAQUETE, "documentos": {grafo.CMF_CRED: TEXTO, grafo.V2: REFERENCIA}}), encoding="utf-8")
     monkeypatch.setenv("FRI_CONOCIMIENTO_AUTORIZACION", str(ruta))
     assert [d["id"] for d in k.documentos()] == [grafo.CMF_CRED]
+    assert [d["id"] for d in k.documentos(referencias=True) if not d["texto"]] == [grafo.V2]
     assert k.pagina(grafo.V2, 11) is None and k.indice_de(grafo.V2) == [] and k.circulares_por_hoja(grafo.CMF_MERC) == []
     r = k.biblioteca().recuperar("swap curva soberana derivados")
     assert {x["documento"]["id"] for x in r["resultados"] + r["evidencia_complementaria"]} <= {grafo.CMF_CRED}
@@ -355,27 +408,6 @@ def test_solo_los_documentos_autorizados_se_buscan_citan_y_abren(monkeypatch, tm
     ruta.write_text(json.dumps({"paquete_sha256": "otro", "documentos": {}}), encoding="utf-8")
     with pytest.raises(k.ConocimientoNoDisponible, match="otro paquete"):
         k.autorizacion()
-
-
-@con_paquete
-def test_el_zip_original_se_verifica_y_se_descomprime_fuera_del_repositorio(monkeypatch, tmp_path):
-    import shutil as sh
-    original = os.environ.get("FRI_PAQUETE_ORIGINAL", os.path.join(os.path.expanduser("~"), "Proyectos", "biblioteca-financiera", "dist", "fri-knowledge-v1-2.zip"))
-    if not os.path.exists(original):
-        pytest.skip("zip original no disponible en esta máquina")
-    zip_prueba = tmp_path / "fri-knowledge-v1-2.zip"
-    sh.copy(original, zip_prueba)
-    monkeypatch.setattr(k, "ZIP", zip_prueba)
-    monkeypatch.setattr(k.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
-    (tmp_path / "tmp").mkdir()
-    carpeta = k._desde_zip()
-    assert k.verificar(carpeta)["contrato"] == "1.2" and str(carpeta).startswith(str(tmp_path / "tmp"))
-    malo = tmp_path / "malo.zip"
-    malo.write_bytes(zip_prueba.read_bytes()[:-10] + b"0123456789")
-    monkeypatch.setattr(k, "ZIP", malo)
-    sh.rmtree(carpeta)
-    with pytest.raises(k.ConocimientoNoDisponible, match="no es el paquete"):
-        k._desde_zip()
 
 
 def test_los_expedientes_no_se_guardan_en_el_servidor():

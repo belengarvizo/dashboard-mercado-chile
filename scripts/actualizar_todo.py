@@ -39,7 +39,7 @@ import sys
 import threading
 import traceback
 from collections import namedtuple
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
@@ -48,6 +48,7 @@ from scripts.actualizar_bcch import actualizar_todas_las_series
 from scripts.actualizar_acciones import actualizar_todas_las_acciones
 from scripts.actualizar_noticias import actualizar_todas_las_noticias
 from scripts.generar_brief import generar_brief_diario
+from scripts import publicar_informe_semanal as semanal
 import politica_fuentes as pf  # M-Y1
 
 # `fuente` es la clave que el paso usa al registrar en errores_actualizacion
@@ -62,6 +63,12 @@ PASOS = [
     Paso("Series del BCCh", actualizar_todas_las_series, True, "bcch"),
     Paso("Acciones del IPSA", actualizar_todas_las_acciones, True, "yfinance"),
 ]
+# Informe semanal: solo con FRI_INFORME_SEMANAL_AUTOMATICO=si (apagado por defecto). Va PRIMERO para publicar a las 10:00 de
+# Santiago y no después de la descarga diaria, que puede tardar más de una hora. Es no crítico y por sí solo no hace nada fuera del
+# domingo desde las 10:00, ni si la semana ya tiene edición (ver scripts/publicar_informe_semanal.py).
+PASO_SEMANAL = Paso("Informe semanal (domingo 10:00)", semanal.publicar_semanal, False, semanal.FUENTE)
+if semanal.automatico():
+    PASOS = [PASO_SEMANAL] + PASOS
 # M-Y1: sin FRI_YAHOO_AUTORIZADO=si, el paso de Yahoo no corre (ni cuenta como falla).
 if not pf.yahoo_autorizado():
     print(f"[M-Y1] {pf.VARIABLE} no está en «si»: se omite la descarga de Yahoo Finance.")
@@ -84,6 +91,7 @@ LIMITE_SEGUNDOS_POR_FUENTE = {
     # habría hecho que el watchdog matara el paso justo cuando estaba por
     # tener éxito.
     "brief": 10 * 60,
+    "informe_semanal": 5 * 60,
     "bcch": 45 * 60,
     "yfinance": 45 * 60,
 }
@@ -178,8 +186,12 @@ def _decidir_exit_code(resultados, racha_por_fuente: dict) -> tuple[int, list[st
 
 def actualizar_todo():
     resultados = []
+    pasos = PASOS
+    if semanal.es_disparo_solo_semanal(datetime.now(timezone.utc)):
+        print("Disparo de las 13:00 UTC: solo el informe semanal (la actualización diaria es a las 14:00 UTC).")
+        pasos = [PASO_SEMANAL]
 
-    for paso in PASOS:
+    for paso in pasos:
         print(f"\n== Actualizando {paso.nombre.lower()} ==")
         limite = LIMITE_SEGUNDOS_POR_FUENTE.get(paso.fuente, LIMITE_SEGUNDOS_DEFAULT)
         try:

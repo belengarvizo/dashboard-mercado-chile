@@ -319,3 +319,18 @@ def test_panorama_con_usdclp_y_aviso_para_otros_pares():
     at.multiselect(key="fri_corr_activos").set_value(["SPY", "ECH", "EURUSD=X"]).run()
     _sin_fallas(at)
     assert "algo **subestimada**" in _texto(at)
+
+
+def test_la_alineacion_por_fecha_de_transaccion_no_se_reutiliza_fuera_de_las_correlaciones():
+    """Fecha económica ≠ fecha de disponibilidad: esta alineación es descriptiva y no debe llegar a backtests ni estrategias."""
+    import glob
+    usos, raiz = [], os.path.abspath(RAIZ)
+    for ruta in glob.glob(os.path.join(raiz, "**", "*.py"), recursive=True):
+        relativa = os.path.relpath(ruta, raiz).replace(os.sep, "/")
+        if relativa.startswith(("tests/", "vendor/")):
+            continue
+        texto = open(ruta, encoding="utf-8", errors="ignore").read()
+        if "con_dolar_observado(" in texto or "retornos_semanales(" in texto:
+            usos.append(relativa)
+    assert usos == ["fri/riesgo.py"], usos
+    assert "NO para backtesting" in fr.con_dolar_observado.__doc__

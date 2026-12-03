@@ -5,7 +5,8 @@ QUÉ SE PRUEBA
     - Sin datos, la edición lo dice y no inventa cifras.
     - El archivo nunca reemplaza una edición y no muestra un PDF que no coincide con su huella.
     - Inicio e Informes muestran la última edición del archivo; sin ediciones, lo dicen.
-    - El generador no está en el cron ni llama a modelos externos."""
+    - La publicación automática está apagada por defecto, respeta el horario de Chile, no duplica y, si falla, no escribe nada.
+    - El generador no llama a modelos externos."""
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
 
 import os
@@ -93,7 +94,8 @@ def carpeta(tmp_path, monkeypatch):
 
 
 def _publicar(lunes="2026-11-16", prueba=True, datos=b"%PDF-1.4 prueba"):
-    return arch.publicar(datos, lunes, "2026-11-22", "2026-11-20", "Informe semanal de mercados", ["**Uno.** dos"], 3, prueba)
+    domingo = (pd.Timestamp(lunes) + pd.Timedelta(days=6)).date().isoformat()
+    return arch.publicar(datos, lunes, domingo, "2026-11-20", "Informe semanal de mercados", ["**Uno.** dos"], 3, prueba)
 
 
 def test_el_archivo_guarda_la_huella_y_no_reemplaza(carpeta):
@@ -118,10 +120,150 @@ def test_las_ediciones_van_de_la_mas_reciente_a_la_mas_antigua(carpeta):
     assert [e.lunes for e, _ in arch.ediciones()] == ["2026-11-16", "2026-11-09"]
 
 
-def test_el_repositorio_no_trae_ediciones_de_prueba():
-    import json
-    indice = arch.REPO / "informes" / "semanal" / "indice.json"
-    assert not indice.exists() or not any(d["prueba"] for d in json.loads(indice.read_text(encoding="utf-8")))
+def test_el_repositorio_no_guarda_ediciones():
+    """Git no es el almacenamiento de las ediciones: ni carpeta de informes ni PDF de ediciones en el repositorio."""
+    assert not (arch.Path(isem.__file__).parent / "informes").exists()
+
+
+def test_una_correccion_es_una_version_nueva_y_la_anterior_queda(carpeta):
+    v1 = _publicar(prueba=False)
+    v2 = arch.publicar(b"%PDF-1.4 corregida", "2026-11-16", "2026-11-22", "2026-11-20", "Informe semanal de mercados", ["x"], 3, False, correccion=True)
+    assert (v1.version, v2.version) == (1, 2) and v1.id == "IS-2026-11-22-v1" and v2.id == "IS-2026-11-22-v2"
+    assert arch.leer(v1) == b"%PDF-1.4 prueba" and [e.id for e, _ in arch.ediciones()] == ["IS-2026-11-22-v2", "IS-2026-11-22-v1"]
+
+
+@pytest.fixture
+def base(tmp_path, monkeypatch):
+    """La tabla real del modelo en una base SQLite temporal (la protección por disparador es de PostgreSQL y se valida aparte)."""
+    from sqlalchemy import create_engine
+
+    from models import InformeSemanal
+    engine = create_engine(f"sqlite:///{tmp_path / 'b.sqlite'}")
+    monkeypatch.delenv("FRI_ARCHIVO_SEMANAL", raising=False)
+    monkeypatch.setattr(arch, "almacen", lambda: arch.Base(engine))
+    return engine, InformeSemanal
+
+
+def test_sin_la_tabla_no_hay_ediciones_y_se_dice_por_que(base):
+    assert arch.ediciones() == [] and "falta la migración" in arch.estado()
+
+
+def test_la_base_guarda_el_pdf_con_su_huella_sin_duplicar(base):
+    engine, modelo = base
+    modelo.__table__.create(engine)
+    e = _publicar(prueba=False)
+    assert arch.leer(e) == b"%PDF-1.4 prueba" and arch.existe_semana("2026-11-16")
+    with pytest.raises(FileExistsError):
+        _publicar(prueba=False)
+    with pytest.raises(arch.SinAlmacenamiento, match="prueba"):
+        _publicar(prueba=True)
+    from sqlalchemy import text
+    with engine.begin() as c:      # en SQLite no hay disparador: se simula una alteración para probar la huella
+        c.execute(text("UPDATE informes_semanales SET pdf = :p"), {"p": b"alterado"})
+    assert arch.ediciones()[0][1] is False
+    with pytest.raises(ValueError):
+        arch.leer(e)
+
+
+def test_la_migracion_crea_la_proteccion_contra_reemplazo():
+    import crear_tabla_informes_semanales as m
+    sql = m.sql_tabla() + " ".join(m.PROTECCION)
+    for parte in ("CREATE TABLE IF NOT EXISTS informes_semanales", "UNIQUE (semana_lunes, version)", "BYTEA", "BEFORE UPDATE OR DELETE",
+                  "BEFORE TRUNCATE", "RAISE EXCEPTION"):
+        assert parte in sql, parte
+    assert m.REVERTIR == ["DROP TABLE IF EXISTS informes_semanales", "DROP FUNCTION IF EXISTS informes_semanales_inalterables()"]
+
+
+def test_la_tabla_no_se_crea_sola_en_el_arranque():
+    codigo = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
+    assert "create_all" not in codigo and "init_db" not in codigo
+
+
+# ---------------------------------------------------------------------------
+# Publicación automática (apagada por defecto)
+# ---------------------------------------------------------------------------
+def test_domingo_10_de_santiago_con_cambio_de_horario():
+    from datetime import datetime, timezone
+
+    import publicar_informe_semanal as pub
+    import reloj
+    stgo = lambda y, m, d, h: datetime(y, m, d, h, tzinfo=timezone.utc).astimezone(reloj.ZONA_SANTIAGO)  # noqa: E731
+    assert stgo(2026, 12, 6, 13).hour == 10 and pub.toca_publicar(stgo(2026, 12, 6, 13))       # verano: 13:00 UTC = 10:00
+    assert stgo(2026, 7, 5, 13).hour == 9 and not pub.toca_publicar(stgo(2026, 7, 5, 13))      # invierno: 13:00 UTC = 09:00
+    assert pub.toca_publicar(stgo(2026, 7, 5, 14))                                              # invierno: 14:00 UTC = 10:00
+    assert not pub.toca_publicar(stgo(2026, 12, 5, 14))                                         # sábado
+
+
+def test_apagado_por_defecto_el_cron_hace_lo_de_siempre(monkeypatch):
+    from datetime import datetime, timezone
+
+    import publicar_informe_semanal as pub
+    monkeypatch.delenv(pub.VARIABLE, raising=False)
+    assert not pub.automatico() and not pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 13, tzinfo=timezone.utc))
+    import actualizar_todo as at
+    assert pub.FUENTE not in [p.fuente for p in at.PASOS]
+    monkeypatch.setenv(pub.VARIABLE, "si")
+    assert pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 13, tzinfo=timezone.utc)) and not pub.es_disparo_solo_semanal(datetime(2026, 12, 6, 14, tzinfo=timezone.utc))
+
+
+def _cargar_prueba(macro):
+    return lambda: (macro, None, None)
+
+
+def test_publica_una_vez_por_semana_y_no_duplica(carpeta):
+    from datetime import datetime
+
+    import publicar_informe_semanal as pub
+    import reloj
+    domingo = datetime(2026, 11, 22, 10, 5, tzinfo=reloj.ZONA_SANTIAGO)
+    assert "no corresponde" in pub.publicar_semanal(datetime(2026, 11, 21, 10, tzinfo=reloj.ZONA_SANTIAGO), _cargar_prueba(_macro()))
+    assert "publicada IS-2026-11-22-v1" in pub.publicar_semanal(domingo, _cargar_prueba(_macro()))
+    assert "ya tiene edición" in pub.publicar_semanal(domingo.replace(hour=11), _cargar_prueba(_macro()))
+    assert [(e.id, e.prueba, ok) for e, ok in arch.ediciones()] == [("IS-2026-11-22-v1", False, True)]
+
+
+def test_sin_datos_recientes_no_publica_registra_y_conserva_lo_anterior(carpeta, monkeypatch):
+    from datetime import datetime
+
+    import publicar_informe_semanal as pub
+    import reloj
+    anterior = _publicar("2026-11-09", prueba=False)
+    registrados = []
+    monkeypatch.setattr(pub, "_registrar", registrados.append)
+    viejo = _macro()
+    viejo = viejo[pd.to_datetime(viejo["fecha"]) <= "2026-11-05"]
+    with pytest.raises(pub.DatosInsuficientes):
+        pub.publicar_semanal(datetime(2026, 11, 22, 10, tzinfo=reloj.ZONA_SANTIAGO), _cargar_prueba(viejo))
+    assert len(registrados) == 1 and [e.id for e, _ in arch.ediciones()] == [anterior.id]
+
+
+def test_si_falla_la_generacion_no_escribe_nada_y_registra(carpeta, monkeypatch):
+    from datetime import datetime
+
+    import publicar_informe_semanal as pub
+    import reloj
+    registrados = []
+    monkeypatch.setattr(pub, "_registrar", registrados.append)
+    monkeypatch.setattr(isem, "pdf", lambda ed: (_ for _ in ()).throw(RuntimeError("reportlab")))
+    with pytest.raises(RuntimeError):
+        pub.publicar_semanal(datetime(2026, 11, 22, 10, tzinfo=reloj.ZONA_SANTIAGO), _cargar_prueba(_macro()))
+    assert registrados and arch.ediciones() == []
+
+
+# ---------------------------------------------------------------------------
+# Observado, supuesto y teórico
+# ---------------------------------------------------------------------------
+def test_la_edicion_distingue_observado_supuesto_y_teorico():
+    rng = np.random.default_rng(4)
+    f = pd.bdate_range("2025-06-01", CORTE)
+    precios = pd.concat([pd.DataFrame({"ticker": t, "fecha": f, "precio_cierre": 100 * np.exp(np.cumsum(rng.normal(0, .01, len(f)))), "volumen": 1})
+                         for t, _ in isem.INDICES])
+    ed = isem.construir(_macro(), precios, None, CORTE, prueba=False)
+    texto = _textos(ed)
+    assert "COTIZACIONES OBSERVADAS" in texto and "Cómo leer las cifras" not in texto   # la leyenda va en el PDF, al final
+    if "Forward USD/CLP" in texto:
+        assert "VALORIZACIÓN TEÓRICA" in texto and "SUPUESTOS" in texto and "OBSERVADO" in texto
+    assert 3 <= isem.paginas(isem.pdf(ed)) <= 4
 
 
 # ---------------------------------------------------------------------------
@@ -184,9 +326,8 @@ def test_el_archivo_no_ofrece_un_pdf_alterado(carpeta):
 # ---------------------------------------------------------------------------
 # Automatización
 # ---------------------------------------------------------------------------
-def test_el_generador_no_esta_en_el_cron_ni_llama_a_modelos_externos():
-    todo = open(os.path.join(RAIZ, "scripts", "actualizar_todo.py"), encoding="utf-8").read()
-    assert "informe_semanal" not in todo
-    for f in ("informe_semanal.py", "archivo_semanal.py", os.path.join("scripts", "generar_informe_semanal.py")):
+def test_el_generador_no_llama_a_modelos_externos():
+    for f in ("informe_semanal.py", "archivo_semanal.py", os.path.join("scripts", "generar_informe_semanal.py"),
+              os.path.join("scripts", "publicar_informe_semanal.py"), os.path.join("scripts", "crear_tabla_informes_semanales.py")):
         codigo = open(os.path.join(RAIZ, f), encoding="utf-8").read().lower()
         assert "genai" not in codigo and "gemini" not in codigo and "anthropic" not in codigo, f

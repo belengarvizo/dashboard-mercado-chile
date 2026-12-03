@@ -1,10 +1,12 @@
 """Genera y archiva la edición semanal del informe de mercados con los datos de la base del dashboard.
 
-    python scripts/generar_informe_semanal.py [--corte AAAA-MM-DD] [--prueba] [--salida archivo.pdf]
+    python scripts/generar_informe_semanal.py [--corte AAAA-MM-DD] [--prueba] [--correccion] [--salida archivo.pdf]
 
-Se ejecuta a mano. NO forma parte del cron: programarlo los domingos 10:00 requiere la autorización de la propietaria.
-Lee la base en solo lectura (mismas consultas que el dashboard). Escribe el PDF en informes/semanal/ y su huella en el índice;
-nunca reemplaza una edición existente. Respeta FRI_YAHOO_AUTORIZADO: sin autorización, la edición no usa precios de Yahoo."""
+Generación A MANO (la automática es scripts/publicar_informe_semanal.py, paso del cron apagado por defecto).
+Lee la base con las mismas consultas que el dashboard y guarda la edición en el archivo (archivo_semanal: la tabla
+informes_semanales, o la carpeta de FRI_ARCHIVO_SEMANAL en la vista previa). Nunca reemplaza una edición: --correccion agrega una
+versión nueva de la semana. --prueba solo se guarda en una carpeta local o con --salida. Respeta FRI_YAHOO_AUTORIZADO: sin él, la
+edición no usa precios de Yahoo y lo dice."""
 from __future__ import annotations
 
 import argparse
@@ -37,6 +39,7 @@ def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("--corte", default=reloj.hoy_santiago().isoformat())
     a.add_argument("--prueba", action="store_true")
+    a.add_argument("--correccion", action="store_true", help="agrega una versión nueva de una semana que ya tiene edición")
     a.add_argument("--salida", help="solo escribe el PDF en esta ruta, sin archivarlo")
     args = a.parse_args()
     macro, precios, briefs = cargar()
@@ -47,7 +50,7 @@ def main() -> None:
         print(f"PDF escrito en {args.salida} (no archivado)")
         return
     e = archivo_semanal.publicar(datos, ed.lunes.isoformat(), ed.domingo.isoformat(), ed.corte.date().isoformat(), "Informe semanal de mercados",
-                                 ed.resumen, informe_semanal.paginas(datos), args.prueba)
+                                 ed.resumen, informe_semanal.paginas(datos), args.prueba, correccion=args.correccion)
     print(f"Edición archivada: {e.archivo} · SHA-256 {e.sha256}")
 
 

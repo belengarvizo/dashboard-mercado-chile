@@ -31,13 +31,18 @@ def _titulo(texto: str, nota: str = "") -> None:
     st.markdown(f'<div class="fri-panel-titulo"><div class="t">{texto}</div><span>{nota}</span></div>', unsafe_allow_html=True)
 
 
-PROGRAMACION = ("La publicación automática no está programada: el generador existe (scripts/generar_informe_semanal.py), pero la tarea "
-                "programada del servidor no lo ejecuta hasta que la propietaria lo autorice.")
+PROGRAMACION = ("La publicación automática está preparada pero apagada: la tarea programada del servidor publica los domingos a las 10:00 de Santiago "
+                "solo cuando la propietaria lo active.")
 
 
 def _descarga(e, clave: str) -> None:
     import archivo_semanal
-    st.download_button("Descargar PDF", archivo_semanal.leer(e), e.archivo, "application/pdf", key=clave, type="primary")
+    try:
+        datos = archivo_semanal.leer(e)
+    except Exception as x:  # noqa: BLE001  huella distinta o base no disponible: no se entrega el PDF
+        st.caption(f"No se puede descargar esta edición: {x}")
+        return
+    st.download_button("Descargar PDF", datos, e.archivo, "application/pdf", key=clave, type="primary")
 
 
 def informe_semanal(fecha_larga, proxima_publicacion) -> None:
@@ -116,16 +121,23 @@ def _semanales() -> None:
         if not lista:
             st.markdown(c.tabla(["Informe", "Tipo", "Fecha de publicación", "Tamaño"], [["Sin ediciones publicadas", "—", "—", "—"]]),
                         unsafe_allow_html=True)
-        st.markdown('<div class="fri-nota">Cada edición guarda su huella SHA-256 y no se sobrescribe: las correcciones van en una edición nueva. '
+            motivo = archivo_semanal.estado()
+            if motivo:
+                st.caption(f"Estado del archivo: {motivo}.")
+        st.markdown('<div class="fri-nota">Cada edición guarda su huella SHA-256 y no se sobrescribe: las correcciones van en una versión nueva. '
                     'No se muestran ediciones ficticias.</div>', unsafe_allow_html=True)
-        for e, ok in lista:
-            a, b = st.columns([4, 1])
-            a.markdown(f"**Semana del {pd.Timestamp(e.lunes):%d-%m-%Y}**{' · edición de prueba' if e.prueba else ''} · {e.paginas} páginas")
-            if ok:
-                with b:
-                    _descarga(e, f"inf_{e.archivo}")
-            else:
-                b.caption("El archivo no coincide con su huella: no se muestra.")
+        if not lista:
+            return
+        st.caption(f"{len(lista)} {'edición' if len(lista) == 1 else 'ediciones'} en el archivo.")
+        rotulo = {e.id: f"Semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y} · versión {e.version}"
+                           f"{' · edición de prueba' if e.prueba else ''} · {e.paginas} páginas" for e, _ in lista}
+        elegida = st.selectbox("Edición", list(rotulo), format_func=rotulo.get, key="fri_archivo_semanal")
+        e, ok = next(x for x in lista if x[0].id == elegida)
+        if ok:
+            _descarga(e, "inf_archivo")
+            st.caption(f"Publicada el {pd.Timestamp(e.publicado_en):%d-%m-%Y %H:%M} UTC · datos hasta el {pd.Timestamp(e.corte):%d-%m-%Y} · SHA-256 {e.sha256}")
+        else:
+            st.caption("El archivo no coincide con su huella: no se muestra.")
 
 
 def archivo(cargadores: dict | None = None) -> None:
