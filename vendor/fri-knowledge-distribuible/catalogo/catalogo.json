@@ -1,0 +1,1348 @@
+{
+ "documentos": [
+  {
+   "id": "cmf-ran-21-8-riesgo-operacional",
+   "titulo": "RAN Capítulo 21-8: Metodología estandarizada para el cómputo de activos ponderados por riesgo operacional",
+   "autores": [
+    "Comisión para el Mercado Financiero"
+   ],
+   "institucion": "Comisión para el Mercado Financiero (CMF), Chile",
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "riesgo-financiero",
+    "gestion-integral-riesgos"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2021-08-19",
+   "version": "texto publicado por la CMF, hojas según Circular N°2.280 (30-11-2020) y N°2.292 (19-08-2021)",
+   "version_documento": "texto_oficial_vigente",
+   "jurisdiccion": "Chile",
+   "vigencia": "Publicado como vigente en cmfchile.cl al 2026-11-27 (URL del capítulo en la página Basilea III). No se verificó si existen circulares posteriores a la N°2.292 que modifiquen otras hojas.",
+   "licencia": {
+    "tipo": "reproduccion_autorizada_con_mencion_de_fuente",
+    "titular": "Comisión para el Mercado Financiero",
+    "uso_conocido": "consulta, estudio y reproducción con mención de la fuente",
+    "redistribucion": "permitida por la CMF con mención de la fuente",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)",
+      "cita": "La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente."
+     }
+    ],
+    "nota": "Zona pública local desde KB-3 con atribución obligatoria en cada cita; sin despliegue externo."
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "46f1c753930279492b9a8db33d8fe8c72b1a2fcf783127f846733405889049ca",
+   "paginas": 10,
+   "atribucion": "Comisión para el Mercado Financiero (CMF), Recopilación Actualizada de Normas, Capítulo 21-8 (Circular N°2.280 de 30-11-2020; hojas según Circular N°2.292 de 19-08-2021), cmfchile.cl",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.cmfchile.cl/portal/principal/623/articles-38801_doc_pdf.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "cmf-ran-21-1-patrimonio",
+   "titulo": "RAN Capítulo 21-1: Patrimonio para efectos legales y reglamentarios",
+   "autores": [
+    "Comisión para el Mercado Financiero"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "riesgo-financiero"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026",
+   "version": "texto publicado por la CMF (descargado 2026-11-27)",
+   "version_documento": "texto_oficial_vigente",
+   "jurisdiccion": "Chile",
+   "vigencia": "Publicado como vigente en cmfchile.cl al 2026-11-27 (PDF descargado ese día). No se verificó si existen circulares posteriores que modifiquen alguna hoja.",
+   "licencia": {
+    "tipo": "reproduccion_autorizada_con_mencion_de_fuente",
+    "titular": "Comisión para el Mercado Financiero",
+    "uso_conocido": "consulta, estudio y reproducción con mención de la fuente",
+    "redistribucion": "permitida con mención de la fuente",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)",
+      "cita": "La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente."
+     }
+    ]
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "4a6618bebbd0b42afc47d1ad04ad91d4de0ae77f90cae442ff3b8580a205a30e",
+   "paginas": 17,
+   "atribucion": "Comisión para el Mercado Financiero (CMF), Recopilación Actualizada de Normas, Capítulo 21-1 (texto publicado en cmfchile.cl, descargado el 27-11-2026)",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.cmfchile.cl/portal/principal/623/articles-30051_doc_pdf.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "cmf-ran-21-6-apr-credito",
+   "titulo": "RAN Capítulo 21-6: Determinación de los activos ponderados por riesgo de crédito",
+   "autores": [
+    "Comisión para el Mercado Financiero"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "riesgo-financiero"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026",
+   "version": "texto publicado por la CMF (descargado 2026-11-27)",
+   "version_documento": "texto_oficial_vigente",
+   "jurisdiccion": "Chile",
+   "vigencia": "Publicado como vigente en cmfchile.cl al 2026-11-27 (PDF descargado ese día). No se verificó si existen circulares posteriores que modifiquen alguna hoja.",
+   "licencia": {
+    "tipo": "reproduccion_autorizada_con_mencion_de_fuente",
+    "titular": "Comisión para el Mercado Financiero",
+    "uso_conocido": "consulta, estudio y reproducción con mención de la fuente",
+    "redistribucion": "permitida con mención de la fuente",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)",
+      "cita": "La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente."
+     }
+    ]
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "fc1df5794ea41331f327b53fb9d02d2d933ec514da8d1694866473c37282e13c",
+   "paginas": 41,
+   "atribucion": "Comisión para el Mercado Financiero (CMF), Recopilación Actualizada de Normas, Capítulo 21-6 (texto publicado en cmfchile.cl, descargado el 27-11-2026)",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.cmfchile.cl/portal/principal/623/articles-38826_doc_pdf.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "cmf-ran-21-7-apr-mercado",
+   "titulo": "RAN Capítulo 21-7: Determinación de los activos ponderados por riesgo de mercado",
+   "autores": [
+    "Comisión para el Mercado Financiero"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "riesgo-financiero",
+    "derivados-valorizacion",
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026",
+   "version": "texto con hojas de la Circular N°2.378 de 11-09-2026 (Resolución N°9969)",
+   "version_documento": "texto_oficial_vigente",
+   "jurisdiccion": "Chile",
+   "vigencia": "Vigente: incorpora la Circular N°2.378 del 11-09-2026, que entra en vigor el 01-10-2026 según su sección III (cmfchile.cl/normativa/cir_2378_2026.pdf). Verificado el 2026-12-03.",
+   "licencia": {
+    "tipo": "reproduccion_autorizada_con_mencion_de_fuente",
+    "titular": "Comisión para el Mercado Financiero",
+    "uso_conocido": "consulta, estudio y reproducción con mención de la fuente",
+    "redistribucion": "permitida con mención de la fuente",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)",
+      "cita": "La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente."
+     }
+    ]
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "db1bb193362cb6ff2c659fd56421e3e1fafbf5d0b80f80815f803a45a6601195",
+   "paginas": 14,
+   "atribucion": "Comisión para el Mercado Financiero (CMF), Recopilación Actualizada de Normas, Capítulo 21-7 (Circular N°2.378 de 11-09-2026, en vigor desde el 01-10-2026), cmfchile.cl",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.cmfchile.cl/portal/principal/623/articles-38827_doc_pdf.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fed-sr-26-2-riesgo-de-modelo",
+   "titulo": "SR 26-2: Revised Guidance on Model Risk Management (Fed, OCC, FDIC)",
+   "autores": [
+    "Board of Governors of the Federal Reserve System"
+   ],
+   "institucion": null,
+   "tipo_documental": "guia_supervisora",
+   "categoria_principal": "riesgo-financiero",
+   "categorias_secundarias": [
+    "regulacion-financiera"
+   ],
+   "idioma": "en",
+   "fecha_documento": "2026-04-17",
+   "version": "SR 26-2 (reemplaza SR 11-7 y SR 21-8)",
+   "version_documento": "publicacion_oficial",
+   "jurisdiccion": "EE. UU.",
+   "vigencia": "no_aplica",
+   "licencia": {
+    "tipo": "dominio_publico_citar_fuente",
+    "titular": "Board of Governors of the Federal Reserve System",
+    "uso_conocido": "libre, citando al Board",
+    "redistribucion": "permitida",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.federalreserve.gov/disclaimer.htm (leído 2026-11-27)",
+      "cita": "is in the public domain and may be copied and distributed without permission"
+     },
+     {
+      "ubicacion": "ídem",
+      "cita": "Please cite to the Board as the source of the information."
+     }
+    ]
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "956b3bc642dac3b7a1ce6b2ac0f4fc1421b13d7b4f06db6fcfa022a90e7b38a7",
+   "paginas": 14,
+   "atribucion": "Board of Governors of the Federal Reserve System, Supervision and Regulation Letter SR 26-2 (guía conjunta con OCC y FDIC), 17-04-2026, federalreserve.gov",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fed-fomc-objetivos-largo-plazo",
+   "titulo": "Statement on Longer-Run Goals and Monetary Policy Strategy (FOMC)",
+   "autores": [
+    "Federal Open Market Committee"
+   ],
+   "institucion": null,
+   "tipo_documental": "documento_banca_central",
+   "categoria_principal": "macroeconomia",
+   "categorias_secundarias": [],
+   "idioma": "en",
+   "fecha_documento": "2026-01-27",
+   "version": "adoptada con vigencia desde el 24-01-2012; última revisión sustantiva publicada el 22-08-2025; reafirmada con vigencia desde el 27-01-2026 (esta copia)",
+   "version_documento": "publicacion_oficial",
+   "jurisdiccion": "EE. UU.",
+   "vigencia": "no_aplica",
+   "licencia": {
+    "tipo": "dominio_publico_citar_fuente",
+    "titular": "Board of Governors of the Federal Reserve System",
+    "uso_conocido": "libre, citando al Board",
+    "redistribucion": "permitida",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.federalreserve.gov/disclaimer.htm (leído 2026-11-27)",
+      "cita": "is in the public domain and may be copied and distributed without permission"
+     },
+     {
+      "ubicacion": "ídem",
+      "cita": "Please cite to the Board as the source of the information."
+     }
+    ]
+   },
+   "nivel_acceso": "publico",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": true,
+    "mostrar_extractos": true,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": false
+   },
+   "estado": "catalogado",
+   "sha256": "d9459e87b30dee0a5e3fd65d492848a36fe9dff09dd6e11f7c2008e20f2d0f43",
+   "paginas": 2,
+   "atribucion": "Federal Open Market Committee, Statement on Longer-Run Goals and Monetary Policy Strategy (adoptada el 24-01-2012; revisada el 22-08-2025; reafirmada con vigencia desde el 27-01-2026), federalreserve.gov",
+   "despliegue_externo_autorizado": false,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "cmf-compendio-normas-contables-bancos",
+   "titulo": "Compendio de Normas Contables para Bancos (CMF, texto publicado)",
+   "autores": [
+    "Comisión para el Mercado Financiero"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "derivados-valorizacion"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026",
+   "version": "texto publicado por la CMF (PDF generado el 2026-04-10)",
+   "version_documento": "texto_oficial_vigente",
+   "jurisdiccion": "Chile",
+   "vigencia": "Publicado por la CMF como versión actualizada (PDF de 2026-04-10, descargado 2026-12-03). Circulares posteriores no verificadas.",
+   "licencia": {
+    "tipo": "reproduccion_autorizada_con_mencion_de_fuente",
+    "titular": "Comisión para el Mercado Financiero",
+    "uso_conocido": "consulta, estudio y reproducción con mención de la fuente",
+    "redistribucion": "permitida con mención de la fuente",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.cmfchile.cl/portal/principal/623/w4-article-1833.html (leído 2026-11-27)",
+      "cita": "La Comisión para el Mercado Financiero (CMF) autoriza la reproducción total o parcial de la información contenida en este Website, siempre y cuando se mencione la fuente."
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "aa05ec2c675ef14e3f7b6bea37afbe057baf02684281cc2ba0f6597bbc9b5bb0",
+   "paginas": 300,
+   "atribucion": "Comisión para el Mercado Financiero (CMF), Compendio de Normas Contables para Bancos, cmfchile.cl (PDF de 10-04-2026, descargado 2026-12-03)",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.cmfchile.cl/portal/normativa/624/articles-29177_doc_pdf.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fed-manual-trading-capital-markets",
+   "titulo": "Trading and Capital-Markets Activities Manual (Federal Reserve)",
+   "autores": [
+    "Board of Governors of the Federal Reserve System"
+   ],
+   "institucion": null,
+   "tipo_documental": "guia_supervisora",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "riesgo-financiero",
+    "renta-fija"
+   ],
+   "idioma": "en",
+   "fecha_documento": "1998",
+   "version": "manual completo publicado por el Board (PDF modificado el 2025-10-03; última actualización declarada en la página: julio de 2011)",
+   "version_documento": "publicacion_oficial",
+   "jurisdiccion": "EE. UU.",
+   "vigencia": "guia_supervisora_historica: manual de 1998, última actualización declarada en julio de 2011. Describe instrumentos y riesgos; NO acredita convenciones vigentes en 2026 (p. ej. LIBOR o FAS 133) ni normativa chilena.",
+   "licencia": {
+    "tipo": "dominio_publico_citar_fuente",
+    "titular": "Board of Governors of the Federal Reserve System",
+    "uso_conocido": "libre, citando al Board",
+    "redistribucion": "permitida",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.federalreserve.gov/disclaimer.htm (leído 2026-11-27)",
+      "cita": "is in the public domain and may be copied and distributed without permission"
+     },
+     {
+      "ubicacion": "ídem",
+      "cita": "Please cite to the Board as the source of the information."
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "1dfc7bec8d951c3e8d3cc749907b6b1a55643cda71e4e73f31e8fe1d70355d24",
+   "paginas": 672,
+   "atribucion": "Board of Governors of the Federal Reserve System, Trading and Capital-Markets Activities Manual, federalreserve.gov (descargado 2026-12-03)",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "permitido",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "preparación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03",
+    "verificacion": "redescargado el 2026-12-03 desde la URL oficial: SHA-256 idéntico; sin avisos de terceros detectados en el texto (revisión automática más lectura parcial)"
+   },
+   "fuente": {
+    "url_oficial": "https://www.federalreserve.gov/publications/files/trading.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v1-forwards-fra-curvas",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-1: conteo de días, curvas, forwards de acciones y divisas, FRA y sensibilidades",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "59b11459102328854fa3f9a3c29864736fdc48c3535d7fdea4f19a9dc848d6f6",
+   "paginas": 10,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/FUNDAMENTOS.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "forward_accion",
+     "forward_divisa",
+     "fra"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/FUNDAMENTOS.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v2-irs-ois",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-2: swaps de tasas (IRS, OIS tipo ICP, TAB) y calibración de curva",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V2.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "936331da35f45b1f0bc8d2e2400f4ee1fc44bc9ce9e88b6eec6d3d1a7191f5a8",
+   "paginas": 13,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/FUNDAMENTOS_V2.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "swap_ois"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS_V2.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/FUNDAMENTOS_V2.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v3b-ccs",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-3B: Cross Currency Swaps CLP/USD, colateral y basis",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V3B.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "2ba0ddcbd9c00fed91701de323a7a07c9a2b9ad02dc37d6d5d0eb91afa22c5b0",
+   "paginas": 9,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/FUNDAMENTOS_V3B.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "ccs"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS_V3B.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/FUNDAMENTOS_V3B.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v4-opciones",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-4: opciones europeas y americanas, volatilidad implícita y griegas",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V4.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "172d1d1de53d2d475c0247b21f8d56cca732e1b0446150a0ef7cef58553ac759",
+   "paginas": 12,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/FUNDAMENTOS_V4.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "opcion_accion",
+     "opcion_divisa"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS_V4.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/FUNDAMENTOS_V4.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v6-cds-experimental",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-6 (EXPERIMENTAL): Credit Default Swaps single-name",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V6.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "016ab38db3097a8ea71c09d81fb12da867421ade1fa2600f1b70035486b4fe25",
+   "paginas": 9,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/FUNDAMENTOS_V6.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "cds"
+    ],
+    "estado": "EXPERIMENTAL",
+    "archivo": "docs/FUNDAMENTOS_V6.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/FUNDAMENTOS_V6.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-contrato-api",
+   "titulo": "FRI Financial Pricing Engine. Contrato de integración fri_motor.api 1.1",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/CONTRATO_API_FRI.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "5f45025731bca43858c9acfb20c694be536418106304f30f62167e25afbdcfba",
+   "paginas": 9,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/CONTRATO_API_FRI.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [],
+    "estado": "ESTABLE",
+    "archivo": "docs/CONTRATO_API_FRI.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/CONTRATO_API_FRI.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-version-1-1",
+   "titulo": "FRI Financial Pricing Engine. Financial Pricing Engine 1.1.0: familias, estado y limitaciones",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/VERSION_1_1.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "7128e4f6e027d17d11306c6a51d4ce0f245dcb0074fa629a79e295d43a93e6cd",
+   "paginas": 1,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, docs/VERSION_1_1.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [],
+    "estado": "ESTABLE",
+    "archivo": "docs/VERSION_1_1.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "repositorio local FRI-prototipos/v1-valorizacion@3bda5f1:docs/VERSION_1_1.md",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "us-fr-sa-ccr-2020",
+   "titulo": "SA-CCR: Standardized Approach for Calculating the Exposure Amount of Derivative Contracts (regla final de EE. UU.)",
+   "autores": [
+    "Office of the Comptroller of the Currency",
+    "Federal Deposit Insurance Corporation",
+    "Board of Governors of the Federal Reserve System"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "derivados-valorizacion",
+    "riesgo-financiero"
+   ],
+   "idioma": "en",
+   "fecha_documento": "2020-01-24",
+   "version": "85 FR 4362",
+   "version_documento": "publicacion_oficial",
+   "jurisdiccion": "EE. UU.",
+   "vigencia": "NORMA EXTRANJERA, en EE. UU.: efectiva desde el 01-04-2020; cumplimiento obligatorio desde el 01-01-2022 para bancos de enfoques avanzados. Modificaciones posteriores a la corrección de 2020: no verificadas. Alcance: exposición en derivados de bancos supervisados en EE. UU. No es normativa chilena ni sustituye el Capítulo 21-6 de la RAN.",
+   "licencia": {
+    "tipo": "dominio_publico_citar_fuente",
+    "titular": "OCC, Board of Governors of the Federal Reserve System y FDIC",
+    "uso_conocido": "obra del Gobierno de EE. UU. (17 U.S.C. 105)",
+    "redistribucion": "permitida",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.govinfo.gov/about/policies (leído 2026-12-03)",
+      "cita": "The intent of the section is to place in the public domain all work of the United States Government"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "700bd6734be17fe285894d3e43fce61940246599af9dd6584e2b82cbaf624dcd",
+   "paginas": 83,
+   "atribucion": "OCC, Federal Reserve Board y FDIC, 85 FR 4362, Federal Register, govinfo.gov (descargado 2026-12-03). Norma de EE. UU.",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "incorporación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "https://www.govinfo.gov/content/pkg/FR-2020-01-24/pdf/2019-27249.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "us-fr-sa-ccr-correccion-2020",
+   "titulo": "SA-CCR: corrección de la regla final de EE. UU.",
+   "autores": [
+    "Office of the Comptroller of the Currency",
+    "Federal Deposit Insurance Corporation",
+    "Board of Governors of the Federal Reserve System"
+   ],
+   "institucion": null,
+   "tipo_documental": "normativa_regulatoria",
+   "categoria_principal": "regulacion-financiera",
+   "categorias_secundarias": [
+    "derivados-valorizacion",
+    "riesgo-financiero"
+   ],
+   "idioma": "en",
+   "fecha_documento": "2020-09-17",
+   "version": "85 FR 57956",
+   "version_documento": "publicacion_oficial",
+   "jurisdiccion": "EE. UU.",
+   "vigencia": "NORMA EXTRANJERA, en EE. UU.: efectiva desde el 17-09-2020. La primera página contiene también el final de otra regla ajena al tema. Alcance: exposición en derivados de bancos supervisados en EE. UU. No es normativa chilena ni sustituye el Capítulo 21-6 de la RAN.",
+   "licencia": {
+    "tipo": "dominio_publico_citar_fuente",
+    "titular": "OCC, Board of Governors of the Federal Reserve System y FDIC",
+    "uso_conocido": "obra del Gobierno de EE. UU. (17 U.S.C. 105)",
+    "redistribucion": "permitida",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "https://www.govinfo.gov/about/policies (leído 2026-12-03)",
+      "cita": "The intent of the section is to place in the public domain all work of the United States Government"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "a6cc2b36ae1efc41cd0eb271f88477c375045f88320f76520c5cc6346a1ada30",
+   "paginas": 9,
+   "atribucion": "OCC, Federal Reserve Board y FDIC, 85 FR 57956, Federal Register, govinfo.gov (descargado 2026-12-03). Norma de EE. UU.",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": null,
+   "motor": null,
+   "distribucion_fri": {
+    "estado": "incorporación autorizada por la propietaria; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "https://www.govinfo.gov/content/pkg/FR-2020-09-17/pdf/2020-17744.pdf",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v3a-swap-uf-distribuible",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-3A: Swap Promedio Cámara en UF, curva real e ICP Real (versión distribuible)",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1; versión distribuible de 2026-12-03",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V3A.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "c0a23ef76a5b06070845a61b3ec5d56871a097594075979c953ce66014dffb36",
+   "paginas": 8,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, versión distribuible de docs/FUNDAMENTOS_V3A.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "swap_uf"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS_V3A.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia, versión distribuible; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "documentacion_fri/V3A_distribuible.md (biblioteca-financiera)",
+    "procedencia_verificada": true
+   }
+  },
+  {
+   "id": "fri-motor-v5-futuros-distribuible",
+   "titulo": "FRI Financial Pricing Engine. Metodología V-5: futuros financieros, márgenes, futuro frente a forward y convexidad (versión distribuible)",
+   "autores": [
+    "Financial Research Intelligence (documentación propia)"
+   ],
+   "institucion": null,
+   "tipo_documental": "documentacion_interna_fri",
+   "categoria_principal": "derivados-valorizacion",
+   "categorias_secundarias": [
+    "renta-fija"
+   ],
+   "idioma": "es",
+   "fecha_documento": "2026-11",
+   "version": "motor 1.1.0, commit 3bda5f1; versión distribuible de 2026-12-03",
+   "version_documento": "documentacion_interna_fri",
+   "jurisdiccion": null,
+   "vigencia": "Corresponde al motor 1.1.0 (commit 3bda5f1). Documentación interna: no es normativa ni convención oficial.",
+   "licencia": {
+    "tipo": "documentacion_propia_fri",
+    "titular": "propietaria de FRI",
+    "uso_conocido": "documentación original propia",
+    "redistribucion": "decisión de la propietaria",
+    "verificada": true,
+    "evidencia": [
+     {
+      "ubicacion": "docs/FUNDAMENTOS_V5.md",
+      "cita": "Documento original del motor"
+     }
+    ]
+   },
+   "nivel_acceso": "local",
+   "permisos": {
+    "guardar_texto_en_git": false,
+    "desplegar_indice": false,
+    "mostrar_extractos": false,
+    "enviar_a_gemini_gratis": false,
+    "indexar_local": true
+   },
+   "estado": "catalogado",
+   "sha256": "fbfb2128d7facbe82650ca1aca73019e46edd13116213a45bc3cc3240b498cfd",
+   "paginas": 7,
+   "atribucion": "FRI, Financial Pricing Engine 1.1.0, versión distribuible de docs/FUNDAMENTOS_V5.md (commit 3bda5f1); documentación interna",
+   "despliegue_externo_autorizado": null,
+   "usos": {
+    "conservacion_personal": "permitido",
+    "lectura_manual": "permitido",
+    "indexacion_lexica_local": "permitido",
+    "embeddings_locales": "no_incluido_en_el_piloto_congelado",
+    "redistribucion": "permitido_con_mencion_de_fuente",
+    "envio_ia_externa": "no_autorizado_por_propietaria",
+    "pendiente": "",
+    "evaluado": "2026-12-03"
+   },
+   "formato": "markdown",
+   "motor": {
+    "version": "1.1.0",
+    "commit": "3bda5f1",
+    "contrato_api": "1.1",
+    "instrumentos": [
+     "futuro"
+    ],
+    "estado": "ESTABLE",
+    "archivo": "docs/FUNDAMENTOS_V5.md"
+   },
+   "distribucion_fri": {
+    "estado": "documentación propia, versión distribuible; despliegue pendiente",
+    "fecha": "2026-12-03"
+   },
+   "fuente": {
+    "url_oficial": "documentacion_fri/V5_distribuible.md (biblioteca-financiera)",
+    "procedencia_verificada": true
+   }
+  }
+ ]
+}

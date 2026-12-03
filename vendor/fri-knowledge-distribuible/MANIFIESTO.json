@@ -1,0 +1,45 @@
+{
+ "contrato": "1.2",
+ "paquete": "fri-knowledge-distribuible",
+ "derivado_de": {
+  "paquete_sha256": "e89e4ff7fdf75e6500fdc226fa5da8d38df1728cea0034a4236243de9b0a75b2",
+  "manifiesto_sha256": "825799600b7138ff1782f6be9820fb3ac800612d3788151aff04c0fd0fa61a57"
+ },
+ "documentos": {
+  "cmf-ran-21-1-patrimonio": "4a6618bebbd0b42afc47d1ad04ad91d4de0ae77f90cae442ff3b8580a205a30e",
+  "cmf-ran-21-6-apr-credito": "fc1df5794ea41331f327b53fb9d02d2d933ec514da8d1694866473c37282e13c",
+  "cmf-ran-21-7-apr-mercado": "db1bb193362cb6ff2c659fd56421e3e1fafbf5d0b80f80815f803a45a6601195",
+  "cmf-ran-21-8-riesgo-operacional": "46f1c753930279492b9a8db33d8fe8c72b1a2fcf783127f846733405889049ca",
+  "fed-fomc-objetivos-largo-plazo": "d9459e87b30dee0a5e3fd65d492848a36fe9dff09dd6e11f7c2008e20f2d0f43",
+  "fed-sr-26-2-riesgo-de-modelo": "956b3bc642dac3b7a1ce6b2ac0f4fc1421b13d7b4f06db6fcfa022a90e7b38a7",
+  "fri-motor-contrato-api": "5f45025731bca43858c9acfb20c694be536418106304f30f62167e25afbdcfba",
+  "fri-motor-v1-forwards-fra-curvas": "59b11459102328854fa3f9a3c29864736fdc48c3535d7fdea4f19a9dc848d6f6",
+  "fri-motor-v2-irs-ois": "936331da35f45b1f0bc8d2e2400f4ee1fc44bc9ce9e88b6eec6d3d1a7191f5a8",
+  "fri-motor-v3a-swap-uf-distribuible": "c0a23ef76a5b06070845a61b3ec5d56871a097594075979c953ce66014dffb36",
+  "fri-motor-v3b-ccs": "2ba0ddcbd9c00fed91701de323a7a07c9a2b9ad02dc37d6d5d0eb91afa22c5b0",
+  "fri-motor-v4-opciones": "172d1d1de53d2d475c0247b21f8d56cca732e1b0446150a0ef7cef58553ac759",
+  "fri-motor-v5-futuros-distribuible": "fbfb2128d7facbe82650ca1aca73019e46edd13116213a45bc3cc3240b498cfd",
+  "fri-motor-v6-cds-experimental": "016ab38db3097a8ea71c09d81fb12da867421ade1fa2600f1b70035486b4fe25",
+  "fri-motor-version-1-1": "7128e4f6e027d17d11306c6a51d4ce0f245dcb0074fa629a79e295d43a93e6cd"
+ },
+ "solo_referencia": [
+  "cmf-compendio-normas-contables-bancos",
+  "fed-manual-trading-capital-markets",
+  "us-fr-sa-ccr-2020",
+  "us-fr-sa-ccr-correccion-2020"
+ ],
+ "archivos": {
+  "ATRIBUCIONES.md": "55791a487bbaf9741e8a92b7f66ed7c49ad61c682db5ba0530c0e3598d544e5e",
+  "bf/__init__.py": "cc21827a8b99468fd1d969b367ae7a6d8e39400d6ebfa6375da7bf7726a35940",
+  "bf/catalogo.py": "b023a7bf580a8e2a916b584db946ae8a406362c4c7deeb40145139984ff61f34",
+  "bf/config.py": "fae10e1b9079e9a4b08d7a12ef54ddcedec9edea8683ee92bbd6fc4cfff9a264",
+  "bf/contrato.py": "190a0bc5f7dbf0154ebf8ecd826e63cc0bc5b0f261758035ffb02d9a00bae507",
+  "bf/motor.py": "e8f31eb65808bc6b96736039936b240e94fe256dd8e1a000ec10a83f7f0c4695",
+  "catalogo/catalogo.json": "f3c2df6bb7663dec607ce3d95331c8a660cb08fbd9bff77ff09026726efcf16d",
+  "catalogo/categorias.json": "52cec3f323b487be22de943d5f38d15e845e5e09013fb7879423b5502c326373",
+  "catalogo/glosario_consultas.json": "4c3b5bf1eb64857cae498fd52e52a022612036e550842e7aa989518b80b1fe4e",
+  "catalogo/glosario_kb4.json": "bb260ddf010a322807f1c14516776e78f365212b06fdfcaf9e03e4b11b20482a",
+  "indice_fri.sqlite": "e50faa14e1d5529461fa5f95504a6f5890eab3cad2af667c6a1a400842c04642",
+  "LEEME.md": "0ad6e36b95969f96a360909d871e311fd9e8f57dce68b3ad2142106ac2286e19"
+ }
+}

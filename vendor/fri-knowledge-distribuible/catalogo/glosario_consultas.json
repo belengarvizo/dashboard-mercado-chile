@@ -1,0 +1,415 @@
+{
+  "version": "KB-1",
+  "advertencia": "Redactado por Claude después de ver los fallos de la evaluación base: puede estar sobreajustado al conjunto de preguntas. Usar un conjunto de preguntas independiente para medirlo.",
+  "uso": "Expansión de consulta ES→EN (y sinónimos ES): se añaden los términos al OR de la consulta; no reemplaza los originales.",
+  "entradas": [
+    {
+      "es": "mínimos cuadrados ordinarios",
+      "en": [
+        "ordinary least squares",
+        "ols"
+      ]
+    },
+    {
+      "es": "mínimos cuadrados no lineales",
+      "en": [
+        "nonlinear least squares"
+      ]
+    },
+    {
+      "es": "mínimos cuadrados",
+      "en": [
+        "least squares"
+      ]
+    },
+    {
+      "es": "máxima verosimilitud",
+      "en": [
+        "maximum likelihood"
+      ]
+    },
+    {
+      "es": "verosimilitud",
+      "en": [
+        "likelihood"
+      ]
+    },
+    {
+      "es": "estimador",
+      "en": [
+        "estimator"
+      ]
+    },
+    {
+      "es": "insesgado",
+      "en": [
+        "unbiased"
+      ]
+    },
+    {
+      "es": "eficiente",
+      "en": [
+        "efficient"
+      ]
+    },
+    {
+      "es": "heterocedasticidad",
+      "en": [
+        "heteroskedasticity",
+        "heteroscedasticity"
+      ]
+    },
+    {
+      "es": "autocorrelación",
+      "en": [
+        "autocorrelation"
+      ]
+    },
+    {
+      "es": "multicolinealidad",
+      "en": [
+        "multicollinearity",
+        "collinearity"
+      ]
+    },
+    {
+      "es": "variables instrumentales",
+      "en": [
+        "instrumental variables"
+      ]
+    },
+    {
+      "es": "ecuaciones simultáneas",
+      "en": [
+        "simultaneous equations"
+      ]
+    },
+    {
+      "es": "series de tiempo",
+      "en": [
+        "time series"
+      ]
+    },
+    {
+      "es": "estacionariedad",
+      "en": [
+        "stationarity",
+        "stationary"
+      ]
+    },
+    {
+      "es": "estacionario",
+      "en": [
+        "stationary"
+      ]
+    },
+    {
+      "es": "raíz unitaria",
+      "en": [
+        "unit root"
+      ]
+    },
+    {
+      "es": "cointegración",
+      "en": [
+        "cointegration",
+        "cointegrated"
+      ]
+    },
+    {
+      "es": "corrección de errores",
+      "en": [
+        "error correction"
+      ]
+    },
+    {
+      "es": "rezagos",
+      "en": [
+        "lags"
+      ]
+    },
+    {
+      "es": "impulso respuesta",
+      "en": [
+        "impulse response"
+      ]
+    },
+    {
+      "es": "descomposición de varianza",
+      "en": [
+        "variance decomposition"
+      ]
+    },
+    {
+      "es": "causalidad",
+      "en": [
+        "causality"
+      ]
+    },
+    {
+      "es": "pronóstico",
+      "en": [
+        "forecast"
+      ]
+    },
+    {
+      "es": "regresión espuria",
+      "en": [
+        "spurious regression"
+      ]
+    },
+    {
+      "es": "cambio de régimen",
+      "en": [
+        "regime switching"
+      ]
+    },
+    {
+      "es": "umbral",
+      "en": [
+        "threshold"
+      ]
+    },
+    {
+      "es": "volatilidad implícita",
+      "en": [
+        "implied volatility"
+      ]
+    },
+    {
+      "es": "volatilidad",
+      "en": [
+        "volatility"
+      ]
+    },
+    {
+      "es": "varianza condicional",
+      "en": [
+        "conditional variance"
+      ]
+    },
+    {
+      "es": "opción",
+      "en": [
+        "option"
+      ]
+    },
+    {
+      "es": "opciones",
+      "en": [
+        "options"
+      ]
+    },
+    {
+      "es": "precio de ejercicio",
+      "en": [
+        "strike"
+      ]
+    },
+    {
+      "es": "subyacente",
+      "en": [
+        "underlying"
+      ]
+    },
+    {
+      "es": "árbol binomial",
+      "en": [
+        "binomial tree"
+      ]
+    },
+    {
+      "es": "neutral al riesgo",
+      "en": [
+        "risk neutral"
+      ]
+    },
+    {
+      "es": "cobertura",
+      "en": [
+        "hedging",
+        "hedge"
+      ]
+    },
+    {
+      "es": "paridad",
+      "en": [
+        "parity"
+      ]
+    },
+    {
+      "es": "dividendos",
+      "en": [
+        "dividends"
+      ]
+    },
+    {
+      "es": "griegas",
+      "en": [
+        "greeks"
+      ]
+    },
+    {
+      "es": "estrategia",
+      "en": [
+        "strategy"
+      ]
+    },
+    {
+      "es": "tasa libre de riesgo",
+      "en": [
+        "risk-free rate"
+      ]
+    },
+    {
+      "es": "movimiento browniano",
+      "en": [
+        "brownian motion",
+        "wiener process"
+      ]
+    },
+    {
+      "es": "lema",
+      "en": [
+        "lemma"
+      ]
+    },
+    {
+      "es": "ecuación diferencial",
+      "en": [
+        "differential equation"
+      ]
+    },
+    {
+      "es": "valoración",
+      "en": [
+        "valuation",
+        "pricing"
+      ]
+    },
+    {
+      "es": "valorización",
+      "en": [
+        "valuation",
+        "pricing"
+      ]
+    },
+    {
+      "es": "listadas",
+      "en": [
+        "listings",
+        "listed"
+      ]
+    },
+    {
+      "es": "listado",
+      "en": [
+        "listing"
+      ]
+    },
+    {
+      "es": "tasa de adopción",
+      "en": [
+        "adoption rates"
+      ]
+    },
+    {
+      "es": "información asimétrica",
+      "en": [
+        "asymmetric information"
+      ]
+    },
+    {
+      "es": "trading informado",
+      "en": [
+        "informed trading"
+      ]
+    },
+    {
+      "es": "libro de texto",
+      "en": [
+        "bibliografia",
+        "lecturas"
+      ]
+    },
+    {
+      "es": "acciones",
+      "en": [
+        "stocks"
+      ]
+    },
+    {
+      "es": "bonos",
+      "en": [
+        "bonds"
+      ]
+    },
+    {
+      "es": "tasa de interés",
+      "en": [
+        "interest rate"
+      ]
+    },
+    {
+      "es": "riesgo de mercado",
+      "en": [
+        "market risk"
+      ]
+    },
+    {
+      "es": "riesgo de crédito",
+      "en": [
+        "credit risk"
+      ]
+    },
+    {
+      "es": "riesgo operacional",
+      "en": [
+        "operational risk"
+      ]
+    },
+    {
+      "es": "curtosis",
+      "en": [
+        "kurtosis"
+      ]
+    },
+    {
+      "es": "asimetría",
+      "en": [
+        "skewness"
+      ]
+    },
+    {
+      "es": "retornos",
+      "en": [
+        "returns"
+      ]
+    },
+    {
+      "es": "rendimiento",
+      "en": [
+        "yield",
+        "return"
+      ]
+    },
+    {
+      "es": "cartera",
+      "en": [
+        "portfolio"
+      ]
+    },
+    {
+      "es": "portafolio",
+      "en": [
+        "portfolio"
+      ]
+    },
+    {
+      "es": "diversificación",
+      "en": [
+        "diversification"
+      ]
+    }
+  ]
+}

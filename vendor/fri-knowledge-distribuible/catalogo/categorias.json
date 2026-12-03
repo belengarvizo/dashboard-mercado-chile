@@ -1,0 +1,20 @@
+{
+  "version": "KB-1",
+  "categorias": [
+    {"id": "riesgo-financiero", "nombre": "Riesgo financiero", "alcance": "Riesgo de mercado, crédito, liquidez y operacional medido cuantitativamente: VaR, volatilidad, colas, stress testing, capital por riesgo."},
+    {"id": "econometria-financiera", "nombre": "Econometría financiera", "alcance": "MCO, máxima verosimilitud, series de tiempo, VAR, raíces unitarias, ARCH/GARCH y modelos no lineales."},
+    {"id": "derivados-valorizacion", "nombre": "Derivados y valorización", "alcance": "Opciones, futuros, forwards, swaps; árboles binomiales, Black-Scholes-Merton, griegas, volatilidad implícita."},
+    {"id": "gestion-integral-riesgos", "nombre": "Gestión integral de riesgos", "alcance": "ERM, ISO 31000, COSO ERM y COSO Control Interno, apetito de riesgo, gobierno corporativo, auditoría interna y tres líneas."},
+    {"id": "regulacion-financiera", "nombre": "Regulación financiera", "alcance": "Normativa CMF (RAN, NCG, circulares), Ley General de Bancos, Basilea III, NIIF/IFRS. Distinguir norma vinculante, estándar internacional y criterio contable."},
+    {"id": "renta-fija", "nombre": "Renta fija", "alcance": "Bonos, BCP/BCU, curvas nominales y reales, duración, convexidad, DV01, bootstrapping, Nelson-Siegel."},
+    {"id": "mercados-capitales", "nombre": "Mercados de capitales", "alcance": "Microestructura, acciones, ETF, listados, liquidez de mercado, información asimétrica."},
+    {"id": "macroeconomia", "nombre": "Macroeconomía", "alcance": "Política monetaria, IPoM, inflación, tipo de cambio, ciclo económico."},
+    {"id": "finanzas-corporativas", "nombre": "Finanzas corporativas", "alcance": "Estructura de capital, valoración de empresas, costo de capital, dividendos."},
+    {"id": "investigacion-academica", "nombre": "Investigación académica", "alcance": "Artículos con revisión de pares y working papers; se cita con revista, volumen, páginas y DOI."}
+  ],
+  "reglas": [
+    "Cada documento tiene una categoría principal y cero o más secundarias.",
+    "Un artículo académico va en investigacion-academica como principal y su tema como secundaria.",
+    "Una presentación docente sobre una norma no se cataloga como la norma (tipo apunte_clase, no norma_tecnica)."
+  ]
+}

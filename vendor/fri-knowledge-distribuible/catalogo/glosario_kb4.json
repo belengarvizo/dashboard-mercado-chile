@@ -1,0 +1,1588 @@
+{
+ "version": "KB-4",
+ "entradas_kb1": 66,
+ "entradas": [
+  {
+   "es": "mínimos cuadrados ordinarios",
+   "en": [
+    "ordinary least squares",
+    "ols"
+   ]
+  },
+  {
+   "es": "mínimos cuadrados no lineales",
+   "en": [
+    "nonlinear least squares"
+   ]
+  },
+  {
+   "es": "mínimos cuadrados",
+   "en": [
+    "least squares"
+   ]
+  },
+  {
+   "es": "máxima verosimilitud",
+   "en": [
+    "maximum likelihood"
+   ]
+  },
+  {
+   "es": "verosimilitud",
+   "en": [
+    "likelihood"
+   ]
+  },
+  {
+   "es": "estimador",
+   "en": [
+    "estimator"
+   ]
+  },
+  {
+   "es": "insesgado",
+   "en": [
+    "unbiased"
+   ]
+  },
+  {
+   "es": "eficiente",
+   "en": [
+    "efficient"
+   ]
+  },
+  {
+   "es": "heterocedasticidad",
+   "en": [
+    "heteroskedasticity",
+    "heteroscedasticity"
+   ]
+  },
+  {
+   "es": "autocorrelación",
+   "en": [
+    "autocorrelation"
+   ]
+  },
+  {
+   "es": "multicolinealidad",
+   "en": [
+    "multicollinearity",
+    "collinearity"
+   ]
+  },
+  {
+   "es": "variables instrumentales",
+   "en": [
+    "instrumental variables"
+   ]
+  },
+  {
+   "es": "ecuaciones simultáneas",
+   "en": [
+    "simultaneous equations"
+   ]
+  },
+  {
+   "es": "series de tiempo",
+   "en": [
+    "time series"
+   ]
+  },
+  {
+   "es": "estacionariedad",
+   "en": [
+    "stationarity",
+    "stationary"
+   ]
+  },
+  {
+   "es": "estacionario",
+   "en": [
+    "stationary"
+   ]
+  },
+  {
+   "es": "raíz unitaria",
+   "en": [
+    "unit root"
+   ]
+  },
+  {
+   "es": "cointegración",
+   "en": [
+    "cointegration",
+    "cointegrated"
+   ]
+  },
+  {
+   "es": "corrección de errores",
+   "en": [
+    "error correction"
+   ]
+  },
+  {
+   "es": "rezagos",
+   "en": [
+    "lags"
+   ]
+  },
+  {
+   "es": "impulso respuesta",
+   "en": [
+    "impulse response"
+   ]
+  },
+  {
+   "es": "descomposición de varianza",
+   "en": [
+    "variance decomposition"
+   ]
+  },
+  {
+   "es": "causalidad",
+   "en": [
+    "causality"
+   ]
+  },
+  {
+   "es": "pronóstico",
+   "en": [
+    "forecast"
+   ]
+  },
+  {
+   "es": "regresión espuria",
+   "en": [
+    "spurious regression"
+   ]
+  },
+  {
+   "es": "cambio de régimen",
+   "en": [
+    "regime switching"
+   ]
+  },
+  {
+   "es": "umbral",
+   "en": [
+    "threshold"
+   ]
+  },
+  {
+   "es": "volatilidad implícita",
+   "en": [
+    "implied volatility"
+   ]
+  },
+  {
+   "es": "volatilidad",
+   "en": [
+    "volatility"
+   ]
+  },
+  {
+   "es": "varianza condicional",
+   "en": [
+    "conditional variance"
+   ]
+  },
+  {
+   "es": "opción",
+   "en": [
+    "option"
+   ]
+  },
+  {
+   "es": "opciones",
+   "en": [
+    "options"
+   ]
+  },
+  {
+   "es": "precio de ejercicio",
+   "en": [
+    "strike"
+   ]
+  },
+  {
+   "es": "subyacente",
+   "en": [
+    "underlying"
+   ]
+  },
+  {
+   "es": "árbol binomial",
+   "en": [
+    "binomial tree"
+   ]
+  },
+  {
+   "es": "neutral al riesgo",
+   "en": [
+    "risk neutral"
+   ]
+  },
+  {
+   "es": "cobertura",
+   "en": [
+    "hedging",
+    "hedge"
+   ]
+  },
+  {
+   "es": "paridad",
+   "en": [
+    "parity"
+   ]
+  },
+  {
+   "es": "dividendos",
+   "en": [
+    "dividends"
+   ]
+  },
+  {
+   "es": "griegas",
+   "en": [
+    "greeks"
+   ]
+  },
+  {
+   "es": "estrategia",
+   "en": [
+    "strategy"
+   ]
+  },
+  {
+   "es": "tasa libre de riesgo",
+   "en": [
+    "risk-free rate"
+   ]
+  },
+  {
+   "es": "movimiento browniano",
+   "en": [
+    "brownian motion",
+    "wiener process"
+   ]
+  },
+  {
+   "es": "lema",
+   "en": [
+    "lemma"
+   ]
+  },
+  {
+   "es": "ecuación diferencial",
+   "en": [
+    "differential equation"
+   ]
+  },
+  {
+   "es": "valoración",
+   "en": [
+    "valuation",
+    "pricing"
+   ]
+  },
+  {
+   "es": "valorización",
+   "en": [
+    "valuation",
+    "pricing"
+   ]
+  },
+  {
+   "es": "listadas",
+   "en": [
+    "listings",
+    "listed"
+   ]
+  },
+  {
+   "es": "listado",
+   "en": [
+    "listing"
+   ]
+  },
+  {
+   "es": "tasa de adopción",
+   "en": [
+    "adoption rates"
+   ]
+  },
+  {
+   "es": "información asimétrica",
+   "en": [
+    "asymmetric information"
+   ]
+  },
+  {
+   "es": "trading informado",
+   "en": [
+    "informed trading"
+   ]
+  },
+  {
+   "es": "libro de texto",
+   "en": [
+    "bibliografia",
+    "lecturas"
+   ]
+  },
+  {
+   "es": "acciones",
+   "en": [
+    "stocks"
+   ]
+  },
+  {
+   "es": "bonos",
+   "en": [
+    "bonds"
+   ]
+  },
+  {
+   "es": "tasa de interés",
+   "en": [
+    "interest rate"
+   ]
+  },
+  {
+   "es": "riesgo de mercado",
+   "en": [
+    "market risk"
+   ]
+  },
+  {
+   "es": "riesgo de crédito",
+   "en": [
+    "credit risk"
+   ]
+  },
+  {
+   "es": "riesgo operacional",
+   "en": [
+    "operational risk"
+   ]
+  },
+  {
+   "es": "curtosis",
+   "en": [
+    "kurtosis"
+   ]
+  },
+  {
+   "es": "asimetría",
+   "en": [
+    "skewness"
+   ]
+  },
+  {
+   "es": "retornos",
+   "en": [
+    "returns"
+   ]
+  },
+  {
+   "es": "rendimiento",
+   "en": [
+    "yield",
+    "return"
+   ]
+  },
+  {
+   "es": "cartera",
+   "en": [
+    "portfolio"
+   ]
+  },
+  {
+   "es": "portafolio",
+   "en": [
+    "portfolio"
+   ]
+  },
+  {
+   "es": "diversificación",
+   "en": [
+    "diversification"
+   ]
+  },
+  {
+   "es": "estimador consistente",
+   "en": [
+    "consistent estimator"
+   ]
+  },
+  {
+   "es": "consistencia",
+   "en": [
+    "consistency",
+    "consistent"
+   ]
+  },
+  {
+   "es": "sesgo",
+   "en": [
+    "bias",
+    "biased"
+   ]
+  },
+  {
+   "es": "sesgado",
+   "en": [
+    "biased"
+   ]
+  },
+  {
+   "es": "insesgadez",
+   "en": [
+    "unbiasedness",
+    "unbiased"
+   ]
+  },
+  {
+   "es": "varianza",
+   "en": [
+    "variance"
+   ]
+  },
+  {
+   "es": "covarianza",
+   "en": [
+    "covariance"
+   ]
+  },
+  {
+   "es": "matriz de covarianzas",
+   "en": [
+    "covariance matrix"
+   ]
+  },
+  {
+   "es": "heteroscedasticidad",
+   "en": [
+    "heteroskedasticity",
+    "heteroscedasticity"
+   ]
+  },
+  {
+   "es": "homoscedasticidad",
+   "en": [
+    "homoskedasticity",
+    "homoscedasticity"
+   ]
+  },
+  {
+   "es": "endogena",
+   "en": [
+    "endogenous"
+   ]
+  },
+  {
+   "es": "exogena",
+   "en": [
+    "exogenous"
+   ]
+  },
+  {
+   "es": "exogeneidad",
+   "en": [
+    "exogeneity",
+    "exogenous"
+   ]
+  },
+  {
+   "es": "instrumento",
+   "en": [
+    "instrument",
+    "instrumental"
+   ]
+  },
+  {
+   "es": "variable instrumental",
+   "en": [
+    "instrumental variable"
+   ]
+  },
+  {
+   "es": "cambio estructural",
+   "en": [
+    "structural change",
+    "structural break"
+   ]
+  },
+  {
+   "es": "quiebre estructural",
+   "en": [
+    "structural break"
+   ]
+  },
+  {
+   "es": "contraste",
+   "en": [
+    "test"
+   ]
+  },
+  {
+   "es": "hipotesis alternativa",
+   "en": [
+    "alternative hypothesis"
+   ]
+  },
+  {
+   "es": "razon de verosimilitud",
+   "en": [
+    "likelihood ratio"
+   ]
+  },
+  {
+   "es": "multiplicador de lagrange",
+   "en": [
+    "lagrange multiplier"
+   ]
+  },
+  {
+   "es": "criterio de informacion",
+   "en": [
+    "information criterion"
+   ]
+  },
+  {
+   "es": "criterios de informacion",
+   "en": [
+    "information criteria",
+    "information criterion"
+   ]
+  },
+  {
+   "es": "rezago",
+   "en": [
+    "lag"
+   ]
+  },
+  {
+   "es": "media movil",
+   "en": [
+    "moving average"
+   ]
+  },
+  {
+   "es": "proceso estocastico",
+   "en": [
+    "stochastic process"
+   ]
+  },
+  {
+   "es": "estacionaria",
+   "en": [
+    "stationary"
+   ]
+  },
+  {
+   "es": "no estacionaria",
+   "en": [
+    "nonstationary",
+    "non stationary"
+   ]
+  },
+  {
+   "es": "no estacionarias",
+   "en": [
+    "nonstationary",
+    "non stationary"
+   ]
+  },
+  {
+   "es": "tendencia",
+   "en": [
+    "trend"
+   ]
+  },
+  {
+   "es": "deriva",
+   "en": [
+    "drift"
+   ]
+  },
+  {
+   "es": "camino aleatorio",
+   "en": [
+    "random walk"
+   ]
+  },
+  {
+   "es": "caminata aleatoria",
+   "en": [
+    "random walk"
+   ]
+  },
+  {
+   "es": "espuria",
+   "en": [
+    "spurious"
+   ]
+  },
+  {
+   "es": "correlacion",
+   "en": [
+    "correlation"
+   ]
+  },
+  {
+   "es": "funcion de autocorrelacion",
+   "en": [
+    "autocorrelation function"
+   ]
+  },
+  {
+   "es": "choque",
+   "en": [
+    "shock"
+   ]
+  },
+  {
+   "es": "residuos",
+   "en": [
+    "residuals"
+   ]
+  },
+  {
+   "es": "errores",
+   "en": [
+    "errors"
+   ]
+  },
+  {
+   "es": "efectos arch",
+   "en": [
+    "arch effects",
+    "arch"
+   ]
+  },
+  {
+   "es": "volatilidad condicional",
+   "en": [
+    "conditional volatility",
+    "conditional variance"
+   ]
+  },
+  {
+   "es": "regimenes",
+   "en": [
+    "regimes"
+   ]
+  },
+  {
+   "es": "maxima verosimilitud",
+   "en": [
+    "maximum likelihood"
+   ]
+  },
+  {
+   "es": "no lineal",
+   "en": [
+    "nonlinear"
+   ]
+  },
+  {
+   "es": "mcnl",
+   "en": [
+    "nls",
+    "nonlinear least squares"
+   ]
+  },
+  {
+   "es": "mv",
+   "en": [
+    "mle",
+    "maximum likelihood"
+   ]
+  },
+  {
+   "es": "contrato futuro",
+   "en": [
+    "futures contract",
+    "futures"
+   ]
+  },
+  {
+   "es": "futuro",
+   "en": [
+    "futures"
+   ]
+  },
+  {
+   "es": "futuros",
+   "en": [
+    "futures"
+   ]
+  },
+  {
+   "es": "contrato forward",
+   "en": [
+    "forward contract",
+    "forward"
+   ]
+  },
+  {
+   "es": "precio forward",
+   "en": [
+    "forward price"
+   ]
+  },
+  {
+   "es": "opcion de compra",
+   "en": [
+    "call option",
+    "call"
+   ]
+  },
+  {
+   "es": "opcion de venta",
+   "en": [
+    "put option",
+    "put"
+   ]
+  },
+  {
+   "es": "ejercicio anticipado",
+   "en": [
+    "early exercise"
+   ]
+  },
+  {
+   "es": "prima",
+   "en": [
+    "premium"
+   ]
+  },
+  {
+   "es": "margen",
+   "en": [
+    "margin"
+   ]
+  },
+  {
+   "es": "margenes",
+   "en": [
+    "margins",
+    "margin"
+   ]
+  },
+  {
+   "es": "liquidacion diaria",
+   "en": [
+    "daily settlement",
+    "marked to market"
+   ]
+  },
+  {
+   "es": "camara de compensacion",
+   "en": [
+    "clearing house",
+    "clearinghouse"
+   ]
+  },
+  {
+   "es": "riesgo de contraparte",
+   "en": [
+    "counterparty risk",
+    "default risk"
+   ]
+  },
+  {
+   "es": "cobertura delta",
+   "en": [
+    "delta hedging"
+   ]
+  },
+  {
+   "es": "delta",
+   "en": [
+    "delta"
+   ]
+  },
+  {
+   "es": "gamma",
+   "en": [
+    "gamma"
+   ]
+  },
+  {
+   "es": "theta",
+   "en": [
+    "theta"
+   ]
+  },
+  {
+   "es": "vega",
+   "en": [
+    "vega"
+   ]
+  },
+  {
+   "es": "rho",
+   "en": [
+    "rho"
+   ]
+  },
+  {
+   "es": "diferencial alcista",
+   "en": [
+    "bull spread"
+   ]
+  },
+  {
+   "es": "spread alcista",
+   "en": [
+    "bull spread"
+   ]
+  },
+  {
+   "es": "spread bajista",
+   "en": [
+    "bear spread"
+   ]
+  },
+  {
+   "es": "diferencial bajista",
+   "en": [
+    "bear spread"
+   ]
+  },
+  {
+   "es": "cono",
+   "en": [
+    "straddle"
+   ]
+  },
+  {
+   "es": "cuna",
+   "en": [
+    "strangle"
+   ]
+  },
+  {
+   "es": "mariposa",
+   "en": [
+    "butterfly"
+   ]
+  },
+  {
+   "es": "diferencial calendario",
+   "en": [
+    "calendar spread"
+   ]
+  },
+  {
+   "es": "warrants",
+   "en": [
+    "warrants"
+   ]
+  },
+  {
+   "es": "opciones para ejecutivos",
+   "en": [
+    "executive stock options"
+   ]
+  },
+  {
+   "es": "opciones sobre acciones",
+   "en": [
+    "stock options"
+   ]
+  },
+  {
+   "es": "retornos de opciones",
+   "en": [
+    "option returns"
+   ]
+  },
+  {
+   "es": "retornos esperados",
+   "en": [
+    "expected returns"
+   ]
+  },
+  {
+   "es": "beta cero",
+   "en": [
+    "zero beta"
+   ]
+  },
+  {
+   "es": "creadores de mercado",
+   "en": [
+    "market makers",
+    "market maker"
+   ]
+  },
+  {
+   "es": "riesgo de inventario",
+   "en": [
+    "inventory risk"
+   ]
+  },
+  {
+   "es": "flujo de ordenes",
+   "en": [
+    "order flow"
+   ]
+  },
+  {
+   "es": "costo de almacenamiento",
+   "en": [
+    "storage cost",
+    "storage costs"
+   ]
+  },
+  {
+   "es": "costos de almacenamiento",
+   "en": [
+    "storage costs"
+   ]
+  },
+  {
+   "es": "rendimiento de conveniencia",
+   "en": [
+    "convenience yield"
+   ]
+  },
+  {
+   "es": "materias primas",
+   "en": [
+    "commodities",
+    "commodity"
+   ]
+  },
+  {
+   "es": "commodity",
+   "en": [
+    "commodity",
+    "commodities"
+   ]
+  },
+  {
+   "es": "proceso de wiener",
+   "en": [
+    "wiener process"
+   ]
+  },
+  {
+   "es": "duracion",
+   "en": [
+    "duration"
+   ]
+  },
+  {
+   "es": "duracion modificada",
+   "en": [
+    "modified duration"
+   ]
+  },
+  {
+   "es": "duracion de macaulay",
+   "en": [
+    "macaulay duration"
+   ]
+  },
+  {
+   "es": "convexidad",
+   "en": [
+    "convexity"
+   ]
+  },
+  {
+   "es": "tasa forward",
+   "en": [
+    "forward rate"
+   ]
+  },
+  {
+   "es": "tasas forward",
+   "en": [
+    "forward rates"
+   ]
+  },
+  {
+   "es": "tasa spot",
+   "en": [
+    "spot rate"
+   ]
+  },
+  {
+   "es": "tasas spot",
+   "en": [
+    "spot rates"
+   ]
+  },
+  {
+   "es": "tasa cero",
+   "en": [
+    "zero coupon",
+    "zero rate"
+   ]
+  },
+  {
+   "es": "cupon cero",
+   "en": [
+    "zero coupon"
+   ]
+  },
+  {
+   "es": "curva cupon cero",
+   "en": [
+    "zero coupon yield curve",
+    "zero coupon"
+   ]
+  },
+  {
+   "es": "curva de rendimiento",
+   "en": [
+    "yield curve"
+   ]
+  },
+  {
+   "es": "estructura temporal",
+   "en": [
+    "term structure"
+   ]
+  },
+  {
+   "es": "hipotesis de expectativas",
+   "en": [
+    "expectations hypothesis"
+   ]
+  },
+  {
+   "es": "preferencia por liquidez",
+   "en": [
+    "liquidity preference"
+   ]
+  },
+  {
+   "es": "segmentacion de mercado",
+   "en": [
+    "market segmentation"
+   ]
+  },
+  {
+   "es": "premio por liquidez",
+   "en": [
+    "liquidity premium"
+   ]
+  },
+  {
+   "es": "prima de liquidez",
+   "en": [
+    "liquidity premium"
+   ]
+  },
+  {
+   "es": "bono",
+   "en": [
+    "bond"
+   ]
+  },
+  {
+   "es": "bono del tesoro",
+   "en": [
+    "treasury"
+   ]
+  },
+  {
+   "es": "tesoro",
+   "en": [
+    "treasury"
+   ]
+  },
+  {
+   "es": "rendimiento al vencimiento",
+   "en": [
+    "yield to maturity"
+   ]
+  },
+  {
+   "es": "swap de tasas",
+   "en": [
+    "interest rate swap"
+   ]
+  },
+  {
+   "es": "swap de tasas de interes",
+   "en": [
+    "interest rate swap"
+   ]
+  },
+  {
+   "es": "swaption",
+   "en": [
+    "swaption",
+    "swaptions"
+   ]
+  },
+  {
+   "es": "swaptions",
+   "en": [
+    "swaptions"
+   ]
+  },
+  {
+   "es": "cap",
+   "en": [
+    "cap",
+    "caps"
+   ]
+  },
+  {
+   "es": "floor",
+   "en": [
+    "floor",
+    "floors"
+   ]
+  },
+  {
+   "es": "pata fija",
+   "en": [
+    "fixed leg",
+    "fixed"
+   ]
+  },
+  {
+   "es": "pata flotante",
+   "en": [
+    "floating leg",
+    "floating"
+   ]
+  },
+  {
+   "es": "riesgo de credito",
+   "en": [
+    "credit risk"
+   ]
+  },
+  {
+   "es": "intensidad de default",
+   "en": [
+    "default intensity"
+   ]
+  },
+  {
+   "es": "probabilidad de default",
+   "en": [
+    "default probability"
+   ]
+  },
+  {
+   "es": "incumplimiento",
+   "en": [
+    "default"
+   ]
+  },
+  {
+   "es": "bono con riesgo de default",
+   "en": [
+    "defaultable bond"
+   ]
+  },
+  {
+   "es": "tramo senior",
+   "en": [
+    "senior tranche"
+   ]
+  },
+  {
+   "es": "tramo junior",
+   "en": [
+    "junior tranche"
+   ]
+  },
+  {
+   "es": "tramos",
+   "en": [
+    "tranches",
+    "tranche"
+   ]
+  },
+  {
+   "es": "errores de precio",
+   "en": [
+    "price errors"
+   ]
+  },
+  {
+   "es": "errores de rendimiento",
+   "en": [
+    "yield errors"
+   ]
+  },
+  {
+   "es": "banco central",
+   "en": [
+    "central bank"
+   ]
+  },
+  {
+   "es": "bancos centrales",
+   "en": [
+    "central banks"
+   ]
+  },
+  {
+   "es": "base cruzada",
+   "en": [
+    "cross currency basis",
+    "basis"
+   ]
+  },
+  {
+   "es": "paridad cubierta de intereses",
+   "en": [
+    "covered interest parity",
+    "cip"
+   ]
+  },
+  {
+   "es": "cobertura cambiaria",
+   "en": [
+    "currency hedging",
+    "fx hedging"
+   ]
+  },
+  {
+   "es": "demanda de cobertura",
+   "en": [
+    "hedging demand"
+   ]
+  },
+  {
+   "es": "on the run",
+   "en": [
+    "on the run"
+   ]
+  },
+  {
+   "es": "spc",
+   "en": [
+    "swap promedio camara"
+   ]
+  },
+  {
+   "es": "icp",
+   "en": [
+    "indice camara promedio"
+   ]
+  },
+  {
+   "es": "tpm",
+   "en": [
+    "tasa de politica monetaria"
+   ]
+  },
+  {
+   "es": "uf",
+   "en": [
+    "unidad de fomento"
+   ]
+  },
+  {
+   "es": "seguro de inflacion",
+   "en": [
+    "seguro inflacion"
+   ]
+  },
+  {
+   "es": "swap promedio camara",
+   "en": [
+    "spc"
+   ]
+  },
+  {
+   "es": "tasa de politica monetaria",
+   "en": [
+    "tpm"
+   ]
+  },
+  {
+   "es": "bcp",
+   "en": [
+    "bonos del banco central en pesos"
+   ]
+  },
+  {
+   "es": "bcu",
+   "en": [
+    "bonos del banco central en uf"
+   ]
+  },
+  {
+   "es": "profundidad de mercado",
+   "en": [
+    "profundidad"
+   ]
+  },
+  {
+   "es": "concentracion",
+   "en": [
+    "herfindahl",
+    "hhi"
+   ]
+  },
+  {
+   "es": "patrimonio efectivo",
+   "en": [
+    "patrimonio efectivo"
+   ]
+  },
+  {
+   "es": "capital basico",
+   "en": [
+    "cet1",
+    "capital ordinario nivel 1"
+   ]
+  },
+  {
+   "es": "capital ordinario nivel 1",
+   "en": [
+    "cet1",
+    "capital basico"
+   ]
+  },
+  {
+   "es": "capital adicional nivel 1",
+   "en": [
+    "at1"
+   ]
+  },
+  {
+   "es": "capital nivel 2",
+   "en": [
+    "t2"
+   ]
+  },
+  {
+   "es": "activos ponderados por riesgo",
+   "en": [
+    "apr"
+   ]
+  },
+  {
+   "es": "apr",
+   "en": [
+    "activos ponderados por riesgo"
+   ]
+  },
+  {
+   "es": "aprc",
+   "en": [
+    "activos ponderados por riesgo de credito"
+   ]
+  },
+  {
+   "es": "aprm",
+   "en": [
+    "activos ponderados por riesgo de mercado"
+   ]
+  },
+  {
+   "es": "ponderador",
+   "en": [
+    "ponderacion",
+    "prc"
+   ]
+  },
+  {
+   "es": "exposiciones soberanas",
+   "en": [
+    "soberanas",
+    "soberano"
+   ]
+  },
+  {
+   "es": "mitigacion",
+   "en": [
+    "mitigacion",
+    "mitigantes"
+   ]
+  },
+  {
+   "es": "garantias",
+   "en": [
+    "garantias",
+    "avales",
+    "fianzas"
+   ]
+  },
+  {
+   "es": "intangibles",
+   "en": [
+    "intangible",
+    "goodwill"
+   ]
+  },
+  {
+   "es": "deducciones",
+   "en": [
+    "deducir",
+    "deduccion",
+    "ajustes regulatorios"
+   ]
+  },
+  {
+   "es": "libro de banca",
+   "en": [
+    "libro de banca"
+   ]
+  },
+  {
+   "es": "libro de negociacion",
+   "en": [
+    "libro de negociacion"
+   ]
+  },
+  {
+   "es": "perdida operacional",
+   "en": [
+    "perdidas operacionales"
+   ]
+  },
+  {
+   "es": "perdidas brutas",
+   "en": [
+    "perdida bruta"
+   ]
+  },
+  {
+   "es": "periodo de observacion",
+   "en": [
+    "periodo de observacion"
+   ]
+  },
+  {
+   "es": "riesgo de modelo",
+   "en": [
+    "model risk"
+   ]
+  },
+  {
+   "es": "validacion de modelos",
+   "en": [
+    "model validation"
+   ]
+  },
+  {
+   "es": "modelo",
+   "en": [
+    "model"
+   ]
+  },
+  {
+   "es": "proveedores",
+   "en": [
+    "vendor",
+    "third party"
+   ]
+  },
+  {
+   "es": "proveedores externos",
+   "en": [
+    "vendor",
+    "third party"
+   ]
+  },
+  {
+   "es": "lineas de defensa",
+   "en": [
+    "lines of defense",
+    "linea de defensa"
+   ]
+  },
+  {
+   "es": "control interno",
+   "en": [
+    "internal control"
+   ]
+  },
+  {
+   "es": "auditoria interna",
+   "en": [
+    "internal audit"
+   ]
+  },
+  {
+   "es": "apetito por riesgo",
+   "en": [
+    "risk appetite"
+   ]
+  },
+  {
+   "es": "riesgo reputacional",
+   "en": [
+    "reputational risk"
+   ]
+  },
+  {
+   "es": "inflacion",
+   "en": [
+    "inflation"
+   ]
+  },
+  {
+   "es": "meta de inflacion",
+   "en": [
+    "inflation target",
+    "2 percent"
+   ]
+  },
+  {
+   "es": "empleo maximo",
+   "en": [
+    "maximum employment"
+   ]
+  },
+  {
+   "es": "tasa de fondos federales",
+   "en": [
+    "federal funds rate"
+   ]
+  },
+  {
+   "es": "limite inferior",
+   "en": [
+    "lower bound",
+    "effective lower bound"
+   ]
+  },
+  {
+   "es": "politica monetaria",
+   "en": [
+    "monetary policy"
+   ]
+  },
+  {
+   "es": "riesgo de cambio",
+   "en": [
+    "foreign exchange",
+    "moneda extranjera"
+   ]
+  },
+  {
+   "es": "tipo de cambio",
+   "en": [
+    "exchange rate",
+    "moneda extranjera"
+   ]
+  },
+  {
+   "es": "valor razonable",
+   "en": [
+    "fair value"
+   ]
+  }
+ ],
+ "advertencia": "Redactado por Claude conociendo las preguntas de la revisora y las de calibración. Se excluyeron 23 entradas presentes solo en las de la revisora (evaluacion/ajustes_excluidos_kb4.json). El resto puede estar sobreajustado a la calibración: su efecto real requiere la nueva evaluación independiente.",
+ "uso": "Cada frase española (o sigla) se vuelve un concepto cuyas variantes son la frase y sus traducciones."
+}
