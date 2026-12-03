@@ -78,6 +78,8 @@ def test_el_paquete_se_verifica_y_una_alteracion_lo_invalida(monkeypatch, tmp_pa
 def test_los_textos_de_los_documentos_no_entran_a_git():
     assert "vendor/fri_knowledge/" in open(os.path.join(RAIZ, ".gitignore"), encoding="utf-8").read()
     assert not list((k.REPO / "vendor").glob("*.zip")), "el zip original no va al repositorio"
+    # Sin conversión de fin de línea: Git debe guardar los bytes exactos que verifica el manifiesto (si no, en el servidor no carga).
+    assert "vendor/fri-knowledge-distribuible/** -text" in open(os.path.join(RAIZ, ".gitattributes"), encoding="utf-8").read()
 
 
 @pytest.mark.skipif(not CON_DISTRIBUIBLE, reason="paquete distribuible no generado")

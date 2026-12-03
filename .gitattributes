@@ -1,2 +1,4 @@
 # Copia fijada del Financial Pricing Engine: sin conversión de fin de línea (el MANIFIESTO.json guarda el SHA-256 byte a byte)
 vendor/financial_pricing_engine/** -text
+# Paquete distribuible del Knowledge Brain: sin conversión de fin de línea (MANIFIESTO.json guarda el SHA-256 byte a byte)
+vendor/fri-knowledge-distribuible/** -text
