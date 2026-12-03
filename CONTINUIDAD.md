@@ -14,13 +14,15 @@ aprendizaje: macroeconomía, mercados, valorización de derivados, riesgo, regul
 |---|---|
 | 1. Recuperación funcional | Publicada y verificada |
 | 2. Integración educativa y documental | Rama `entrega-2`, lista para revisión local; **sin publicar** (requiere autorización expresa, en especial los documentos) |
-| 3. Informes y cierre | No iniciada: mejorar el generador original, primera edición semanal de prueba, conexión con Inicio |
+| 3. Informes y cierre | En la rama `entrega-2`, local; **sin publicar**. Generador semanal, archivo inalterable y conexión con Inicio listos; edición de prueba solo fuera del repositorio. La programación dominical en el cron requiere autorización |
 
 ## Dónde está cada cosa
 
 - `fri/macro.py`, `fri/riesgo.py`: pantallas sobre las series y motores existentes. `fri/interfaz.py`: navegación; `ORIGINALES` abre a pedido el Laboratorio, el modelo de recesión y el Brief.
 - `fri/conocimiento.py`: único acceso al Financial Knowledge Brain 1.2; verifica el manifiesto antes de usarlo.
 - `fri/grafo.py`: red de conexiones (conceptos, indicadores, instrumentos, sensibilidades, riesgos y normas), con tipo de relación y citas. Única fuente de definiciones cortas.
+- `informe_semanal.py`: arma el informe dominical (3–4 páginas, blanco, negro y rojo) con las series de la base, el motor de valorización y la red de conexiones; usa la infraestructura PDF de `informe_base.py`.
+  `archivo_semanal.py`: ediciones en `informes/semanal/` con su SHA-256 en `indice.json`; nunca reemplaza una edición. `scripts/generar_informe_semanal.py`: generación manual (no está en el cron).
 - `fri/comprender.py`: «Comprender esta valorización», con los números que entrega el motor. `fri/investigacion.py`: Investigador, Observatorio y expedientes.
 
 ## Instalar el Knowledge Brain (no está en Git)

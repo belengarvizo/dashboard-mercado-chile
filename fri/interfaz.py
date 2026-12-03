@@ -21,6 +21,7 @@ import os
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pandas as pd
 import streamlit as st
 
 import reloj  # H3-D2: reloj centralizado (America/Santiago)
@@ -243,16 +244,27 @@ def _inicio(actualizacion: str = "", autora: str = "") -> None:
         f'<div class="fri-tarjeta-nav">{c.decoracion(s)}{c.icono(ic, 38, grosor=1.3)}<div class="h3">{t}</div><p>{d}</p>'
         f'<a href="?s={s}" target="_self">Ir a {t} {c.icono("flecha", 18)}</a></div>' for s, ic, t, d in tarjetas) + "</div>",
         unsafe_allow_html=True)
+    import html as _html
+
+    import archivo_semanal
+    integras = [e for e, ok in archivo_semanal.ediciones() if ok]
+    if integras:
+        e = integras[0]
+        marca = ' <span class="estado estado-pendiente" style="margin-left:6px">PRUEBA</span>' if e.prueba else ""
+        foco = (f'<div class="etiqueta">EN FOCO · INFORME SEMANAL</div><div class="h3">Semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y}{marca}</div>'
+                f'<p>{_html.escape(e.resumen[0].replace("**", "")) if e.resumen else ""}</p>'
+                f'<a class="fri-control" style="display:inline-flex" href="?s=informes&p=informe" target="_self">Leer el informe {c.icono("flecha", 16, T["dorado"])}</a>')
+        estado = f"Última edición: {pd.Timestamp(e.corte):%d-%m-%Y}{' (de prueba)' if e.prueba else ''} · {len(integras)} en el archivo."
+    else:
+        foco = ('<div class="etiqueta">EN FOCO</div><div class="h3">Sin análisis publicado</div><p>Este espacio muestra la última edición del informe semanal, '
+                'con sus fuentes y fechas. Todavía no hay ediciones publicadas; no se muestra texto de ejemplo.</p>')
+        estado = "Sin ediciones publicadas."
     st.markdown(
         f"""<div class="fri-foco"><div class="imagen"></div>
-        <div><div class="etiqueta">EN FOCO</div><div class="h3">Sin análisis publicado</div>
-        <p>Este espacio mostrará el análisis destacado de la semana solo cuando exista uno respaldado por datos verificables, con sus
-        fuentes y fechas. Mientras tanto no se publica ningún texto: ni generado ni de ejemplo.</p>
-        <span class="boton-inactivo" title="Pendiente de implementación">Leer análisis {c.icono('flecha', 16, T['texto_3'])}</span>
-        <span class="estado estado-pendiente" style="margin-left:10px">PENDIENTE</span></div>
+        <div>{foco}</div>
         <div class="proximo"><div class="etiqueta">{c.icono('calendario', 20)} INFORME SEMANAL</div>
-        <b>Informe semanal de mercados</b><span>Fecha prevista (no programada): {_fecha_larga(prox)} · 10:00 (Santiago)</span><br>
-        <span style="font-size:13px;color:{T['texto_3']}">Estado: no implementado · publicación automática deshabilitada · sin ediciones.</span>
+        <b>Informe semanal de mercados</b><span>Próxima edición: {_fecha_larga(prox)} · 10:00 (Santiago)</span><br>
+        <span style="font-size:13px;color:{T['texto_3']}">{estado} Publicación automática: pendiente de autorización.</span>
         {f'<br><span style="font-size:13px;color:{T["texto_3"]}">Datos del dashboard: {actualizacion.replace("<br>", " · ").replace("Última actualización · ", "")}</span>' if actualizacion else ""}
         </div></div>""",
         unsafe_allow_html=True,

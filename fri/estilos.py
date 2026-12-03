@@ -328,6 +328,8 @@ a.fri-control:hover, a.fri-control:focus-visible {{ border-color: {T['dorado']};
    superpone mientras está abierto y se cierra con su botón o al elegir una sección): no cubre el contenido de forma
    permanente. Mismos colores y tipografía del menú aprobado. */
 @media (max-width: 767.98px) {{
+  .fri-foco {{ grid-template-columns: 1fr; padding: 18px; }}
+  .fri-foco .imagen {{ display: none; }}
   [data-testid="stHeader"] {{ height: 3rem; background: {T['fondo_profundo']}; border-bottom: 1px solid {T['borde']}; }}
   /* En esta versión de Streamlit el botón de abrir vive dentro de la barra de herramientas, que FRI oculta: aquí se
      muestra la barra, pero solo con ese botón (Deploy y el menú principal siguen ocultos). */

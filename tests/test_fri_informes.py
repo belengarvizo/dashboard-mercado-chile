@@ -60,9 +60,9 @@ def _texto(at) -> str:
 def test_el_informe_dominical_muestra_su_estado_real_y_no_publica():
     at = _correr("Informe semanal")
     texto = _texto(at)
-    assert "No implementado" in texto and "Todavía no hay ediciones publicadas" in texto
+    assert "Sin ediciones publicadas" in texto and "Todavía no hay ediciones publicadas" in texto
     assert "boton-inactivo" in texto and not at.button and not at.get("download_button")
-    assert "publicación automática está deshabilitada" in texto
+    assert "la publicación automática no está programada" in texto
     assert "no una publicación programada" in texto and "Próxima publicación" not in texto
 
 
@@ -91,9 +91,9 @@ def test_sin_precios_el_informe_especializado_no_se_arma():
 def test_inicio_no_publica_analisis_ficticios_y_muestra_el_estado_real():
     at = _correr(None)
     texto = _texto(at)
-    assert "Sin análisis publicado" in texto and "ni generado ni de ejemplo" in texto
-    assert "Estado: no implementado · publicación automática deshabilitada · sin ediciones" in texto
-    assert "Fecha prevista (no programada)" in texto and "PRÓXIMO INFORME" not in texto
+    assert "Sin análisis publicado" in texto and "no se muestra texto de ejemplo" in texto
+    assert "Sin ediciones publicadas. Publicación automática: pendiente de autorización." in texto
+    assert "Próxima edición:" in texto and "PRÓXIMO INFORME" not in texto
     assert "Datos del dashboard: BCCh: 24-11-2026 21:00" in texto
     assert '<div class="fri-barra">' not in texto
 

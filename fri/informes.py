@@ -23,7 +23,7 @@ from fri import componentes as c
 from fri.estilos import T
 
 SANTIAGO = ZoneInfo("America/Santiago")
-ESTADO_INFORME_SEMANAL = "No implementado"           # estado real: no existe motor, almacenamiento ni tarea programada
+ESTADO_INFORME_SEMANAL = "Sin ediciones publicadas"  # estado real: el generador y el archivo existen; no hay tarea programada
 PUBLICACION_HABILITADA = False                        # cualquier publicación queda deshabilitada hasta que exista el motor
 
 
@@ -31,24 +31,50 @@ def _titulo(texto: str, nota: str = "") -> None:
     st.markdown(f'<div class="fri-panel-titulo"><div class="t">{texto}</div><span>{nota}</span></div>', unsafe_allow_html=True)
 
 
+PROGRAMACION = ("La publicación automática no está programada: el generador existe (scripts/generar_informe_semanal.py), pero la tarea "
+                "programada del servidor no lo ejecuta hasta que la propietaria lo autorice.")
+
+
+def _descarga(e, clave: str) -> None:
+    import archivo_semanal
+    st.download_button("Descargar PDF", archivo_semanal.leer(e), e.archivo, "application/pdf", key=clave, type="primary")
+
+
 def informe_semanal(fecha_larga, proxima_publicacion) -> None:
+    import archivo_semanal
     prox = proxima_publicacion(reloj.ahora_santiago())
+    integras = [e for e, ok in archivo_semanal.ediciones() if ok]
+    if integras:
+        e = integras[0]
+        izq, der = st.columns([1.6, 1], gap="medium")
+        with izq, st.container(border=True):
+            _titulo(e.titulo, f"Semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y}")
+            if e.prueba:
+                st.markdown('<span class="estado estado-pendiente">EDICIÓN DE PRUEBA · NO PUBLICADA</span>', unsafe_allow_html=True)
+            st.markdown("\n".join(f"- {x}" for x in e.resumen))
+            st.caption(f"Datos hasta el {pd.Timestamp(e.corte):%d-%m-%Y} · {e.paginas} páginas · huella SHA-256 {e.sha256[:12]}…")
+            _descarga(e, "inf_ultima")
+        with der, st.container(border=True):
+            _titulo("Próxima edición", "Domingos 10:00 (Santiago)")
+            st.markdown(f'<p style="font-family:Georgia,serif;font-size:22px;color:{T["texto"]};margin:6px 0">{fecha_larga(prox)} · 10:00</p>', unsafe_allow_html=True)
+            st.caption(PROGRAMACION)
+        return
     izq, der = st.columns([1.6, 1], gap="medium")
     with izq, st.container(border=True):
         _titulo("Informe semanal de mercados", "Domingos 10:00 (Santiago)")
         st.markdown(
             f'<p style="color:{T["texto_2"]};font-size:15px">Estado: <b style="color:{T["texto"]}">{ESTADO_INFORME_SEMANAL}</b>. '
-            f'Todavía no hay ediciones publicadas: el motor del informe dominical (3–4 páginas, blanco, negro y acentos rojos), su '
-            f'almacenamiento y su programación no están implementados. No se generan informes de prueba ni textos ficticios. El informe automático original (Brief Premercado) está en «Informes especializados» y sus ediciones guardadas en «Archivo de informes».</p>'
+            f'Todavía no hay ediciones publicadas. El generador del informe dominical (3–4 páginas, blanco, negro y acentos rojos) y su '
+            f'archivo inalterable existen; la publicación automática no está programada. No se muestran informes de prueba ni textos ficticios. El informe automático original (Brief Premercado) está en «Informes especializados» y sus ediciones guardadas en «Archivo de informes».</p>'
             f'<span class="boton-inactivo" title="Deshabilitado: sin ediciones">Leer informe (PDF)</span> '
             f'<span class="boton-inactivo" title="Deshabilitado: sin ediciones" style="margin-left:8px">Descargar PDF</span>',
             unsafe_allow_html=True)
     with der, st.container(border=True):
-        _titulo("Fecha prevista", "No programada")
+        _titulo("Próxima edición", "Sin programar")
         st.markdown(f'<p style="font-family:Georgia,serif;font-size:24px;color:{T["texto"]};margin:6px 0">{fecha_larga(prox)} · 10:00</p>'
                     f'<p style="color:{T["texto_2"]};font-size:14.5px">Es la fecha que corresponde por calendario (domingo 10:00 de '
-                    f'Santiago), <b>no una publicación programada</b>: no existe ninguna tarea que publique y la publicación automática está '
-                    f'deshabilitada. Una edición semanal; sin informes diarios, alertas intradía ni correos.</p>', unsafe_allow_html=True)
+                    f'Santiago), <b>no una publicación programada</b>: la tarea programada del servidor no ejecuta el generador hasta que la propietaria lo '
+                    f'autorice. Una edición semanal; sin informes diarios, alertas intradía ni correos.</p>', unsafe_allow_html=True)
 
 
 def _briefs(cargadores: dict | None) -> None:
@@ -82,15 +108,29 @@ def _briefs(cargadores: dict | None) -> None:
             st.caption(f"Generado el {pd.Timestamp(df.loc[fecha, 'generado_en']):%d-%m-%Y %H:%M}.")
 
 
-def archivo(cargadores: dict | None = None) -> None:
-    _briefs(cargadores)
+def _semanales() -> None:
+    import archivo_semanal
+    lista = archivo_semanal.ediciones()
     with st.container(border=True):
-        _titulo("Informe semanal", "Ediciones semanales y reportes especiales")
-        st.markdown(c.tabla(["Informe", "Tipo", "Fecha de publicación", "Tamaño"], [["Sin ediciones publicadas", "—", "—", "—"]]),
-                    unsafe_allow_html=True)
-        st.markdown('<div class="fri-nota">El archivo será permanente e inmutable: una edición publicada no se sobrescribe. El '
-                    'almacenamiento persistente está pendiente de decisión (sin costo adicional). No se muestran ediciones ficticias.</div>',
-                    unsafe_allow_html=True)
+        _titulo("Informe semanal: ediciones", "Archivo inalterable")
+        if not lista:
+            st.markdown(c.tabla(["Informe", "Tipo", "Fecha de publicación", "Tamaño"], [["Sin ediciones publicadas", "—", "—", "—"]]),
+                        unsafe_allow_html=True)
+        st.markdown('<div class="fri-nota">Cada edición guarda su huella SHA-256 y no se sobrescribe: las correcciones van en una edición nueva. '
+                    'No se muestran ediciones ficticias.</div>', unsafe_allow_html=True)
+        for e, ok in lista:
+            a, b = st.columns([4, 1])
+            a.markdown(f"**Semana del {pd.Timestamp(e.lunes):%d-%m-%Y}**{' · edición de prueba' if e.prueba else ''} · {e.paginas} páginas")
+            if ok:
+                with b:
+                    _descarga(e, f"inf_{e.archivo}")
+            else:
+                b.caption("El archivo no coincide con su huella: no se muestra.")
+
+
+def archivo(cargadores: dict | None = None) -> None:
+    _semanales()
+    _briefs(cargadores)
 
 
 def especializados(cargadores: dict | None) -> None:
