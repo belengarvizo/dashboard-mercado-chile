@@ -221,8 +221,6 @@ ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
     "test_politica_fuentes.py": "importa los scripts del cron con la variable de Yahoo quitada: el script de acciones "
                                 "vuelve antes de abrir la base (get_session queda reemplazado por una función que "
                                 "falla) y los demás solo arman listas de trabajos (M-Y1)",
-    "test_pricing_engine_i1.py": "AppTest.from_function sobre render_derivados con datos sintéticos y llamadas al motor "
-                                 "fijado (vendor/); no abre app/dashboard.py ni la base (I-1)",
     "test_models_get_engine.py": "crea motores con create_engine, que no conecta hasta la primera consulta",
     "test_renta_fija_diferencial_bcp_bcu.py": "AppTest.from_function sobre una función de la pantalla con datos "
                                               "sintéticos; no abre app/dashboard.py ni la base (I-6b-1)",
