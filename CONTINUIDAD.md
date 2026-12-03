@@ -1,20 +1,37 @@
-# Continuidad de FRI (estado al 3-dic-2026)
+# Continuidad de FRI (estado al 3-dic-2026, versión fri-v1.0)
 
 FRI completa y amplía el dashboard macrofinanciero original; no lo reemplaza. Es una plataforma personal de investigación y
 aprendizaje: macroeconomía, mercados, valorización de derivados, riesgo, regulación y la conexión entre ellos, con datos reales.
 
 ## Publicado
 
-- `e4eb8b8` (Entrega 1, 3-dic-2026, 15:24 UTC): Macroeconomía completa, panorama de riesgo, correlaciones y carteras, Explorar gráficos, informes y análisis originales.
-  Rollback: `586a796` (publicación B).
+Versión estable: etiqueta **`fri-v1.0`** (3-dic-2026).
+
+- `6aa1a42` (Entregas 2 y 3, 3-dic-2026): Knowledge Brain (15 documentos con texto y 4 referencias), red de conexiones, «Comprender
+  esta valorización», Investigador, Observatorio, expedientes locales, informe semanal y su archivo. Verificado en producción:
+  24 pantallas, Biblioteca, Observatorio, calculadoras con datos reales e informes originales (83 ediciones del Brief).
+  Rollback: `6d7b83d`.
+- `6d7b83d`: portada de Inicio sin la bajada. `6b0ba1e`: correlaciones semanales con fechas comunes y USD/CLP por fecha de transacción.
+- `e4eb8b8` (Entrega 1): Macroeconomía completa, panorama de riesgo, correlaciones y carteras, Explorar gráficos, informes originales.
+- Base de datos: tabla `informes_semanales` creada el 3-dic-2026 con `scripts/crear_tabla_informes_semanales.py` (aditiva, verificada;
+  respaldo previo en el equipo de la propietaria). Rollback: `--revertir`, solo con la tabla vacía.
 
 ## Entregas
 
 | Entrega | Estado |
 |---|---|
 | 1. Recuperación funcional | Publicada y verificada |
-| 2. Integración educativa y documental | Rama `entrega-2`, lista para revisión local; **sin publicar** (requiere autorización expresa, en especial los documentos) |
-| 3. Informes y cierre | En la rama `entrega-2`, local; **sin publicar**. Generador, archivo en PostgreSQL (tabla `informes_semanales`, migración sin ejecutar) y publicación dominical preparada y apagada |
+| 2. Integración educativa y documental | Publicada y verificada |
+| 3. Informes y cierre | Publicada; tabla creada. Pendiente: primera edición oficial (domingo 6-dic, revisada por la propietaria antes de publicarse) y, después, activar la publicación dominical |
+
+## Pendientes (en orden)
+
+1. Primera edición oficial: `primera_edicion.ps1 revisar` → revisión → `primera_edicion.ps1 publicar` (FRI-local; lee la credencial del portapapeles).
+2. Activar la publicación dominical solo después: variable `FRI_INFORME_SEMANAL_AUTOMATICO=si` en el servicio del cron y expresión
+   `0 13,14 * * *`. El disparo de las 13:00 UTC nunca corre la actualización diaria ni el Brief.
+3. Seguridad: la contraseña de PostgreSQL quedó expuesta el 3-dic-2026 durante la migración. Decisión de la propietaria: desactivar el
+   TCP Proxy público cuando no se use o rotar la contraseña.
+4. Nueva estructura e identidad visual: prevista, **no autorizada** todavía.
 
 ## Dónde está cada cosa
 
@@ -52,6 +69,6 @@ aprendizaje: macroeconomía, mercados, valorización de derivados, riesgo, regul
 ## Reglas vigentes
 
 - No modificar el Financial Pricing Engine ni el Financial Knowledge Brain; usarlos mediante copias fijadas.
-- No publicar los 19 documentos del Knowledge Brain sin autorización expresa. No transmitir documentación a servicios externos.
+- Knowledge Brain: solo los 15 documentos autorizados llevan texto; el zip original no va al repositorio. No transmitir documentación a servicios externos.
 - Sin push, despliegue, cambios en la base, el cron o la configuración de proveedores sin autorización. Sin costos nuevos.
 - Sin Monte Carlo, XVA, nuevas familias de derivados ni chatbots. No rediseñar las pantallas aprobadas.
