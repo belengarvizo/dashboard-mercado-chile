@@ -214,6 +214,10 @@ ARCHIVOS_DE_INTEGRACION = {
 
 # Archivos que mencionan la base pero verificadamente no se conectan.
 ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
+    "test_pricing_engine_i1.py": "AppTest.from_function sobre render_derivados con datos sintéticos y llamadas al motor "
+                                 "fijado (vendor/); no abre app/dashboard.py ni la base (I-1)",
+    "test_pricing_engine_i2.py": "AppTest.from_function sobre pricing_ui.render_valorizacion con DataFrames vacíos y "
+                                 "ejemplos sintéticos del contrato 1.1; no abre app/dashboard.py ni la base (I-2)",
     "test_politica_fuentes.py": "importa los scripts del cron con la variable de Yahoo quitada: el script de acciones "
                                 "vuelve antes de abrir la base (get_session queda reemplazado por una función que "
                                 "falla) y los demás solo arman listas de trabajos (M-Y1)",
