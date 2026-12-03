@@ -29,6 +29,7 @@ from catalogo_etfs_acciones import ETFS_ACCIONES
 from catalogo_fx import PARES_FX, etiqueta_corta
 from catalogo_renta_fija import ETFS_RENTA_FIJA
 from constants import (TICKER_DOW_JONES, TICKER_NASDAQ, TICKERS_DOW_JONES, TICKERS_IPSA, TICKERS_LABORATORIO_50)
+from fri import grafo
 from fri import panoramas as p
 from fri.estilos import T
 from glosario import nombre_completo
@@ -184,6 +185,7 @@ def panorama(cargadores: dict) -> None:
             st.caption(f"{len(sem)} semanas. Se usan retornos semanales porque el par USD/CLP se fecha con otra convención diaria y los mercados "
                        "cierran a distinta hora: la correlación diaria saldría artificialmente baja.")
     _lecturas(cat[activo], a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, cat[bench], vol_movil)
+    grafo.bloque(grafo.POR_PANTALLA["riesgo"])
 
 
 def _lecturas(a: dict, a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, b: dict, vol_movil) -> None:
@@ -269,6 +271,7 @@ def correlaciones(cargadores: dict) -> None:
         st.info("No hay suficientes fechas con dato en todos los activos elegidos.")
         return
     _bloque_correlaciones(cat, r, usables)
+    grafo.bloque(grafo.POR_PANTALLA["correlaciones"])
     p._titulo_panel("2. Construcción de carteras y frontera eficiente", "Motor del Laboratorio Financiero")
     _bloque_cartera(cargadores, cat, usables, inicio, fin)
 

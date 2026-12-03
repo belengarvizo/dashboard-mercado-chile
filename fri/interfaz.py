@@ -40,7 +40,7 @@ ENCABEZADOS = {
     "macro": ("Macroeconomía", "Panorama económico de Chile y su entorno relevante", "macro"),
     "mercados": ("Mercados", "Evolución de los principales mercados financieros y condiciones de inversión.", "barras"),
     "riesgo": ("Riesgo y derivados", "Medición, análisis y gestión de riesgos, diversificación y valorización de derivados.", "riesgo"),
-    "investigacion": ("Investigación", "Asistente de análisis económico y financiero", "investigacion"),
+    "investigacion": ("Investigación", "Biblioteca financiera, conexiones de conocimiento y observatorio regulatorio", "investigacion"),
     "informes": ("Informes", "Análisis semanal, perspectivas de mercados y archivo de informes.", "informes"),
     "graficos": ("Explorar gráficos", "Explorador original de series económicas y financieras.", "buscar"),
 }
@@ -70,6 +70,8 @@ PANORAMAS = {("macro", "Panorama general"): "macro", ("mercados", "Panorama gene
              **{("macro", t): "macro_detalle" for t in ("Actividad", "Inflación", "Mercado laboral", "Política monetaria",
                                                         "Sector externo", "Condiciones financieras")},
              # F3: Informes (fri/informes.py)
+             # Entrega 2: Investigación (fri/investigacion.py)
+             **{("investigacion", t): "investigacion" for t in ("Investigador", "Regulación financiera", "Investigaciones guardadas")},
              ("informes", "Informe semanal"): "informe_semanal", ("informes", "Archivo de informes"): "archivo",
              ("informes", "Informes especializados"): "especializados"}
 # Rótulos FRI para las secciones clásicas dentro de una pestaña con varias.
@@ -87,9 +89,6 @@ ORIGINALES = {
 SOLO_INTERFAZ_CLASICA: tuple[str, ...] = ()
 # Qué falta en cada pestaña sin sección existente (se muestra en pantalla; nunca se reemplaza con datos inventados).
 PENDIENTES = {
-    ("investigacion", "Investigador"): "Conversación con fuentes verificables y cálculos deterministas de FRI.",
-    ("investigacion", "Regulación financiera"): "Observatorio «Qué cambió y por qué importa» (Basilea III, CMF, NIIF).",
-    ("investigacion", "Investigaciones guardadas"): "Biblioteca de investigaciones y expedientes, con versiones.",
 }
 
 
@@ -320,7 +319,7 @@ def _panorama(cual: str, cargadores: dict | None, pestana: str = "") -> None:
         st.markdown(pf.html_no_disponible("Este panorama se arma con precios de Yahoo Finance (índices, divisas, "
                                           "materias primas y acciones)."), unsafe_allow_html=True)
         return
-    if cual in ("riesgo", "correlaciones", "macro_detalle"):
+    if cual in ("riesgo", "correlaciones", "macro_detalle", "investigacion"):
         if not cargadores:
             _pendiente("Sin acceso a los datos del dashboard.")
             return
@@ -328,6 +327,9 @@ def _panorama(cual: str, cargadores: dict | None, pestana: str = "") -> None:
             if cual == "macro_detalle":
                 from fri import macro
                 macro.mostrar(pestana, cargadores)
+            elif cual == "investigacion":
+                from fri import investigacion
+                investigacion.mostrar(pestana, cargadores)
             else:
                 from fri import riesgo
                 (riesgo.panorama if cual == "riesgo" else riesgo.correlaciones)(cargadores)

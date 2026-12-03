@@ -579,3 +579,5 @@ def mostrar(pestana: str, cargadores: dict) -> None:
     tickers = TICKERS.get(pestana)
     precios = cargadores["precios"](tickers=tickers) if tickers else pd.DataFrame()
     VISTAS[pestana](macro, precios)
+    from fri import grafo
+    grafo.bloque(grafo.POR_PANTALLA[pestana], macro)

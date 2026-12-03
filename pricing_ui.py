@@ -164,13 +164,18 @@ def _formulario_forward_divisa(fv: date, macro, precios) -> dict | None:
     k = c2.number_input("Tipo de cambio pactado (CLP por USD)", value=None, min_value=0.0, key="pe_fd_k", placeholder="obligatorio")
     n = c3.number_input("Nocional (USD)", value=1_000_000.0, min_value=1.0, key="pe_fd_n")
     pos = _elegir(st, "Posición", {"Compra USD a plazo (larga)": "LARGA", "Vende USD a plazo (corta)": "CORTA"}, "pe_fd_pos")
-    spot = _dato_mercado("Tipo de cambio spot", "fd_spot", None, "CLP por USD", "")
+    pfm = pricing_formularios
+    observado = pfm.dato_bcch(macro, pfm.NOMBRE_DOLAR_OBSERVADO, fv)
+    spot = _dato_mercado("Tipo de cambio spot", "fd_spot", observado, "CLP por USD",
+                         pfm.FUENTE_SINTETICA if pfm.base_sintetica() else f"dólar observado: {pfm.FUENTE_BCCH}, serie {pfm.SERIES_BCCH[pfm.NOMBRE_DOLAR_OBSERVADO]}",
+                         origen_obs="SUPUESTO" if pfm.base_sintetica() else "OBSERVADO")
     plazo = (venc - fv).days / 365.0
     tes = tasa_tesoro_supuesta(macro, plazo)
     usd = _dato_mercado("Tasa USD", "fd_usd", (tes[0], tes[1]) if tes else None, TASA_CONTINUA, FUENTE_TESORO, origen_obs="SUPUESTO",
                         porcentaje=True)
-    clp = _dato_mercado("Tasa CLP", "fd_clp", None, TASA_CONTINUA, "", porcentaje=True)
-    st.caption("FRI no tiene una curva CLP (OIS ni de depósitos) para este uso: la tasa CLP solo se ingresa manualmente.")
+    sc = pfm.supuesto_clp(macro, fv)
+    clp = _dato_mercado("Tasa CLP", "fd_clp", sc[:2] if sc else None, TASA_CONTINUA, sc[2] if sc else "", origen_obs="SUPUESTO", porcentaje=True)
+    st.caption("FRI no tiene una curva CLP (OIS ni de depósitos): usa un solo plazo observado como aproximación, o ingresa tu tasa.")
     if None in (k, spot[0], usd[0], clp[0]):
         return None
     return solicitud("forward_divisa", fv,
@@ -319,12 +324,17 @@ def _error(r: dict) -> None:
 
 
 def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
-    st.markdown("Valorización con el **Financial Pricing Engine 1.1**. Cada dato muestra su origen; FRI no completa curvas, "
-                "fijaciones ni cotizaciones que no tiene: se ingresan manualmente o se usa un ejemplo sintético rotulado.")
+    st.markdown("Valorización con el **Financial Pricing Engine 1.1**. Cada dato muestra su origen. Donde FRI tiene un dato real lo usa con su fecha, "
+                "rotulado SUPUESTO si no es la curva profesional que corresponde; lo que no tiene se ingresa manualmente.")
     c1, c2 = st.columns([1, 2])
     familia = c1.selectbox("Familia", list(FAMILIAS), key="pe_familia")
     variante = c2.selectbox("Instrumento", FAMILIAS[familia], format_func=nombre_variante, key=f"pe_variante_{familia}")
     fv = st.date_input("Fecha de valorización", value=pd.Timestamp.today().date(), key="pe_fv")
+    referencias = pricing_formularios.tabla_de_referencias(macro, fv)
+    if not referencias.empty:
+        with st.expander("Datos reales de FRI para elegir tus supuestos"):
+            st.dataframe(referencias, hide_index=True, use_container_width=True)
+            st.caption("Último dato conocido en la fecha de valorización." + (" Base local SINTÉTICA: estas cifras son inventadas." if pricing_formularios.base_sintetica() else ""))
     if variante.startswith("pf:"):
         sol = _formulario_variante(variante[3:], fv, macro)
         ejemplo = pricing_formularios.VARIANTES[variante[3:]][2]
@@ -360,6 +370,8 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         st.markdown("**Flujos contractuales y descontados** (proyectados por el motor" +
                     ("; en UF y en CLP" if nombre == "swap_uf" else "") + ")")
         st.dataframe(pd.DataFrame(r["flujos"]), hide_index=True, use_container_width=True)
+    from fri import comprender
+    comprender.mostrar(nombre, sol, r, macro, llamar)
     _metodologia(nombre, r)
 
 

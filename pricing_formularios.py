@@ -16,6 +16,7 @@ ALCANCE DE LOS FORMULARIOS MANUALES
 """
 from __future__ import annotations
 
+import math
 import os
 from datetime import date, timedelta
 
@@ -23,6 +24,8 @@ import pandas as pd
 import streamlit as st
 
 import pricing_ejemplos
+import renta_fija as rf
+import renta_fija_ui as rfui
 
 NOMBRE_DOLAR_OBSERVADO = "Tipo de cambio observado"
 NOMBRE_UF = "Unidad de fomento (UF)"
@@ -56,6 +59,63 @@ def dato_bcch(macro: pd.DataFrame | None, nombre: str, fv: date) -> tuple[float,
     return float(s["valor"].iloc[-1]), s["fecha"].iloc[-1].date().isoformat()
 
 
+# Datos reales de FRI que pueden servir de SUPUESTO. Ninguno es una curva profesional de derivados.
+NOTA_SPC = ("Swap Promedio Cámara a 90 días (BCCh, serie F022.SPC.TPR.D090.NO.Z.D), convertido de simple ACT/360 a continua y usado PLANO para todo el plazo: SUPUESTO")
+NOTA_TESORO = "Tesoro de EE. UU. (H.15), rendimiento interpolado al plazo y usado como tasa continua plana: SUPUESTO. Es una tasa soberana, no SOFR"
+
+
+def _hasta(macro: pd.DataFrame | None, fv: date) -> pd.DataFrame:
+    """Solo lo conocido en la fecha de valorización: no se usan datos posteriores."""
+    if macro is None or getattr(macro, "empty", True) or "nombre" not in macro.columns:
+        return pd.DataFrame(columns=["nombre", "fecha", "valor"])
+    return macro[pd.to_datetime(macro["fecha"]) <= pd.Timestamp(fv)]
+
+
+def _fuente(nota: str) -> str:
+    return f"{FUENTE_SINTETICA}. {nota}" if base_sintetica() else nota
+
+
+def supuesto_clp(macro, fv: date) -> tuple[float, str, str] | None:
+    """(tasa continua, fecha, fuente) desde el SPC a 90 días: la única tasa swap en pesos que tiene FRI."""
+    d = dato_bcch(macro, rfui.NOMBRE_SWAP90, fv)
+    return None if d is None else (math.log(1 + d[0] / 100 * 90 / 360) * 365 / 90, d[1], _fuente(NOTA_SPC))
+
+
+def supuesto_usd(macro, fv: date, plazo_anios: float) -> tuple[float, str, str] | None:
+    """(tasa continua supuesta, fecha, fuente) desde la curva del Tesoro conocida en la fecha de valorización."""
+    actual = rfui._curva_actual(_hasta(macro, fv))
+    if actual is None:
+        return None
+    _, fecha, curva = actual
+    usado = min(max(plazo_anios, float(curva.index.min())), float(curva.index.max()))
+    return rf.interpolar_tasa(curva, usado), pd.Timestamp(fecha).date().isoformat(), _fuente(NOTA_TESORO)
+
+
+def supuesto_vol_usdclp(macro, fv: date) -> tuple[float, str, str] | None:
+    """Volatilidad REALIZADA del dólar observado en el último año: referencia histórica, no la volatilidad implícita del mercado."""
+    m = _hasta(macro, fv)
+    m = m[m["nombre"] == NOMBRE_DOLAR_OBSERVADO]
+    s = pd.Series(m["valor"].to_numpy(dtype=float), index=pd.to_datetime(m["fecha"])).sort_index()
+    s = s[~s.index.duplicated(keep="last")]
+    v = rf.volatilidad_anualizada(s) if len(s) > 30 else None
+    return None if v is None else (v / 100, s.index[-1].date().isoformat(), _fuente("volatilidad realizada del dólar observado (BCCh) en el último año, usada como futura: SUPUESTO"))
+
+
+def tabla_de_referencias(macro, fv: date) -> pd.DataFrame:
+    """Datos reales de la base para elegir supuestos, con su fecha y para qué NO sirven."""
+    soberana = "Tasa soberana: no es una curva de swaps; el motor la rechaza para descontar un swap"
+    filas = [("Dólar observado", NOMBRE_DOLAR_OBSERVADO, "CLP", "Dato observado: spot (operaciones del día hábil anterior)"), ("UF", NOMBRE_UF, "CLP", "Dato observado: conversión y fijaciones en UF"),
+             ("TPM", rfui.NOMBRE_TPM_CHILE, "%", "Tasa de política de hoy: no es una curva"), ("Swap Promedio Cámara 90 días", rfui.NOMBRE_SWAP90, "%", "Tasa swap observada de un solo plazo"),
+             *((f"BCP {a} años", s, "%", soberana) for a, s in rfui.CURVA_CHILE["BCP (pesos)"].items()), *((f"BCU {a} años (real)", s, "%", soberana) for a, s in rfui.CURVA_CHILE["BCU (UF, tasa real)"].items()),
+             ("Treasury 1 año", rfui.nombre_treasury("1 año"), "%", soberana), ("Treasury 10 años", rfui.nombre_treasury("10 años"), "%", soberana)]
+    salida = []
+    for rotulo, serie, unidad, uso in filas:
+        d = dato_bcch(macro, serie, fv)
+        if d:
+            salida.append({"Dato": rotulo, "Valor": f"{d[0]:,.2f} {unidad}", "Fecha": d[1], "Para qué sirve y para qué no": uso})
+    return pd.DataFrame(salida)
+
+
 def _ins(tipo: str, clave: str, origen: str, fuente: str, fecha: str | None = None, **campos) -> dict:
     return {"id": f"{tipo}.{clave}", "tipo": tipo, "clave": clave, "origen": origen, "fuente": fuente, "fecha": fecha, **campos}
 
@@ -66,7 +126,15 @@ def _pct(col, etiqueta: str, clave: str, ayuda: str = "") -> float | None:
     return None if v is None else v / 100.0
 
 
-def _curva(col, etiqueta: str, clave_ui: str, clave_curva: str, **extra) -> dict | None:
+def _curva(col, etiqueta: str, clave_ui: str, clave_curva: str, fri: tuple | None = None, preferir_fri: bool = False, **extra) -> dict | None:
+    """Curva plana: manual o, si `fri` trae (tasa, fecha, fuente), un dato real de FRI usado como SUPUESTO.
+
+    `preferir_fri` solo en forwards y opciones; en swaps y FRA el valor predeterminado sigue siendo el ingreso manual."""
+    if fri:
+        opciones = ["Dato real de FRI (supuesto)", "Ingreso manual"]
+        if col.radio(etiqueta, opciones, index=0 if preferir_fri else 1, horizontal=True, key=f"{clave_ui}_modo") == opciones[0]:
+            col.caption(f"{fri[0] * 100:,.4f} % continua · SUPUESTO · {fri[2]} · {fri[1]}")
+            return _ins("curva_plana", clave_curva, "SUPUESTO", fri[2], fri[1], tasa_continua=fri[0], **extra)
     t = _pct(col, f"{etiqueta} (% anual, cero continua)", clave_ui,
              "Curva plana: una sola tasa cero continua para todos los plazos. FRI no tiene esta curva: ingrese la suya.")
     return None if t is None else _ins("curva_plana", clave_curva, "MANUAL", MANUAL, None, tasa_continua=t, **extra)
@@ -125,7 +193,7 @@ def fra(fv: date, macro) -> dict | None:
     ini = c4.date_input("Inicio del período", value=fv + timedelta(days=180), min_value=fv + timedelta(days=1), key="pf_fra_ini")
     fin = c5.date_input("Fin del período", value=fv + timedelta(days=360), min_value=fv + timedelta(days=2), key="pf_fra_fin")
     pos = _posicion(c6, "pf_fra_pos", {"Pagador de tasa fija (comprador del FRA)": "LARGA", "Receptor de tasa fija (vendedor del FRA)": "CORTA"})
-    curva = _curva(st, f"Curva {moneda}", "pf_fra_curva", moneda)
+    curva = _curva(st, f"Curva {moneda}", f"pf_fra_curva{'' if moneda == 'CLP' else '_usd'}", moneda, supuesto_clp(macro, fv) if moneda == "CLP" else None)
     return _sol("fra", fv, {"moneda": moneda, "curva_proyeccion": moneda, "fecha_inicio": ini.isoformat(),
                             "fecha_fin": fin.isoformat(), "tasa_pactada": tasa, "nocional": nocional, "posicion": pos}, [curva])
 
@@ -139,7 +207,7 @@ def swap_tab(fv: date, macro) -> dict | None:
     ini = c4.date_input("Inicio", value=fv + timedelta(days=2), min_value=fv + timedelta(days=1), key="pf_tab_ini")
     fin = c5.date_input("Vencimiento", value=fv + timedelta(days=2 * 365), min_value=fv + timedelta(days=60), key="pf_tab_fin")
     pos = _posicion(c6, "pf_tab_pos", POS_SWAP)
-    curva = _curva(st, "Curva CLP (proyecta la TAB y descuenta)", "pf_tab_curva", "CLP")
+    curva = _curva(st, "Curva CLP (proyecta la TAB y descuenta)", "pf_tab_curva", "CLP", supuesto_clp(macro, fv))
     return _sol("swap_ois", fv, {"moneda": "CLP", "nocional": nocional, "tasa_fija": tasa, "inicio": ini.isoformat(),
                                  "vencimiento": fin.isoformat(), "frecuencia_meses": frec, "calendario": "FDS", "curva": "CLP",
                                  "posicion": pos, "pata_flotante": "PLAZO", "indice": "TAB"}, [dict(FDS), curva])
@@ -158,7 +226,7 @@ def swap_uf(fv: date, macro) -> dict | None:
                       horizontal=True, key="pf_uf_fuente")
     c7, c8 = st.columns(2)
     real = _curva(c7, "Curva real (UF)", "pf_uf_real", "REAL", moneda="CLF")
-    nominal = _curva(c8, "Curva nominal (CLP)", "pf_uf_nom", "NOM", moneda="CLP")
+    nominal = _curva(c8, "Curva nominal (CLP)", "pf_uf_nom", "NOM", supuesto_clp(macro, fv), moneda="CLP")
     uf = _observado_o_manual(st, "UF de la fecha de valorización", "pf_uf_uf", dato_bcch(macro, NOMBRE_UF, fv), "CLP por UF", NOMBRE_UF)
     fij = None if uf[0] is None else _ins("fijaciones", "UF", uf[1], uf[2], uf[3], valores=[[fv.isoformat(), uf[0]]])
     return _sol("swap_uf", fv, {"nocional_uf": nocional, "tasa_real_fija": tasa, "inicio": ini.isoformat(),
@@ -183,7 +251,7 @@ def ccs(fv: date, macro) -> dict | None:
     st.caption("Curvas: SOFR (colateral USD), ICP (colateral CLP) y descuento CLP con colateral USD; el basis es el spread.")
     c7, c8, c9 = st.columns(3)
     usd = _curva(c7, "USD (SOFR)", "pf_ccs_cusd", "USD", moneda="USD", moneda_colateral="USD")
-    ois = _curva(c8, "CLP (ICP, colateral CLP)", "pf_ccs_cois", "CLP_OIS", moneda="CLP", moneda_colateral="CLP")
+    ois = _curva(c8, "CLP (ICP, colateral CLP)", "pf_ccs_cois", "CLP_OIS", supuesto_clp(macro, fv), moneda="CLP", moneda_colateral="CLP")
     desc = _curva(c9, "CLP descontado con colateral USD", "pf_ccs_cdesc", "CLP_USD", moneda="CLP", moneda_colateral="USD")
     if tc0 is None or spot[0] is None:
         return None
@@ -209,16 +277,23 @@ def opcion_divisa(fv: date, macro) -> dict | None:
     spot = _observado_o_manual(st, "Tipo de cambio spot", "pf_od_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD",
                                   NOMBRE_DOLAR_OBSERVADO)
     c7, c8, c9 = st.columns(3)
-    vol = _pct(c7, "Volatilidad (% anual)", "pf_od_vol", "FRI no tiene volatilidades implícitas de USD/CLP: ingrese la suya.")
-    usd = _curva(c8, "Tasa USD", "pf_od_usd", "USD")
-    clp = _curva(c9, "Tasa CLP", "pf_od_clp", "CLP")
+    sv, vol, ivol = supuesto_vol_usdclp(macro, fv), None, None
+    if sv and c7.radio("Volatilidad", ["Realizada de FRI (supuesto)", "Ingreso manual"], horizontal=True, key="pf_od_vol_modo").startswith("Realizada"):
+        c7.caption(f"{sv[0] * 100:,.2f} % anual · SUPUESTO · {sv[2]} · {sv[1]}. No es la volatilidad implícita del mercado.")
+        ivol = _ins("volatilidad", "USD/CLP", "SUPUESTO", sv[2], sv[1], valor=sv[0])
+    else:
+        vol = _pct(c7, "Volatilidad (% anual)", "pf_od_vol", "FRI no tiene volatilidades implícitas de USD/CLP: ingrese la suya.")
+        ivol = None if vol is None else _ins("volatilidad", "USD/CLP", "MANUAL", MANUAL, None, valor=vol)
+    plazo = (venc - fv).days / 365
+    usd = _curva(c8, "Tasa USD", "pf_od_usd", "USD", supuesto_usd(macro, fv, plazo), True)
+    clp = _curva(c9, "Tasa CLP", "pf_od_clp", "CLP", supuesto_clp(macro, fv), True)
     contrato = {"par": "USD/CLP", "curva_base": "USD", "curva_cotizada": "CLP", "fecha_vencimiento": venc.isoformat(), "strike": k,
                 "tipo": tipo, "nocional_base": n, "ejercicio": ejercicio, "posicion": pos}
     if ejercicio == "AMERICANO":
         contrato["pasos_arbol"] = 300
     return _sol("opcion_divisa", fv, contrato,
                 [None if spot[0] is None else _ins("spot", "USD/CLP", spot[1], spot[2], spot[3], valor=spot[0]),
-                 None if vol is None else _ins("volatilidad", "USD/CLP", "MANUAL", MANUAL, None, valor=vol), usd, clp])
+                 ivol, usd, clp])
 
 
 def opcion_dividendos(fv: date, macro) -> dict | None:
@@ -237,7 +312,7 @@ def opcion_dividendos(fv: date, macro) -> dict | None:
                            help="Precio ingresado por usted (MANUAL): los precios bursátiles no están disponibles en FRI.")
     c10, c11 = st.columns(2)
     vol = _pct(c10, "Volatilidad (% anual)", "pf_odv_vol")
-    curva = _curva(c11, f"Tasa {moneda}", "pf_odv_tasa", moneda)
+    curva = _curva(c11, f"Tasa {moneda}", f"pf_odv_tasa_{moneda}", moneda, supuesto_clp(macro, fv) if moneda == "CLP" else supuesto_usd(macro, fv, (venc - fv).days / 365), True)
     st.markdown("**Dividendos discretos** (fecha ex, monto por acción y fecha de pago opcional; deje la tabla vacía si no hay)")
     tabla = st.data_editor(pd.DataFrame({"Fecha ex": pd.Series(dtype="datetime64[ns]"), "Monto": pd.Series(dtype=float),
                                          "Fecha de pago": pd.Series(dtype="datetime64[ns]")}),
@@ -319,7 +394,8 @@ def futuro(fv: date, macro) -> dict | None:
         spot = _observado_o_manual(c6, "Tipo de cambio spot", "pf_fut_spot", dato_bcch(macro, NOMBRE_DOLAR_OBSERVADO, fv), "CLP por USD",
                                   NOMBRE_DOLAR_OBSERVADO)
         c7, c8 = st.columns(2)
-        usd, clp = _curva(c7, "Tasa USD", "pf_fut_dusd", "USD"), _curva(c8, "Tasa CLP", "pf_fut_dclp", "CLP")
+        usd = _curva(c7, "Tasa USD", "pf_fut_dusd", "USD", supuesto_usd(macro, fv, (venc - fv).days / 365), True)
+        clp = _curva(c8, "Tasa CLP", "pf_fut_dclp", "CLP", supuesto_clp(macro, fv), True)
         esp = _especificacion(tipo, "CLP")
         return _sol("futuro", fv, {**base, "especificacion": esp, "par": "USD/CLP", "curva_base": "USD", "curva_cotizada": "CLP",
                                    "fecha_vencimiento": venc.isoformat()},
@@ -328,7 +404,7 @@ def futuro(fv: date, macro) -> dict | None:
     c7, c8 = st.columns(2)
     spot = c7.number_input("Precio spot del subyacente", value=None, key="pf_fut_sspot", placeholder="obligatorio",
                            help="Precio ingresado por usted (MANUAL).")
-    curva = _curva(c8, "Tasa de financiamiento", "pf_fut_cfin", "CLP")
+    curva = _curva(c8, "Tasa de financiamiento", "pf_fut_cfin", "CLP", supuesto_clp(macro, fv), True)
     contrato = {**base, "subyacente": sub, "curva_financiamiento": "CLP", "fecha_vencimiento": venc.isoformat()}
     if tipo == "MATERIA_PRIMA":
         c9, c10 = st.columns(2)

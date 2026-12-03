@@ -116,11 +116,11 @@ def test_cada_pestana_conectada_devuelve_la_seccion_existente(seccion, pestaña,
     assert _correr(seccion, pestaña, apartado).session_state["_devuelta"] == esperada
 
 
-@pytest.mark.parametrize("seccion, pestaña", [("investigacion", "Regulación financiera"), ("investigacion", "Investigador")])
-def test_las_pestanas_sin_seccion_dicen_que_estan_pendientes(seccion, pestaña):
-    at = _correr(seccion, pestaña)
-    assert at.session_state["_devuelta"] is None
-    assert any("PENDIENTE DE IMPLEMENTACIÓN" in m.value for m in at.markdown)
+def test_ninguna_pestana_queda_pendiente_de_implementacion():
+    for seccion, pestañas in fri.PESTANAS.items():
+        for nombre, secciones in pestañas:
+            assert secciones or (seccion, nombre) in fri.PANORAMAS, (seccion, nombre)
+    assert fri.PENDIENTES == {}
 
 
 def test_inicio_sin_barra_superior_y_secciones_interiores_con_barra_sin_campana():

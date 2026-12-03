@@ -234,6 +234,8 @@ ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
                                       "app/dashboard.py ni la base (H1-b1)",
     "test_fri_entrega1.py": "AppTest.from_function sobre fri.interfaz.navegar con DataFrames de prueba construidos en el archivo; de "
                             "app/dashboard.py solo lee el texto y de scripts/ solo la lista de trabajos (Entrega 1)",
+    "test_fri_entrega2.py": "AppTest.from_function sobre fri.interfaz.navegar y pricing_ui con DataFrames de prueba; lee en solo lectura el "
+                            "índice SQLite del Knowledge Brain si está instalado; no abre app/dashboard.py ni PostgreSQL (Entrega 2)",
     "test_fri_interfaz.py": "AppTest.from_function sobre fri.interfaz.navegar con datos de actualización inventados; lee el "
                             "código de app/dashboard.py como texto; no abre la base (F0/F1)",
     "test_fri_informes.py": "AppTest.from_function sobre fri.interfaz.navegar (Inicio e Informes) con DataFrames de prueba; "
