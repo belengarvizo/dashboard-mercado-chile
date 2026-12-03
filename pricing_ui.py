@@ -376,7 +376,11 @@ def _grafico_escenarios(escenarios: list[dict]) -> None:
                            hovertemplate="%{y}: %{x:,.2f}<extra></extra>"))
     fig.update_layout(height=60 + 34 * len(escenarios), margin=dict(l=6, r=70, t=8, b=6), paper_bgcolor="rgba(0,0,0,0)",
                       plot_bgcolor="rgba(0,0,0,0)", font=dict(color=T["texto_2"], size=13), showlegend=False)
-    fig.update_xaxes(gridcolor="rgba(151,174,185,0.14)", zerolinecolor=T["borde_fuerte"])
+    # Margen a cada lado para que la cifra (fuera de la barra) no se monte sobre el nombre del escenario.
+    bajo, alto = min(0.0, *pyg), max(0.0, *pyg)
+    holgura = 0.35 * ((alto - bajo) or 1.0)
+    fig.update_xaxes(gridcolor="rgba(151,174,185,0.14)", zerolinecolor=T["borde_fuerte"],
+                     range=[bajo - (holgura if bajo < 0 else 0), alto + (holgura if alto > 0 else 0)])
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
 
