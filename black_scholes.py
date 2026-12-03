@@ -21,11 +21,23 @@ LÍMITES QUE EL MÓDULO DECLARA
       se puede operar continuamente: ninguna de las tres es exactamente cierta en el mercado real.
     - La volatilidad implícita que se despeja acá puede no coincidir con la que publica Yahoo, porque Yahoo puede
       usar otra convención de tasa libre de riesgo o de dividendos; la pantalla muestra las dos por separado.
+
+ADAPTADOR AL FINANCIAL PRICING ENGINE (I-2). Para mantener UNA sola implementación por metodología, `precio` y
+`griegas` delegan en el motor (`fri_motor.api`, opción europea BSM) siempre que T se pueda expresar como un número
+ENTERO de días ACT/365F, que es lo que la API representa (recibe fechas, no horas). Las funciones públicas y sus unidades
+no cambian: theta por día, vega y rho por punto porcentual (conversión común de fri/unidades.py).
+    EXCEPCIÓN DOCUMENTADA: con T fraccionario en días (el tiempo continuo hasta la hora de cierre de H3-D2b) la API no
+    tiene equivalente; se usa la fórmula cerrada local de abajo. Una prueba exige que ambas rutas coincidan (≤ 1e-10)
+    donde las dos existen, así que no hay dos metodologías: es la misma fórmula, evaluada en un dominio que la API no
+    expone.
+    CORRECCIÓN: con volatilidad cero y plazo positivo el precio es determinista y DESCONTADO: call = max(S − K·e^(−rT), 0)
+    y put = max(K·e^(−rT) − S, 0). Antes se devolvía el intrínseco sin descontar (coincide con el motor).
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 DIAS_DEL_ANIO = 365.0
 # Límites de búsqueda de la volatilidad implícita (como decimal: 0.001 = 0,1%, 5.0 = 500%). Una opción muy fuera
@@ -75,11 +87,61 @@ def valor_intrinseco(S: float, K: float, tipo: str) -> float:
     raise ValueError(f"tipo debe ser 'call' o 'put', llegó {tipo!r}")
 
 
+# --- Adaptador al motor (I-2) ----------------------------------------------------------------------------------------
+_FECHA_VALOR_REFERENCIA = date(2025, 1, 15)   # irrelevante para el precio: la opción europea usa ACT/365F entre fechas
+_TOLERANCIA_DIAS = 1e-9
+
+
+def _dias_enteros(T: float) -> int | None:
+    dias = T * DIAS_DEL_ANIO
+    n = round(dias)
+    return n if abs(dias - n) <= _TOLERANCIA_DIAS else None
+
+
+def _solicitud_motor(S: float, K: float, dias: int, r: float, sigma: float, tipo: str) -> dict:
+    origen = {"origen": "MANUAL", "fuente": "black_scholes.py (adaptador de FRI)"}
+    return {"version_contrato": "1.1", "instrumento": "opcion_accion", "fecha_valor": _FECHA_VALOR_REFERENCIA.isoformat(),
+            "contrato": {"subyacente": "S", "moneda": "XXX", "curva_descuento": "R",
+                         "fecha_vencimiento": (_FECHA_VALOR_REFERENCIA + timedelta(days=dias)).isoformat(), "strike": K,
+                         "tipo": tipo.upper(), "ejercicio": "EUROPEO", "cantidad": 1},
+            "mercado": {"insumos": [{"id": "spot.S", "tipo": "spot", "clave": "S", "valor": S, **origen},
+                                    {"id": "volatilidad.S", "tipo": "volatilidad", "clave": "S", "valor": sigma, **origen},
+                                    {"id": "curva_plana.R", "tipo": "curva_plana", "clave": "R", "tasa_continua": r, **origen}]}}
+
+
+def _api():
+    from fri import motor   # import diferido: el motor se carga solo si se usa
+    return motor.api
+
+
+def _precio_motor(S: float, K: float, T: float, r: float, sigma: float, tipo: str) -> float | None:
+    dias = _dias_enteros(T)
+    if dias is None or tipo not in ("call", "put"):
+        return None
+    respuesta = _api().valorizar(_solicitud_motor(S, K, dias, r, sigma, tipo))
+    if not respuesta["ok"]:
+        raise ValueError(f"motor: {respuesta['error']['codigo']}: {respuesta['error']['mensaje']}")
+    return respuesta["resultado"]["valor"]
+
+
 def precio(S: float, K: float, T: float, r: float, sigma: float, tipo: str) -> float:
-    """Precio teórico de una opción europea según Black-Scholes."""
+    """Precio teórico de una opción europea según Black-Scholes (motor si T es un número entero de días; si no, la
+    misma fórmula en forma cerrada local: excepción documentada arriba)."""
     _validar(S, K, T, sigma)
-    if T == 0 or sigma == 0:
+    if tipo not in ("call", "put"):
+        raise ValueError(f"tipo debe ser 'call' o 'put', llegó {tipo!r}")
+    del_motor = _precio_motor(S, K, T, r, sigma, tipo)
+    if del_motor is not None:
+        return del_motor
+    return _precio_local(S, K, T, r, sigma, tipo)
+
+
+def _precio_local(S: float, K: float, T: float, r: float, sigma: float, tipo: str) -> float:
+    if T == 0:
         return valor_intrinseco(S, K, tipo)
+    if sigma == 0:   # determinista y descontado (corrección I-2)
+        descuento = math.exp(-r * T)
+        return max(S - K * descuento, 0.0) if tipo == "call" else max(K * descuento - S, 0.0)
     d1, d2 = _d1_d2(S, K, T, r, sigma)
     descuento = math.exp(-r * T)
     if tipo == "call":
@@ -109,6 +171,16 @@ def griegas(S: float, K: float, T: float, r: float, sigma: float, tipo: str) -> 
     if T <= 0 or sigma <= 0:
         # Sin tiempo o sin volatilidad no hay valor de tiempo que perder ni sensibilidad que medir con sentido.
         return Griegas(delta=float("nan"), gamma=float("nan"), theta=float("nan"), vega=float("nan"), rho=float("nan"))
+    dias = _dias_enteros(T)
+    if dias is not None and tipo in ("call", "put"):
+        from fri import unidades
+        respuesta = _api().sensibilidades(_solicitud_motor(S, K, dias, r, sigma, tipo))
+        if not respuesta["ok"]:
+            raise ValueError(f"motor: {respuesta['error']['codigo']}: {respuesta['error']['mensaje']}")
+        g = respuesta["medidas"]["griegas"]["valor"]
+        c = unidades.CONVERSION
+        return Griegas(delta=g["delta"] / c["delta"][0], gamma=g["gamma"] / c["gamma"][0], theta=g["theta"] / c["theta"][0],
+                       vega=g["vega"] / c["vega"][0], rho=g["rho"] / c["rho"][0])
     d1, d2 = _d1_d2(S, K, T, r, sigma)
     raiz_t = math.sqrt(T)
     descuento = math.exp(-r * T)
@@ -137,7 +209,7 @@ def volatilidad_implicita(precio_de_mercado: float, S: float, K: float, T: float
     _validar(S, K, T, 0.0)
     if T <= 0:
         return None
-    intrinseco = valor_intrinseco(S, K, tipo)
+    intrinseco = _precio_local(S, K, T, r, 0.0, tipo)   # cota inferior: el valor determinista descontado
     if precio_de_mercado < intrinseco - TOLERANCIA:
         return None  # un precio bajo el intrínseco no es explicable por ninguna volatilidad
 

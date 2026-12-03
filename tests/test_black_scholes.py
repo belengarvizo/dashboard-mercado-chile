@@ -58,10 +58,11 @@ def test_con_tiempo_cero_el_precio_es_exactamente_el_valor_intrinseco():
     assert bs.precio(90, 100, 0, 0.05, 0.2, "put") == bs.valor_intrinseco(90, 100, "put") == 10.0
 
 
-def test_con_volatilidad_cero_el_precio_tambien_es_el_valor_intrinseco_pero_sin_descontar():
-    """Sin incertidumbre, el precio hoy de lo que se sabe que va a pasar al vencimiento es su valor presente —
-    pero acá, por simplicidad, se trata igual que T=0 (ver docstring de precio()): es una aproximación declarada."""
-    assert bs.precio(110, 100, 1, 0.05, 0, "call") == 10.0
+def test_con_volatilidad_cero_el_precio_es_el_valor_presente_determinista():
+    """I-2 (corrección autorizada): sin incertidumbre, el precio hoy es el VALOR PRESENTE de lo que se sabe que pasará
+    al vencimiento: call = max(S − K·e^(−rT), 0). Antes se devolvía el intrínseco sin descontar (10,0), un defecto."""
+    import math
+    assert bs.precio(110, 100, 1, 0.05, 0, "call") == pytest.approx(110 - 100 * math.exp(-0.05), abs=1e-10)
 
 
 def test_el_valor_intrinseco_nunca_es_negativo():
