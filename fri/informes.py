@@ -81,6 +81,11 @@ def especializados(cargadores: dict | None) -> None:
         except Exception as e:  # noqa: BLE001  se dice qué falló; no se arma un informe con datos incompletos
             st.warning(f"No se pudieron cargar los datos del informe: {e}")
             return
+        import politica_fuentes as pf   # M-Y1: los precios de los ETF de bonos vienen de Yahoo Finance
+        if not pf.yahoo_autorizado():
+            st.markdown(pf.html_no_disponible("El informe de renta fija usa precios de ETF de bonos de Yahoo Finance."),
+                        unsafe_allow_html=True)
+            return
         ancho = rfui._precios_en_columnas(precios)
         if ancho.empty:
             st.markdown(f'<p style="color:{T["texto_3"]}">No disponible: la base no tiene precios de los ETF de bonos.</p>', unsafe_allow_html=True)

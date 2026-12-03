@@ -475,10 +475,15 @@ def generar_brief_diario():
         # tardaba mas de un minuto (medido en produccion) -- se ordena en
         # pandas despues de traer los datos, ~20x mas rapido. Mismo fix que
         # app/dashboard.py (cargar_precios_acciones/cargar_series_macro).
-        df_macro = pd.read_sql("SELECT nombre, fecha, valor FROM series_macro", engine).sort_values("fecha")
-        df_acciones = pd.read_sql(
-            "SELECT ticker, fecha, precio_cierre, volumen FROM precios_acciones", engine
-        ).sort_values("fecha")
+        import politica_fuentes as pf   # M-Y1: sin autorización, el resumen no usa datos de Yahoo
+        df_macro = pf.filtrar_series_macro(
+            pd.read_sql("SELECT nombre, fecha, valor FROM series_macro", engine).sort_values("fecha"))
+        if pf.yahoo_autorizado():
+            df_acciones = pd.read_sql(
+                "SELECT ticker, fecha, precio_cierre, volumen FROM precios_acciones", engine
+            ).sort_values("fecha")
+        else:
+            df_acciones = pd.DataFrame(columns=["ticker", "fecha", "precio_cierre", "volumen"])
         indicadores = calcular_resumen_mercado(df_macro, df_acciones)
 
         # Si el residual de HOY de la atribución multi-factor del IPSA (ver

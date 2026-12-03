@@ -345,10 +345,12 @@ def _construir_jobs() -> list[dict]:
             "codigo": codigo, "nombre": info["nombre"], "frecuencia": info["frecuencia"],
             "kind": "bcch", "ident": codigo, "first_date_completo": "2015-01-01",
         })
-    jobs.append({"codigo": CODIGO_UST10, "nombre": NOMBRE_UST10, "frecuencia": "diaria",
-                 "kind": "yf", "ident": "^TNX", "first_date_completo": "2015-01-01"})
-    jobs.append({"codigo": CODIGO_UST2, "nombre": NOMBRE_UST2, "frecuencia": "diaria",
-                 "kind": "yf", "ident": "2YY=F", "first_date_completo": "2021-08-13"})
+    import politica_fuentes as pf   # M-Y1: las dos series de Yahoo solo con autorización
+    if pf.yahoo_autorizado():
+        jobs.append({"codigo": CODIGO_UST10, "nombre": NOMBRE_UST10, "frecuencia": "diaria",
+                     "kind": "yf", "ident": "^TNX", "first_date_completo": "2015-01-01"})
+        jobs.append({"codigo": CODIGO_UST2, "nombre": NOMBRE_UST2, "frecuencia": "diaria",
+                     "kind": "yf", "ident": "2YY=F", "first_date_completo": "2021-08-13"})
     jobs.append({"codigo": CODIGO_TPM_EEUU, "nombre": NOMBRE_TPM_EEUU, "frecuencia": "diaria",
                  "kind": "fred", "ident": "DFF", "first_date_completo": "2015-01-01"})
     jobs.append({"codigo": CODIGO_TREASURY_1Y, "nombre": NOMBRE_TREASURY_1Y, "frecuencia": "diaria",

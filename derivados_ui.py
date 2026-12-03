@@ -43,6 +43,7 @@ import pandas as pd
 import streamlit as st
 
 import black_scholes as bs
+import politica_fuentes as pf  # M-Y1
 import reloj
 import renta_fija as rf
 import tiempo_al_vencimiento as tv  # H3-D2: T continuo ACT/365F hasta el cierre de negociación
@@ -66,6 +67,8 @@ CANTIDADES_DE_STRIKES = {"10 strikes alrededor del precio": 10, "25 strikes alre
 @st.cache_data(ttl=_TTL_CADENA, show_spinner=False)
 def _vencimientos_disponibles(ticker: str) -> tuple[str, ...]:
     """Las fechas de vencimiento que Yahoo tiene listadas HOY para este subyacente, o () si falla."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return ()
     try:
         import yfinance as yf
         return tuple(yf.Ticker(ticker).options)
@@ -77,6 +80,8 @@ def _vencimientos_disponibles(ticker: str) -> tuple[str, ...]:
 def _cadena_de_opciones(ticker: str, vencimiento: str):
     """(calls, puts) como DataFrames de Yahoo, o (None, None) si falla. No se reprocesa acá: se devuelve tal cual
     viene, y cada paso toma de ahí lo que necesita."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return None, None
     try:
         import yfinance as yf
         cadena = yf.Ticker(ticker).option_chain(vencimiento)
@@ -90,6 +95,8 @@ def _precio_en_vivo_con_hora(ticker: str):
     """(último precio del subyacente, instante de ese precio con zona) en vivo, o None si falla. Se piden barras de 1
     minuto para saber A QUÉ HORA es el precio (una barra diaria solo trae la fecha): el instante de valoración de
     Black-Scholes es el de este precio, no «ahora» (H3-D2)."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return None
     try:
         import yfinance as yf
         subyacente = yf.Ticker(ticker)

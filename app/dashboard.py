@@ -65,6 +65,7 @@ from defensa_topdown import verificar_prediccion as _verificar_prediccion
 import diferencial_bcp_bcu as dif_bcp_bcu
 import fri.interfaz as fri_ui  # interfaz FRI (FRI_INTERFAZ=fri); por defecto, la clásica
 import calendarios_financieros as calf  # H3-D1: sesiones por calendario y umbral único de atraso
+import politica_fuentes as pf  # M-Y1: sin autorización, no se leen ni se muestran datos de Yahoo Finance
 import reloj  # H3-D2: reloj centralizado (America/Santiago)
 from market_data import (
     calcular_resumen_mercado,
@@ -248,7 +249,7 @@ def cargar_series_macro():
     # cálculo aguas abajo tome silenciosamente NaN como "el último valor" —
     # así, el último valor real que queda es siempre uno válido, con su
     # fecha real (nunca la fecha de hoy con un dato viejo disfrazado).
-    return df.dropna(subset=["valor"])
+    return pf.filtrar_series_macro(df.dropna(subset=["valor"]))   # M-Y1: sin las series que venían de Yahoo
 
 
 @st.cache_data(ttl=3600)
@@ -270,6 +271,9 @@ def cargar_precios_acciones(tickers: tuple | None = None, fecha_inicio=None, fec
     # existente -- medido con datos reales: 82.1% más rápido para el caso
     # típico del Laboratorio Financiero (50 tickers, 3 años) que traer las
     # ~206.000 filas completas para después descartar el 95%.
+    # M-Y1: toda la tabla precios_acciones viene de Yahoo Finance. Sin autorización no se lee (ni entra a la caché).
+    if not pf.yahoo_autorizado():
+        return pd.DataFrame(columns=["ticker", "fecha", "precio_cierre", "volumen"])
     if tickers is None and fecha_inicio is None and fecha_fin is None:
         query = "SELECT ticker, fecha, precio_cierre, volumen FROM precios_acciones"
         df = pd.read_sql(query, engine)
@@ -2467,6 +2471,12 @@ else:
     _seccion = st.segmented_control(
         "Sección", SECCIONES, default=SECCIONES[0], key="seccion_activa", label_visibility="collapsed",
     ) or SECCIONES[0]
+
+# M-Y1: una sección que depende de datos de Yahoo no se ejecuta sin autorización (ni sus cálculos, ni sus gráficos,
+# ni sus exportaciones): se muestra el aviso estándar y ningún bloque `if _seccion == ...` entra.
+if not pf.seccion_disponible(_seccion):
+    st.markdown(pf.html_no_disponible(f"Sección: {_seccion}."), unsafe_allow_html=True)
+    _seccion = None
 
 # --- Tab 0: Brief Premercado ---
 ETIQUETA_EN_POR_ES = {
@@ -6785,6 +6795,8 @@ def _precio_yf_serie(ticker: str, meses: int = 12):
     """Serie de cierre diario de un ticker global vía Yahoo Finance (misma
     fuente que el cron de acciones del dashboard). DataFrame {fecha, valor}
     o None si Yahoo no devolvió datos confiables."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return None
     ticker = (ticker or "").strip()
     if not ticker:
         return None
@@ -6811,6 +6823,8 @@ def _precio_yf_actual(ticker: str):
     """(precio de cierre más reciente, fecha) de un ticker vía Yahoo Finance,
     o None si no hay datos confiables. Se usa para el precio_base al REGISTRAR
     una predicción (no para verificarla — eso usa _precio_yf_en_fecha)."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return None
     df = _precio_yf_serie(ticker, meses=1)
     if df is None or df.empty:
         return None
@@ -6825,6 +6839,8 @@ def _precio_yf_en_fecha(ticker: str, fecha_objetivo_iso: str):
     (precio, fecha_efectiva_iso) o None. Es lo que se usa para RESOLVER una
     predicción vencida: el precio del día objetivo, congelado — no el de hoy.
     Cache de 1 día: un precio histórico ya no cambia."""
+    if not pf.yahoo_autorizado():   # M-Y1: sin consultas en vivo a Yahoo
+        return None
     ticker = (ticker or "").strip()
     if not ticker:
         return None

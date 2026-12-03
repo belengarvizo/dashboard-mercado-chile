@@ -267,6 +267,12 @@ def _fecha(fecha) -> str:
 
 
 def _sin_datos(que: str) -> None:
+    # M-Y1: los ETF (de bonos y del Tesoro) vienen de Yahoo Finance; sin autorización no es que «falten datos», sino que
+    # la fuente no está autorizada.
+    import politica_fuentes as pf
+    if "ETF" in que and not pf.yahoo_autorizado():
+        st.markdown(pf.html_no_disponible(f"Bloque: {que} (Yahoo Finance)."), unsafe_allow_html=True)
+        return
     st.info(f"No hay datos de {que} en la base del dashboard en este momento.")
 
 

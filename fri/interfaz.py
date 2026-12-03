@@ -174,7 +174,10 @@ def _texto_actualizacion(cargar_ultima_actualizacion) -> str:
     try:
         meta = cargar_ultima_actualizacion()
         nombres = {"bcch": "BCCh", "yfinance": "Yahoo Finance"}
-        partes = [f"{nombres.get(f['fuente'], f['fuente'])}: {f['ultima_actualizacion'].strftime('%d-%m-%Y %H:%M')}" for _, f in meta.iterrows()]
+        import politica_fuentes as pf   # M-Y1: la fecha de Yahoo no se presenta como una actualización vigente
+        partes = [f"{nombres.get(f['fuente'], f['fuente'])}: "
+                  + ("pendiente de autorización" if f["fuente"] == "yfinance" and not pf.yahoo_autorizado()
+                     else f["ultima_actualizacion"].strftime("%d-%m-%Y %H:%M")) for _, f in meta.iterrows()]
         return "Última actualización<br>" + "<br>".join(partes) if partes else ""
     except Exception:
         return "Sin información de actualización"
@@ -270,6 +273,11 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
 def _panorama(cual: str, cargadores: dict | None) -> None:
     """Dibuja un panorama con los cargadores del dashboard. Si faltan, lo dice (nunca muestra cifras de relleno)."""
     from fri import panoramas as p
+    import politica_fuentes as pf   # M-Y1
+    if cual in ("riesgo", "mercados") and not pf.yahoo_autorizado():
+        st.markdown(pf.html_no_disponible("Este panorama se arma con precios de Yahoo Finance (índices, divisas, "
+                                          "materias primas y acciones)."), unsafe_allow_html=True)
+        return
     if cual == "riesgo":
         p.panorama_riesgo()
         return

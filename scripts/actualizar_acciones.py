@@ -312,6 +312,10 @@ def _descargar_y_guardar(session, ticker, periodo, tickers_fallidos):
 
 
 def actualizar_todas_las_acciones(refresh_completo=False):
+    import politica_fuentes as pf   # M-Y1
+    if not pf.yahoo_autorizado():
+        print(f"[M-Y1] {pf.VARIABLE} no está en «si»: no se descargan precios de Yahoo Finance.")
+        return
     session = get_session()
 
     tickers_fallidos = []

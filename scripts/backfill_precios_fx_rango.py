@@ -129,6 +129,10 @@ def correr(periodo: str = PERIODO_POR_DEFECTO, solo_verificar: bool = False) -> 
 
 
 def main() -> None:
+    import politica_fuentes as pf   # M-Y1
+    if not pf.yahoo_autorizado():
+        print(f"[M-Y1] {pf.VARIABLE} no está en «si»: no se descargan datos de Yahoo Finance.")
+        return
     periodo = PERIODO_POR_DEFECTO
     if "--periodo" in sys.argv:
         periodo = sys.argv[sys.argv.index("--periodo") + 1]

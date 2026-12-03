@@ -48,6 +48,7 @@ from scripts.actualizar_bcch import actualizar_todas_las_series
 from scripts.actualizar_acciones import actualizar_todas_las_acciones
 from scripts.actualizar_noticias import actualizar_todas_las_noticias
 from scripts.generar_brief import generar_brief_diario
+import politica_fuentes as pf  # M-Y1
 
 # `fuente` es la clave que el paso usa al registrar en errores_actualizacion
 # (solo generar_brief lo hace hoy; si se agrega otro paso no crítico, debe
@@ -61,6 +62,10 @@ PASOS = [
     Paso("Series del BCCh", actualizar_todas_las_series, True, "bcch"),
     Paso("Acciones del IPSA", actualizar_todas_las_acciones, True, "yfinance"),
 ]
+# M-Y1: sin FRI_YAHOO_AUTORIZADO=si, el paso de Yahoo no corre (ni cuenta como falla).
+if not pf.yahoo_autorizado():
+    print(f"[M-Y1] {pf.VARIABLE} no está en «si»: se omite la descarga de Yahoo Finance.")
+    PASOS = [p for p in PASOS if p.fuente != "yfinance"]
 
 # Límite de pared por paso: si una llamada de red futura queda colgada sin
 # lanzar excepción (pasó con el fetch RSS de actualizar_noticias.py, que dejó

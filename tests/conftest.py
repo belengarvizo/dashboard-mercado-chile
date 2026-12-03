@@ -47,6 +47,12 @@ que aparece.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
 
+# M-Y1: el resto de la suite prueba la funcionalidad con datos SIMULADOS (nunca Yahoo real: el guardia de red lo
+# impide), así que el interruptor queda habilitado por defecto en las pruebas. tests/test_politica_fuentes.py prueba
+# el modo predeterminado de producción (deshabilitado) quitando la variable con monkeypatch.
+import os as _os_m_y1
+_os_m_y1.environ.setdefault("FRI_YAHOO_AUTORIZADO", "si")
+
 import contextlib
 import sys
 import time
@@ -208,6 +214,9 @@ ARCHIVOS_DE_INTEGRACION = {
 
 # Archivos que mencionan la base pero verificadamente no se conectan.
 ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
+    "test_politica_fuentes.py": "importa los scripts del cron con la variable de Yahoo quitada: el script de acciones "
+                                "vuelve antes de abrir la base (get_session queda reemplazado por una función que "
+                                "falla) y los demás solo arman listas de trabajos (M-Y1)",
     "test_models_get_engine.py": "crea motores con create_engine, que no conecta hasta la primera consulta",
     "test_renta_fija_diferencial_bcp_bcu.py": "AppTest.from_function sobre una función de la pantalla con datos "
                                               "sintéticos; no abre app/dashboard.py ni la base (I-6b-1)",
