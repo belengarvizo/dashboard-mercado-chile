@@ -169,9 +169,10 @@ def test_correlaciones_y_cartera_con_restricciones():
     for clave in ("fri_cart_corta", "fri_cart_ing"):
         at.checkbox(key=clave).check().run()
         _sin_fallas(at)
-    at.session_state["fri_corr_frec"] = "Semanal"
+    at.session_state["fri_corr_frec"] = "Diaria"
     at.run()
     _sin_fallas(at)
+    assert "desfase de fechas" in _texto(at)                           # hay un par de divisas entre los activos
 
 
 def test_la_cartera_no_mezcla_monedas_ni_acepta_limites_imposibles():
@@ -262,3 +263,16 @@ def test_analisis_de_riesgo_usa_una_columna_de_beta_que_existe():
     import re
     pedidas = re.findall(r'df_resumen_riesgo\["([^"]+)"\]', fuente)
     assert pedidas == ["Beta MCO"] and all(f'"{c}":' in resumen for c in pedidas)
+
+
+def test_las_divisas_se_correlacionan_con_retornos_semanales():
+    """Un par fechado un día después parece independiente en diario, pero no en semanal."""
+    rng = np.random.default_rng(5)
+    f = pd.bdate_range("2022-01-03", periods=900)
+    x = pd.Series(rng.normal(0, .01, 900), index=f)
+    y = -x.shift(1).fillna(0) + rng.normal(0, .002, 900)
+    assert abs(x.corr(y)) < .12 and fr.semanales(x).corr(fr.semanales(y)) < -.6
+    at = _correr("riesgo", "Panorama general")
+    at.selectbox(key="fri_riesgo_activo").set_value("USDCLP=X").run()
+    _sin_fallas(at)
+    assert "Retornos semanales comunes" in _texto(at)

@@ -84,6 +84,12 @@ def caida(r: pd.Series) -> pd.Series:
     return (acumulado / acumulado.cummax().clip(lower=1.0) - 1) * 100
 
 
+def semanales(r: pd.DataFrame | pd.Series):
+    """Retornos compuestos por semana (viernes). Se usan con divisas: Yahoo fecha los pares con otra convención diaria
+    (ver fx_carry.py, CORRELACIONES CON OTRAS SERIES) y la correlación diaria con otros activos sale cercana a cero."""
+    return ((1 + r).resample("W-FRI").prod() - 1)[r.resample("W-FRI").size() > 0]
+
+
 def _n(x, dec=2, signo=False) -> str:
     return p.c.num(x, dec, signo)
 
@@ -134,17 +140,24 @@ def panorama(cargadores: dict) -> None:
         return
     e = rf.estadisticas_de_retornos(r)
     vh, vp, dd = var_historico(r, confianza), var_parametrico(r, confianza), caida(r)
-    corr = rv.correlacion_contra(r, rb)
+    con_divisa = "divisa" in (cat[activo]["tipo"], cat[bench]["tipo"])
+    if con_divisa:
+        juntos = pd.concat([r, rb], axis=1, join="inner").dropna()
+        a_corr, b_corr = semanales(juntos.iloc[:, 0]), semanales(juntos.iloc[:, 1])
+    else:
+        a_corr, b_corr = r, rb
+    corr = rv.correlacion_contra(a_corr, b_corr)
     pct = f"{confianza * 100:.0f} %"
     vol_movil = (r.rolling(60).std() * np.sqrt(252) * 100).dropna()
     var_movil = (-r.rolling(250).quantile(1 - confianza) * 100).dropna()
-    corr_movil = pd.concat([r, rb], axis=1, join="inner").dropna()
-    corr_movil = corr_movil.iloc[:, 0].rolling(60).corr(corr_movil.iloc[:, 1]).dropna()
+    ventana = 26 if con_divisa else 60
+    comunes = pd.concat([a_corr, b_corr], axis=1, join="inner").dropna()
+    corr_movil = comunes.iloc[:, 0].rolling(ventana).corr(comunes.iloc[:, 1]).dropna()
     _kpis([
         _tarjeta("Volatilidad anualizada", f"{_n(e['volatilidad'], 1)} %", vol_movil, T["azul_dato"], f"Desviación diaria × √252 · {len(r)} retornos"),
         _tarjeta(f"VaR histórico ({pct}, 1 día)", f"{_n(vh)} %", var_movil, T["dorado"], f"Paramétrico normal: {_n(vp)} %"),
         _tarjeta("Drawdown máximo", f"{_n(dd.min(), 1)} %", dd, T["negativo"], f"Mínimo el {p._fecha(dd.idxmin())}"),
-        _tarjeta(f"Correlación con {_corto(bench)}", "—" if corr is None else _n(corr), corr_movil, T["azul_dato"], f"Retornos diarios comunes · {len(corr_movil) + 59 if len(corr_movil) else 0} días"),
+        _tarjeta(f"Correlación con {_corto(bench)}", "—" if corr is None else _n(corr), corr_movil, T["azul_dato"], f"Retornos {'semanales' if con_divisa else 'diarios'} comunes · {len(comunes)}"),
     ])
     st.caption(f"**Activo:** {cat[activo]['nombre']} · **Moneda:** {cat[activo]['moneda']} · **Benchmark:** {cat[bench]['nombre']} ({cat[bench]['moneda']}) · "
                f"**Período:** {p._fecha(r.index[0])} a {p._fecha(r.index[-1])} · **Frecuencia:** diaria · **Fuente:** precios de Yahoo Finance en la base de FRI, "
@@ -160,20 +173,22 @@ def panorama(cargadores: dict) -> None:
         p._linea([(medida, serie, color, "solid")], " %", 1, alto=300)
         st.caption(nota + ".")
     with der, st.container(border=True):
-        p._titulo_panel("Matriz de correlación", "Retornos diarios")
+        p._titulo_panel("Matriz de correlación", "Retornos semanales")
         disponibles = [t for t in factores if len(retornos(df, t, anios)) >= MIN_OBS]
         m = matriz_retornos_alineados(df, disponibles, fecha_inicio=r.index[0])
         if len(disponibles) < 2 or len(m) < MIN_OBS:
             p._vacio("no hay suficientes fechas comunes.")
         else:
-            _mapa_de_calor(m.corr(), {t: _corto(t) for t in m.columns}, 300)
-            st.caption(f"{len(m)} días con dato en todos. Mercados con distinto horario de cierre: la correlación diaria puede estar subestimada.")
-    _lecturas(cat[activo], r, rb, e, vh, vp, dd, corr, confianza, cat[bench], vol_movil)
+            sem = semanales(m)
+            _mapa_de_calor(sem.corr(), {t: _corto(t) for t in m.columns}, 300)
+            st.caption(f"{len(sem)} semanas. Se usan retornos semanales porque el par USD/CLP se fecha con otra convención diaria y los mercados "
+                       "cierran a distinta hora: la correlación diaria saldría artificialmente baja.")
+    _lecturas(cat[activo], a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, cat[bench], vol_movil)
 
 
-def _lecturas(a: dict, r, rb, e, vh, vp, dd, corr, confianza, b: dict, vol_movil) -> None:
+def _lecturas(a: dict, a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, b: dict, vol_movil) -> None:
     sk, ku = float(stats.skew(r)), float(stats.kurtosis(r))
-    beta = rf.beta_contra(r, rb)
+    beta = rf.beta_contra(a_corr, b_corr)
     excesos = int((r * 100 < -vh).sum())
     t1, t2 = st.columns(2, gap="medium")
     with t1, st.container(border=True):
@@ -260,8 +275,11 @@ def correlaciones(cargadores: dict) -> None:
 
 def _bloque_correlaciones(cat: dict, r: pd.DataFrame, usables: list[str]) -> None:
     nombres = {t: _corto(t) for t in usables}
-    frecuencia = st.segmented_control("Frecuencia de los retornos", ["Diaria", "Semanal"], default="Diaria", key="fri_corr_frec") or "Diaria"
-    base = r if frecuencia == "Diaria" else ((1 + r).resample("W-FRI").prod() - 1)[r.resample("W-FRI").size() > 0]
+    frecuencia = st.segmented_control("Frecuencia de los retornos", ["Semanal", "Diaria"], default="Semanal", key="fri_corr_frec") or "Semanal"
+    base = r if frecuencia == "Diaria" else semanales(r)
+    if frecuencia == "Diaria" and any(cat[t]["tipo"] == "divisa" for t in usables):
+        st.warning("La correlación **diaria** de un par de divisas con otros activos sale cercana a cero por un desfase de fechas de la fuente, "
+                   "no porque sean independientes. Usa la frecuencia semanal.")
     m = base.corr()
     izq, der = st.columns(2, gap="medium")
     with izq, st.container(border=True):
@@ -270,13 +288,14 @@ def _bloque_correlaciones(cat: dict, r: pd.DataFrame, usables: list[str]) -> Non
         st.caption(f"{len(base)} observaciones, {p._fecha(r.index[0])} a {p._fecha(r.index[-1])}, solo fechas con dato en todos. La frecuencia semanal atenúa "
                    "el desfase entre mercados que cierran a distinta hora.")
     with der, st.container(border=True):
-        p._titulo_panel("Correlación móvil", "Retornos diarios")
+        p._titulo_panel("Correlación móvil", f"Retornos {'diarios' if frecuencia == 'Diaria' else 'semanales'}")
         x, y, z = st.columns(3)
         t1 = x.selectbox("Activo A", usables, format_func=_corto, key="fri_corr_a")
         resto = [t for t in usables if t != t1]
         t2 = y.selectbox("Activo B", resto, format_func=_corto, key=f"fri_corr_b_{t1}")
-        ventana = z.selectbox("Ventana (días)", [60, 120, 250], index=1, key="fri_corr_ventana")
-        movil = r[t1].rolling(ventana).corr(r[t2]).dropna()
+        opciones = [60, 120, 250] if frecuencia == "Diaria" else [26, 52, 104]
+        ventana = z.selectbox("Ventana (días)" if frecuencia == "Diaria" else "Ventana (semanas)", opciones, key=f"fri_corr_ventana_{frecuencia}")
+        movil = base[t1].rolling(ventana).corr(base[t2]).dropna()
         if len(movil) < 2:
             p._vacio("la ventana es más larga que la historia común.")
         else:
