@@ -228,7 +228,6 @@ def _inicio(actualizacion: str = "", autora: str = "") -> None:
         {c.icono('lugar', 20)} Santiago de Chile</div>
         <div class="contenido"><div class="ruta">INICIO <span class="linea"></span></div>
         <div class="h1">Financial Research<br>Intelligence</div><div class="subtitulo">Análisis económico y financiero</div>
-        <div class="bajada">Investigación, mercados, riesgo y valorización con un enfoque riguroso en la economía chilena y su contexto global.</div>
         {f'<div class="firma">Creado por {autora}</div>' if autora else ""}
         </div></div>""",
         unsafe_allow_html=True,
