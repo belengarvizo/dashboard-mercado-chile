@@ -185,7 +185,7 @@ def test_flujo_completo_con_ingresos_manuales_rotulados():
     at.number_input(key="pe_val_op_tasa").set_value(0.04).run()
     assert not at.exception, at.exception
     assert any("Estimación condicionada" in w.value for w in at.warning)
-    assert any(m.label.startswith("Valor de mercado") for m in at.metric)
+    assert any(m.label.startswith("Valor de la posición") for m in at.metric)
     at.session_state["dv_subpestana"] = "Sensibilidades y escenarios"
     at.run()
     assert not at.exception, at.exception

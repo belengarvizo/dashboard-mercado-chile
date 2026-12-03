@@ -17,6 +17,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 import pricing_ejemplos as pe
+import pricing_formularios as pform
 import pricing_ui as pu
 from fri import motor, unidades
 
@@ -46,7 +47,7 @@ def test_cada_ejemplo_valoriza_rotulado_e_identico_a_la_api(clave):
 def test_todas_las_variantes_tienen_ejemplo_o_formulario():
     for variantes in pu.FAMILIAS.values():
         for v in variantes:
-            assert (v[3:] in pe.EJEMPLOS) if v.startswith("ej:") else (v in pu.FORMULARIOS)
+            assert (v[3:] in pform.VARIANTES) if v.startswith("pf:") else (v in pu.FORMULARIOS)
             assert pu.nombre_variante(v)
 
 
@@ -83,12 +84,6 @@ def test_pv01_paralelo_y_por_curva_no_se_igualan():
 
 
 # ------------------------------- formularios -------------------------------
-def test_opciones_desde_el_catalogo():
-    assert pu._opciones_de("fra", "posicion") == ["LARGA", "CORTA"]
-    assert pu._opciones_de("futuro", "tipo_futuro") == ["ACCION", "DIVISA", "MATERIA_PRIMA", "TASA_COMPUESTA", "TASA_PLAZO"]
-    assert pu._opciones_de("fra", "nocional") is None
-
-
 def test_escenarios_genericos_desde_los_insumos():
     esc = pu.escenarios_genericos(pe.EJEMPLOS["opcion_divisa_europea"]["solicitud"])
     nombres = [e["nombre"] for e in esc]
@@ -104,24 +99,64 @@ def test_errores_estructurados_sin_rellenar_datos():
     assert not r["ok"] and r["error"]["codigo"] in ("FIJACION_FALTANTE", "DATO_MERCADO", "DATO_FALTANTE")
 
 
-def _app_dinamica():
-    import pricing_ui
+def test_resultados_con_nombres_financieros():
+    fut = pe.EJEMPLOS["futuro_accion"]["solicitud"]
+    etiquetas = [e for e, _, _ in pform.metricas("futuro", fut, motor.api.valorizar(fut)["resultado"])]
+    assert etiquetas[0].startswith("Margen pendiente") and "Precio justo (teórico)" in etiquetas
+    assert "Precio de la última liquidación" in etiquetas
+    op = pe.EJEMPLOS["opcion_divisa_europea"]["solicitud"]
+    etiquetas = [e for e, _, _ in pform.metricas("opcion_divisa", op, motor.api.valorizar(op)["resultado"])]
+    assert etiquetas == ["Valor de la posición (CLP)", "Precio unitario (prima justa por unidad)", "Strike (precio contractual)"]
+    sw = pe.EJEMPLOS["swap_uf"]["solicitud"]
+    etiquetas = [e for e, _, _ in pform.metricas("swap_uf", sw, motor.api.valorizar(sw)["resultado"])]
+    assert "Tasa justa (de equilibrio)" in etiquetas and "Tasa contractual" in etiquetas
+
+
+def _macro_bcch():
     import pandas as pd
-    pricing_ui.render_valorizacion(pd.DataFrame(columns=["nombre", "fecha", "valor"]), pd.DataFrame())
+    return pd.DataFrame({"nombre": [pform.NOMBRE_UF, pform.NOMBRE_DOLAR_OBSERVADO], "fecha": ["2026-12-01", "2026-12-01"],
+                         "valor": [40000.0, 950.0]})
 
 
-@pytest.mark.parametrize("familia, variante", [("Swaps", "ej:swap_uf"), ("Futuros", "ej:futuro_sr3_iniciado"),
-                                               ("Opciones", "ej:opcion_divisa_americana"), ("Forwards y FRA", "ej:fra"),
-                                               ("Swaps", "ej:ccs")])
-def test_formulario_dinamico_valoriza_con_el_motor(familia, variante):
-    at = AppTest.from_function(_app_dinamica, default_timeout=120)
+def _app():
+    """SINTÉTICO: UF y dólar observado con los nombres oficiales de la base (definidos aquí: AppTest aísla la función)."""
+    import pandas as pd
+    import pricing_ui
+    macro = pd.DataFrame({"nombre": ["Unidad de fomento (UF)", "Tipo de cambio observado"], "fecha": ["2026-12-01", "2026-12-01"],
+                          "valor": [40000.0, 950.0]})
+    pricing_ui.render_valorizacion(macro, pd.DataFrame())
+
+
+@pytest.mark.parametrize("familia, variante", [("Swaps", "pf:swap_uf"), ("Futuros", "pf:futuro"), ("Opciones", "pf:opcion_divisa"),
+                                               ("Forwards y FRA", "pf:fra"), ("Swaps", "pf:ccs"), ("Swaps", "pf:swap_tab"),
+                                               ("Opciones", "pf:opcion_dividendos")])
+def test_modo_ejemplo_legible_y_rotulado(familia, variante):
+    at = AppTest.from_function(_app, default_timeout=120)
     at.run()
     at.selectbox(key="pe_familia").set_value(familia).run()
     at.selectbox(key=f"pe_variante_{familia}").set_value(variante).run()
+    at.radio(key=f"pe_modo_{variante[3:]}").set_value("Ejemplo de demostración (sintético)").run()
     assert not at.exception, at.exception
-    assert any("ejemplo sintético" in w.value for w in at.warning)
-    assert any("Resultado hipotético" in w.value for w in at.warning)
-    assert any(m.label.startswith("Valor de mercado") for m in at.metric)
+    assert not any("JSON" in t.label for t in at.text_area)                       # sin estructura técnica
+    assert any("datos sintéticos" in w.value for w in at.warning) and any("Resultado hipotético" in w.value for w in at.warning)
+    assert any(m.label.startswith(("Valor de la posición", "Margen pendiente")) for m in at.metric)
+
+
+def test_modo_manual_empieza_vacio_y_usa_datos_oficiales_del_bcch():
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.run()
+    at.selectbox(key="pe_familia").set_value("Swaps").run()
+    at.selectbox(key="pe_variante_Swaps").set_value("pf:swap_uf").run()
+    assert not at.metric and any("Complete los campos obligatorios" in i.value for i in at.info)
+    at.number_input(key="pf_uf_k").set_value(2.1)
+    at.number_input(key="pf_uf_real").set_value(2.0)
+    at.number_input(key="pf_uf_nom").set_value(5.0).run()
+    assert not at.exception, at.exception
+    assert any(m.label.startswith("Valor de la posición") for m in at.metric)
+    assert any("Estimación condicionada" in w.value for w in at.warning)             # curvas MANUAL; UF OBSERVADO (BCCh)
+    sol = at.session_state["pe_solicitud"]
+    uf = next(i for i in sol["mercado"]["insumos"] if i["tipo"] == "fijaciones")
+    assert uf["origen"] == "OBSERVADO" and uf["fuente"].startswith("Banco Central de Chile") and uf["valores"][0][1] == 40000.0
 
 
 def test_rendimiento_familias_nuevas():

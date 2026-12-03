@@ -26,6 +26,7 @@ import pandas as pd
 import streamlit as st
 
 import pricing_ejemplos
+import pricing_formularios
 import renta_fija as rf
 import renta_fija_ui as rfui
 from catalogo_derivados import SUBYACENTES, nombre_de
@@ -225,89 +226,37 @@ FORMULARIOS = {"forward_accion": _formulario_forward_accion, "forward_divisa": _
 
 # I-2: familias → variantes. Una variante es un formulario de I-1 (clave del instrumento) o un ejemplo del contrato 1.1
 # («ej:<clave>», formulario dinámico).
+# I-2b: las variantes «pf:» usan formularios de contrato en lenguaje financiero (pricing_formularios.py), con un modo
+# «Ejemplo de demostración» que muestra la solicitud sintética oficial como tablas legibles.
 FAMILIAS = {
-    "Forwards y FRA": ["forward_accion", "forward_divisa", "ej:fra"],
-    "Swaps": ["swap_ois", "ej:swap_tasa_plazo_iniciado", "ej:swap_uf", "ej:swap_uf_reconstruccion_icp_uf", "ej:ccs"],
-    "Opciones": ["opcion_accion", "ej:opcion_accion_americana_dividendo", "ej:opcion_divisa_europea",
-                 "ej:opcion_divisa_americana"],
-    "Futuros": ["ej:futuro_accion", "ej:futuro_divisa", "ej:futuro_materia_prima", "ej:futuro_sr3_iniciado",
-                "ej:futuro_tasa_plazo"],
+    "Forwards y FRA": ["forward_accion", "forward_divisa", "pf:fra"],
+    "Swaps": ["swap_ois", "pf:swap_tab", "pf:swap_uf", "pf:ccs"],
+    "Opciones": ["opcion_accion", "pf:opcion_dividendos", "pf:opcion_divisa"],
+    "Futuros": ["pf:futuro"],
 }
 
 
 def nombre_variante(v: str) -> str:
+    if v.startswith("pf:"):
+        return pricing_formularios.VARIANTES[v[3:]][1]
     if v.startswith("ej:"):
         return pricing_ejemplos.EJEMPLOS[v[3:]]["nombre"]
     return NOMBRES[v] + (" (europea o americana)" if v == "opcion_accion" else "")
 
 
-_FECHA = __import__("re").compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def _opciones_de(instrumento: str, campo: str) -> list[str] | None:
-    """Valores permitidos de un campo, si el catálogo del motor los enumera («A|B|C»)."""
-    desc = str(motor.api.catalogo("1.1")["instrumentos"][instrumento]["campos"].get(campo, ""))
-    opciones = [o.strip().split(" ")[0].strip("()'") for o in desc.split("|")]
-    return opciones if "|" in desc and all(o.isupper() or "_" in o for o in opciones) else None
-
-
-def _widget(etiqueta: str, valor, clave: str, opciones: list[str] | None = None, ayuda: str = ""):
-    """Un control por campo según el tipo del valor del ejemplo; dict y list se editan como JSON."""
-    if isinstance(valor, bool):
-        return st.checkbox(etiqueta, value=valor, key=clave, help=ayuda)
-    if isinstance(valor, (int, float)):
-        return st.number_input(etiqueta, value=float(valor) if isinstance(valor, float) else int(valor), key=clave,
-                               help=ayuda, format="%.10g" if isinstance(valor, float) else "%d")
-    if isinstance(valor, str) and opciones and valor in opciones:
-        return st.selectbox(etiqueta, opciones, index=opciones.index(valor), key=clave, help=ayuda)
-    if isinstance(valor, str) and _FECHA.match(valor):
-        return st.date_input(etiqueta, value=date.fromisoformat(valor), key=clave, help=ayuda).isoformat()
-    if isinstance(valor, (dict, list)):
-        texto = st.text_area(etiqueta + " (JSON)", value=json.dumps(valor, ensure_ascii=False, indent=1), key=clave, help=ayuda,
-                             height=120)
-        try:
-            return json.loads(texto)
-        except json.JSONDecodeError as e:
-            st.error(f"{etiqueta}: JSON inválido ({e}).")
-            return None
-    return st.text_input(etiqueta, value="" if valor is None else str(valor), key=clave, help=ayuda)
-
-
-def _formulario_dinamico(clave: str, fv: date) -> dict | None:
-    """Formulario generado desde la estructura del contrato. Parte del ejemplo sintético oficial y se edita campo a
-    campo; cada insumo conserva y declara su origen y su fuente."""
-    ej = pricing_ejemplos.EJEMPLOS[clave]
-    base = ej["solicitud"]
-    instrumento = base["instrumento"]
-    campos_cat = motor.api.catalogo("1.1")["instrumentos"][instrumento]["campos"]
-    st.warning("Formulario cargado con un **ejemplo sintético de demostración** (contrato 1.1). Reemplace los valores y el "
-               "origen de cada dato por los suyos; mientras sea un ejemplo, el resultado se rotula como hipotético.")
-    hipotetico = st.checkbox("Resultado hipotético (ejemplo de demostración)", value=True, key=f"pe_g_{clave}_hip")
-    st.markdown("**Contrato**")
-    contrato = {}
-    columnas = st.columns(3)
-    for n, (campo, valor) in enumerate(base["contrato"].items()):
-        with columnas[n % 3]:
-            contrato[campo] = _widget(campo.replace("_", " "), valor, f"pe_g_{clave}_c_{campo}",
-                                      _opciones_de(instrumento, campo), str(campos_cat.get(campo, "")))
-    st.markdown("**Datos de mercado** (cada uno con su origen y su fuente; FRI no completa ningún dato por usted)")
-    origenes = motor.api.catalogo("1.1")["origenes"]
-    insumos = []
-    for i, ins in enumerate(base["mercado"]["insumos"]):
-        with st.expander(f"{ins['tipo']} · {ins['clave']}", expanded=False):
-            c1, c2 = st.columns([1, 2])
-            nuevo = dict(ins)
-            nuevo["origen"] = c1.selectbox("Origen", origenes, index=origenes.index(ins["origen"]), key=f"pe_g_{clave}_o_{i}")
-            nuevo["fuente"] = c2.text_input("Fuente", value=ins.get("fuente") or "", key=f"pe_g_{clave}_f_{i}")
-            for campo, valor in ins.items():
-                if campo in ("id", "tipo", "clave", "origen", "fuente"):
-                    continue
-                nuevo[campo] = _widget(campo.replace("_", " "), valor, f"pe_g_{clave}_i_{i}_{campo}")
-            insumos.append(nuevo)
-    if any(v is None for v in contrato.values()) or any(v is None for i in insumos for v in i.values()):
-        return None
-    return {"version_contrato": "1.1", "instrumento": instrumento, "fecha_valor": base["fecha_valor"] if hipotetico else fv.isoformat(),
-            "hipotetico": hipotetico, "contrato": contrato, "mercado": {"insumos": insumos}}
+def _formulario_variante(clave: str, fv: date, macro) -> dict | None:
+    """Formulario en lenguaje financiero o, si se elige, el ejemplo sintético de demostración (tablas legibles)."""
+    form, _, ejemplo = pricing_formularios.VARIANTES[clave]
+    modo = st.radio("Datos", ["Ingresar mis datos", "Ejemplo de demostración (sintético)"], horizontal=True, key=f"pe_modo_{clave}")
+    if modo.startswith("Ejemplo"):
+        if clave == "futuro":
+            tipo = st.selectbox("Tipo de futuro del ejemplo", list(pricing_formularios.ejemplos_de_futuro()), key="pe_fut_ejemplo")
+            ejemplo = pricing_formularios.ejemplos_de_futuro()[tipo]
+        st.warning("**Ejemplo de demostración con datos sintéticos.** El resultado se rotula como hipotético; no es una "
+                   "valorización de mercado.")
+        pricing_formularios.ejemplo_legible(ejemplo)
+        return pricing_ejemplos.EJEMPLOS[ejemplo]["solicitud"]
+    return pricing_formularios.FORMULARIOS[form](fv, macro)
 
 
 # ---------------------------------------------------------------------------
@@ -352,9 +301,10 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     familia = c1.selectbox("Familia", list(FAMILIAS), key="pe_familia")
     variante = c2.selectbox("Instrumento", FAMILIAS[familia], format_func=nombre_variante, key=f"pe_variante_{familia}")
     fv = st.date_input("Fecha de valorización", value=pd.Timestamp.today().date(), key="pe_fv")
-    if variante.startswith("ej:"):
-        sol = _formulario_dinamico(variante[3:], fv)
-        nombre = sol["instrumento"] if sol else pricing_ejemplos.EJEMPLOS[variante[3:]]["solicitud"]["instrumento"]
+    if variante.startswith("pf:"):
+        sol = _formulario_variante(variante[3:], fv, macro)
+        ejemplo = pricing_formularios.VARIANTES[variante[3:]][2]
+        nombre = sol["instrumento"] if sol else pricing_ejemplos.EJEMPLOS[ejemplo]["solicitud"]["instrumento"]
     else:
         nombre = variante
         sol = FORMULARIOS[nombre](fv, macro, precios)
@@ -369,11 +319,12 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         return
     _cabecera(r)
     res = r["resultado"]
-    c1, c2 = st.columns(2)
-    c1.metric(f"Valor de mercado ({res['moneda']})", cifra(res["valor"], 2), help=res["signo"])
-    c2.metric("Precio de contratación", cifra(res["precio_contratacion"], 6), help=res["unidad_precio"])
-    st.dataframe(pd.DataFrame([{"Componente": k.replace("_", " "), "Valor": v} for k, v in res["componentes"].items()]),
-                 hide_index=True, use_container_width=True)
+    tarjetas = pricing_formularios.metricas(nombre, sol, res)
+    for col, (etiqueta, valor, ayuda) in zip(st.columns(len(tarjetas)), tarjetas):
+        col.metric(etiqueta, valor, help=ayuda or None)
+    with st.expander("Componentes del cálculo (detalle del motor)"):
+        st.dataframe(pd.DataFrame([{"Componente": k.replace("_", " "), "Valor": v} for k, v in res["componentes"].items()]),
+                     hide_index=True, use_container_width=True)
     if nombre == "futuro":
         st.caption("Futuros: el **valor** es el margen de variación PENDIENTE desde la última liquidación (no el resultado "
                    "acumulado ni un P&L histórico); el **precio de contratación** es el precio teórico. La liquidación diaria "
@@ -458,7 +409,7 @@ def render_sensibilidades(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
              for k, m in s["medidas"].items() if k not in ("griegas", "pv01_paralelo", "pv01_por_curva")]
     if otras:
         st.dataframe(pd.DataFrame(otras), hide_index=True, use_container_width=True)
-    escenarios = ESCENARIOS_BASE[nombre](sol) if (nombre in ESCENARIOS_BASE and not variante.startswith("ej:")) \
+    escenarios = ESCENARIOS_BASE[nombre](sol) if (nombre in ESCENARIOS_BASE and variante in ESCENARIOS_BASE) \
         else escenarios_genericos(sol)
     e = llamar("escenarios", sol, escenarios)
     if not e["ok"]:

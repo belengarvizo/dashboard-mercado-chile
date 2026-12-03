@@ -508,11 +508,14 @@ def render_derivados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
     precios = rfui._precios_en_columnas(df_precios)
     subpestana = st.segmented_control("Subpestaña de Derivados", pricing_ui.SUBPESTANAS, default=pricing_ui.SUBPESTANAS[0],
                                       key="dv_subpestana", label_visibility="collapsed") or pricing_ui.SUBPESTANAS[0]
+    # I-2b: el motor usa además la UF y el dólar observado oficiales del BCCh (fuera del recorte de Renta fija).
+    import pricing_formularios as pf_form
+    macro_motor = df_macro[df_macro["nombre"].isin(set(macro["nombre"]) | {pf_form.NOMBRE_UF, pf_form.NOMBRE_DOLAR_OBSERVADO})]         if df_macro is not None and not df_macro.empty else macro
     if subpestana == pricing_ui.SUBPESTANAS[0]:
-        pricing_ui.render_valorizacion(macro, precios)
+        pricing_ui.render_valorizacion(macro_motor, precios)
         return
     if subpestana == pricing_ui.SUBPESTANAS[1]:
-        pricing_ui.render_sensibilidades(macro, precios)
+        pricing_ui.render_sensibilidades(macro_motor, precios)
         return
     if not pf.yahoo_autorizado():   # M-Y1: la cadena de opciones y el precio vienen de Yahoo en vivo
         st.markdown(pf.html_no_disponible(
