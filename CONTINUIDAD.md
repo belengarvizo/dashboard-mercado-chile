@@ -5,23 +5,28 @@ aprendizaje: macroeconomía, mercados, valorización de derivados, riesgo, regul
 
 ## Publicado
 
-- `586a796` (publicación B): CAPM, Financial Pricing Engine 1.1, Derivados, menú móvil, firma y unidades comunes. Rollback: `9274c07`.
+- `e4eb8b8` (Entrega 1, 3-dic-2026, 15:24 UTC): Macroeconomía completa, panorama de riesgo, correlaciones y carteras, Explorar gráficos, informes y análisis originales.
+  Rollback: `586a796` (publicación B).
 
-## Entregas en curso
+## Entregas
 
-| Entrega | Contenido | Estado |
-|---|---|---|
-| 1. Recuperación funcional | Macroeconomía completa, panorama de riesgo, correlaciones y carteras, Explorar gráficos, acceso a los informes y análisis originales | Rama `entrega-1`, lista para revisión; **sin publicar** |
-| 2. Integración educativa y documental | Knowledge Brain 1.2, conexiones concepto–instrumento–norma, «Comprender esta valorización», Investigación y Observatorio | No iniciada |
-| 3. Informes y cierre | Mejora del generador original, primera edición semanal de prueba, archivo, conexión con Inicio, investigaciones guardadas | No iniciada |
+| Entrega | Estado |
+|---|---|
+| 1. Recuperación funcional | Publicada y verificada |
+| 2. Integración educativa y documental | Rama `entrega-2`, lista para revisión local; **sin publicar** (requiere autorización expresa, en especial los documentos) |
+| 3. Informes y cierre | No iniciada: mejorar el generador original, primera edición semanal de prueba, conexión con Inicio |
 
-## Dónde está cada cosa (Entrega 1)
+## Dónde está cada cosa
 
-- `fri/macro.py`: seis subpestañas de Macroeconomía sobre las series y motores existentes.
-- `fri/riesgo.py`: panorama de riesgo, correlaciones y carteras (`portfolio_lab`, `renta_fija`, `renta_variable`, `market_data`).
-- `fri/interfaz.py`: navegación. `ORIGINALES` abre a pedido el Laboratorio Financiero, el modelo de recesión y el Brief Premercado.
-  `?s=graficos` abre el explorador original; `?s=riesgo&p=derivados` enlaza a una pestaña.
-- `fri/informes.py`: las ediciones del Brief guardadas en `brief_diario` (solo lectura).
+- `fri/macro.py`, `fri/riesgo.py`: pantallas sobre las series y motores existentes. `fri/interfaz.py`: navegación; `ORIGINALES` abre a pedido el Laboratorio, el modelo de recesión y el Brief.
+- `fri/conocimiento.py`: único acceso al Financial Knowledge Brain 1.2; verifica el manifiesto antes de usarlo.
+- `fri/grafo.py`: red de conexiones (conceptos, indicadores, instrumentos, sensibilidades, riesgos y normas), con tipo de relación y citas. Única fuente de definiciones cortas.
+- `fri/comprender.py`: «Comprender esta valorización», con los números que entrega el motor. `fri/investigacion.py`: Investigador, Observatorio y expedientes.
+
+## Instalar el Knowledge Brain (no está en Git)
+
+Los 19 documentos declaran `guardar_texto_en_git: false`. El paquete se descomprime en `vendor/fri_knowledge/` (ignorada por Git) o en la carpeta de `FRI_CONOCIMIENTO_DIR`.
+Publicarlo exige dos decisiones de la propietaria: autorizar los documentos y elegir cómo llega el paquete al servicio sin pasar por Git ni agregar costo. Sin él, FRI funciona y lo dice.
 
 ## Limitaciones conocidas
 
