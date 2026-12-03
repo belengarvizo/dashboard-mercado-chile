@@ -34,9 +34,12 @@ SERIES_MACRO_DE_YAHOO = (
 # las series de Yahoo excluidas.
 SECCIONES_DE_YAHOO = frozenset({
     "Brief Premercado", "Acciones IPSA", "Atribución IPSA", "Acciones Dow Jones", "Riesgo", "Divisas", "Benchmark",
-    "Laboratorio Financiero", "Renta Variable y ETFs", "FX y Carry Trade", "Commodities", "Derivados",
+    "Laboratorio Financiero", "Renta Variable y ETFs", "FX y Carry Trade", "Commodities",
     "Simulación Mesa de Dinero", "Defensa Top-Down",
 })
+# Derivados NO está en la lista desde I-2: «Valorización» y «Sensibilidades y escenarios» funcionan con el Financial
+# Pricing Engine y parámetros manuales. Solo «Mercado y volatilidad» (cadena de opciones de Yahoo en vivo) se bloquea,
+# en derivados_ui.render_derivados.
 
 TITULO = "Fuente no disponible · información pendiente de autorización"
 MENSAJE = ("Los datos de esta sección provienen de Yahoo Finance. Sus términos no autorizan la obtención automatizada ni "

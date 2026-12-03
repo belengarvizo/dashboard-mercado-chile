@@ -38,7 +38,8 @@ def test_solo_un_valor_explicito_autoriza(monkeypatch, valor, esperado):
 
 def test_sin_variable_no_esta_autorizado(sin_autorizacion):
     assert not pf.yahoo_autorizado()
-    assert not pf.seccion_disponible("Acciones IPSA") and not pf.seccion_disponible("Derivados")
+    assert not pf.seccion_disponible("Acciones IPSA")
+    assert pf.seccion_disponible("Derivados")   # I-2: con el motor; solo «Mercado y volatilidad» se bloquea
     assert pf.seccion_disponible("Indicadores macro") and pf.seccion_disponible("Renta Fija") and pf.seccion_disponible(None)
 
 
@@ -106,3 +107,21 @@ def test_la_mitigacion_no_borra_datos():
                  "scripts/actualizar_bcch.py", "scripts/generar_brief.py"):
         texto = open(os.path.join(RAIZ, ruta), encoding="utf-8").read().upper()
         assert "DROP TABLE" not in texto and "TRUNCATE" not in texto and "DELETE FROM PRECIOS" not in texto, ruta
+
+
+def test_derivados_solo_bloquea_mercado_y_volatilidad(sin_autorizacion):
+    from streamlit.testing.v1 import AppTest
+
+    def _app():
+        import pandas as pd
+        import derivados_ui
+        derivados_ui.render_derivados(pd.DataFrame(columns=["nombre", "fecha", "valor"]), pd.DataFrame())
+
+    at = AppTest.from_function(_app, default_timeout=120)
+    at.session_state["dv_subpestana"] = "Mercado y volatilidad"
+    at.run()
+    assert not at.exception and any(pf.TITULO in m.value for m in at.markdown)
+    at.session_state["dv_subpestana"] = "Valorización"
+    at.run()
+    assert not at.exception and not any(pf.TITULO in m.value for m in at.markdown)
+    assert [s.options for s in at.selectbox if s.label == "Familia"]

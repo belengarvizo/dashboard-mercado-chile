@@ -514,6 +514,12 @@ def render_derivados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
     if subpestana == pricing_ui.SUBPESTANAS[1]:
         pricing_ui.render_sensibilidades(macro, precios)
         return
+    if not pf.yahoo_autorizado():   # M-Y1: la cadena de opciones y el precio vienen de Yahoo en vivo
+        st.markdown(pf.html_no_disponible(
+            "Subpestaña: Mercado y volatilidad (cadena de opciones de Yahoo Finance en vivo).",
+            "Valorización y Sensibilidades y escenarios funcionan con el motor y datos que usted ingresa (origen MANUAL)."),
+            unsafe_allow_html=True)
+        return
     st.subheader("Mercado y volatilidad: la cadena de opciones de hoy")
     st.info(
         "Esta sección es distinta a las demás: en vez de leer la base, consulta a **Yahoo Finance en vivo** cada vez "
