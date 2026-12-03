@@ -1,9 +1,9 @@
 {
- "version_motor": "1.0.0",
- "version_contrato": "1.0",
- "commit_origen": "c3b53c01ffba3353f3e74a43dc6fe103f3668847",
+ "version_motor": "1.1.0",
+ "version_contrato": "1.1",
+ "commit_origen": "0649a77171e1b8955e1ba695410df2ce90f97369",
  "archivos": {
-  "valorizacion/__init__.py": "9fdf6a82670c4bf0e6421ce3da7a4135ba74ff291f7d19558e196d1751d89737",
+  "valorizacion/__init__.py": "cdd67d67346ad702d1007e916f320ee15406c0576662c883cfb4dafa24a63dc4",
   "valorizacion/_validacion.py": "fe6073e6b74cf37d3392c181d1d26c8ddfeffeb55fe0306c25944c2e3b84ab86",
   "valorizacion/calibracion/__init__.py": "00b63db46cae2f9b9f529d8cb1037a0b87b324a433f34de7181cef2038737c9f",
   "valorizacion/calibracion/curva_fx.py": "43fc6cf6c927e4c79701239c2c1efad30e37a4941898084e9bc130ac2b94541e",
@@ -55,8 +55,8 @@
   "valorizacion/tasas/capitalizacion.py": "b5bea71ee2b961f5d66f47efecfc4c62b0ef893179c8ce6237b2fae803b73cbe",
   "valorizacion/unidades.py": "02e8b5b54cbf5c284cbee59f936751147a3aa2a563e3535c8bdc9b62ca9889c2",
   "fri_motor/__init__.py": "57c9ca3e32656e9166892f94a4aa9ddb7b77ccf8b4a93a4815129019c02d0181",
-  "fri_motor/api.py": "e1ad59afc9216692a7e7c884c485091eb69a4aee6afad3216ba7d582df03ef34",
-  "fri_motor/verificar.py": "7a1d724aef56da78408e3a7478a7dca914ca96943cf5d34602bc3d566b9b54bd"
+  "fri_motor/api.py": "90a6d3a388de67037b15aa934ec5a7b3714b42c188c3f932d7522e326d91d462",
+  "fri_motor/verificar.py": "2ed8b28840ab309c87f37f7a5cdd4c5cc24cf0c2cf49da554324c8f7e5ff13ab"
  },
  "excluidos_por_regla": [
   "datos_restringidos",

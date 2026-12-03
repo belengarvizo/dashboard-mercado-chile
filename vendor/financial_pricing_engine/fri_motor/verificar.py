@@ -54,6 +54,14 @@ def main() -> int:
         fallas.append("compatibilidad: naturaleza")
     if api.valorizar({**EJEMPLO, "instrumento": "no_existe"}).get("error", {}).get("codigo") != "NO_SOPORTADO":
         fallas.append("compatibilidad: error estructurado")
+    fra = {"version_contrato": "1.1", "instrumento": "fra", "fecha_valor": "2025-01-15", "hipotetico": True,
+           "contrato": {"moneda": "CLP", "curva_proyeccion": "CLP", "fecha_inicio": "2025-07-15", "fecha_fin": "2026-01-15",
+                        "tasa_pactada": 0.05, "nocional": 1e9},
+           "mercado": {"insumos": [{"tipo": "curva_plana", "clave": "CLP", "tasa_continua": 0.05, "origen": "MANUAL"}]}}
+    if not api.valorizar(fra).get("ok"):
+        fallas.append("compatibilidad 1.1: FRA sintético")
+    if api.valorizar({**fra, "version_contrato": "1.0"}).get("error", {}).get("codigo") != "NO_SOPORTADO":
+        fallas.append("compatibilidad 1.0: un instrumento 1.1 debe rechazarse en una solicitud 1.0")
     for f in fallas:
         print("FALLA", f)
     print("autocomprobación:", "OK" if not fallas else f"{len(fallas)} fallas", "| versión", api.version_motor())
