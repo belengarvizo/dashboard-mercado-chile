@@ -3936,7 +3936,7 @@ if _seccion == "Riesgo":
 
         df_macro_riesgo = cargar_series_macro()
         df_resumen_riesgo = calcular_resumen_ipsa(df_acciones, df_macro_riesgo, _hoy_normalizado())
-        betas_todas = df_resumen_riesgo["Beta"].dropna()
+        betas_todas = df_resumen_riesgo["Beta MCO"].dropna()     # H3-B renombró la columna
         tickers_principales_sin_sufijo = [t.replace(".SN", "") for t in TICKERS_IPSA_PRINCIPALES]
         beta_portafolio_5 = betas_todas.reindex(tickers_principales_sin_sufijo).dropna().mean()
 
@@ -3946,7 +3946,9 @@ if _seccion == "Riesgo":
             "Simula el impacto estimado de un shock hipotético al mercado chileno "
             "(proxy ECH) sobre cada acción del IPSA y sobre el portafolio equiponderado "
             "de las 5 principales, con un modelo de un solo factor: "
-            "**impacto estimado = Beta × shock**."
+            "**impacto estimado = Beta × shock**. La Beta es la **Beta MCO** de «Acciones IPSA»: excesos semanales de 2 años "
+            "contra ECH **convertido a pesos**. El shock se lee entonces como un movimiento de ECH en pesos; el peor escenario "
+            "histórico de más abajo se mide en ECH en **dólares**, así que su traspaso a cada acción es solo aproximado."
         )
 
         shock_mercado = st.slider(

@@ -253,3 +253,12 @@ def test_modelo_de_recesion_explica_la_falta_de_historia():
     assert mr.desglose_por_episodio(corto).empty and len(mr.desglose_por_episodio(bueno)) == 1
     fuente = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
     assert fuente.index("except mr.HistoriaInsuficiente") < fuente.index("No se pudo calcular el modelo de recesión")
+
+
+def test_analisis_de_riesgo_usa_una_columna_de_beta_que_existe():
+    """H3-B renombró «Beta» a «Beta MCO» y el stress test quedó pidiendo la columna antigua (KeyError en producción, B)."""
+    fuente = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
+    resumen = fuente[fuente.index("def calcular_resumen_ipsa("):fuente.index("def calcular_resumen_dow_jones(")]
+    import re
+    pedidas = re.findall(r'df_resumen_riesgo\["([^"]+)"\]', fuente)
+    assert pedidas == ["Beta MCO"] and all(f'"{c}":' in resumen for c in pedidas)
