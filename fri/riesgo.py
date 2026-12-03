@@ -20,6 +20,7 @@ import pandas as pd
 import streamlit as st
 from scipy import stats
 
+import capm_chile
 import portfolio_lab as lab
 import renta_fija as rf
 import renta_fija_ui as rfui
@@ -40,6 +41,9 @@ MIN_OBS = 60
 NOMBRE_TREASURY_1Y = rfui.nombre_treasury("1 año")
 INDICES = {SP500: "S&P 500 (índice de precio)", TICKER_DOW_JONES: "Dow Jones (índice de precio)", TICKER_NASDAQ: "Nasdaq Composite (índice de precio)"}
 ESCALA = [[0.0, "#e34948"], [0.5, "#f0efec"], [1.0, "#2a78d6"]]     # la misma del heatmap original
+MIN_SEMANAS = 30
+NOTA_SEMANAL = ("Semanal: entre el último día común de cada semana, sin rellenar precios ni usar la semana en curso. USD/CLP es el dólar observado del BCCh en su fecha de transacción "
+                "(el promedio del día, no un cierre), porque el par de Yahoo se fecha con otra convención.")
 PERIODOS = {"1 año": 1, "2 años": 2, "3 años": 3, "5 años": 5}
 
 
@@ -85,10 +89,48 @@ def caida(r: pd.Series) -> pd.Series:
     return (acumulado / acumulado.cummax().clip(lower=1.0) - 1) * 100
 
 
-def semanales(r: pd.DataFrame | pd.Series):
-    """Retornos compuestos por semana (viernes). Se usan con divisas: Yahoo fecha los pares con otra convención diaria
-    (ver fx_carry.py, CORRELACIONES CON OTRAS SERIES) y la correlación diaria con otros activos sale cercana a cero."""
-    return ((1 + r).resample("W-FRI").prod() - 1)[r.resample("W-FRI").size() > 0]
+USDCLP = "USDCLP=X"
+
+
+def con_dolar_observado(df: pd.DataFrame, macro: pd.DataFrame | None) -> pd.DataFrame:
+    """Para CORRELACIONES, reemplaza el par USD/CLP de Yahoo por el dólar observado del BCCh en su fecha de TRANSACCIÓN.
+
+    Yahoo fecha los pares «=X» con otra convención (trading_correlacion.py) y desplazarlos sería una suposición. El observado tiene una
+    convención oficial: lo publicado el día D resume las operaciones del día hábil bancario anterior, y capm_chile ya la aplica. No se
+    adelanta información ni se rellena: cada valor queda en el día en que se transó, y sin dato no hay fila. Sin la serie, queda el par de Yahoo."""
+    if df.empty or USDCLP not in set(df["ticker"]):
+        return df
+    obs = p.serie_macro(macro, capm_chile.NOMBRE_OBSERVADO) if macro is not None else pd.Series(dtype=float)
+    if len(obs) < MIN_OBS:
+        return df
+    tx = capm_chile.observado_por_fecha_de_transaccion(obs)
+    return pd.concat([df[df["ticker"] != USDCLP], pd.DataFrame({"ticker": USDCLP, "fecha": tx.index, "precio_cierre": tx.to_numpy(), "volumen": np.nan})], ignore_index=True)
+
+
+def retornos_semanales(df: pd.DataFrame, tickers: list[str], inicio=None, fin=None) -> pd.DataFrame:
+    """Retornos entre el último día COMÚN de cada semana (viernes a viernes) y el de la semana siguiente; misma regla que capm_chile.
+
+    Todos los activos se miden sobre las mismas fechas de inicio y fin. Sin precios congelados ni rellenados; si una semana no tiene un día
+    común, se omite junto con el retorno que la cruzaría. La semana en curso, incompleta, no se usa."""
+    columnas = {}
+    for x in tickers:
+        d = df[df["ticker"] == x].assign(fecha=lambda z: pd.to_datetime(z["fecha"])).drop_duplicates("fecha", keep="last").set_index("fecha")
+        columnas[x] = capm_chile.precios_validos(d["precio_cierre"].astype(float), d["volumen"])
+    precios = pd.DataFrame(columnas).dropna()
+    if inicio is not None:
+        precios = precios[precios.index >= pd.Timestamp(inicio)]
+    if fin is not None:
+        precios = precios[precios.index <= pd.Timestamp(fin)]
+    if len(precios) < 2:
+        return pd.DataFrame(columns=tickers, dtype=float)
+    ultimo = max(pd.to_datetime(df["fecha"]).max(), precios.index[-1])
+    semanas = precios.groupby(precios.index.to_period("W-FRI")).last()
+    semanas = semanas[semanas.index.end_time.normalize() <= ultimo]
+    r = semanas.pct_change()
+    consecutivas = pd.Series(semanas.index.asi8, index=semanas.index).diff() == 1
+    r = r[consecutivas]
+    r.index = r.index.end_time.normalize()
+    return r.dropna()
 
 
 def _n(x, dec=2, signo=False) -> str:
@@ -142,9 +184,10 @@ def panorama(cargadores: dict) -> None:
     e = rf.estadisticas_de_retornos(r)
     vh, vp, dd = var_historico(r, confianza), var_parametrico(r, confianza), caida(r)
     con_divisa = "divisa" in (cat[activo]["tipo"], cat[bench]["tipo"])
+    df_corr = con_dolar_observado(df, cargadores["macro"]())
     if con_divisa:
-        juntos = pd.concat([r, rb], axis=1, join="inner").dropna()
-        a_corr, b_corr = semanales(juntos.iloc[:, 0]), semanales(juntos.iloc[:, 1])
+        sem = retornos_semanales(df_corr, [activo, bench], r.index[0])
+        a_corr, b_corr = sem[activo], sem[bench]
     else:
         a_corr, b_corr = r, rb
     corr = rv.correlacion_contra(a_corr, b_corr)
@@ -176,14 +219,12 @@ def panorama(cargadores: dict) -> None:
     with der, st.container(border=True):
         p._titulo_panel("Matriz de correlación", "Retornos semanales")
         disponibles = [t for t in factores if len(retornos(df, t, anios)) >= MIN_OBS]
-        m = matriz_retornos_alineados(df, disponibles, fecha_inicio=r.index[0])
-        if len(disponibles) < 2 or len(m) < MIN_OBS:
-            p._vacio("no hay suficientes fechas comunes.")
+        m = retornos_semanales(df_corr, disponibles, r.index[0]) if len(disponibles) >= 2 else pd.DataFrame()
+        if len(m) < MIN_SEMANAS:
+            p._vacio("no hay suficientes semanas comunes.")
         else:
-            sem = semanales(m)
-            _mapa_de_calor(sem.corr(), {t: _corto(t) for t in m.columns}, 300)
-            st.caption(f"{len(sem)} semanas. Se usan retornos semanales porque el par USD/CLP se fecha con otra convención diaria y los mercados "
-                       "cierran a distinta hora: la correlación diaria saldría artificialmente baja.")
+            _mapa_de_calor(m.corr(), {t: _corto(t) for t in m.columns}, 300)
+            st.caption(f"{len(m)} semanas, {p._fecha(m.index[0])} a {p._fecha(m.index[-1])}. " + NOTA_SEMANAL)
     _lecturas(cat[activo], a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, cat[bench], vol_movil)
     grafo.bloque(grafo.POR_PANTALLA["riesgo"])
 
@@ -259,7 +300,7 @@ def correlaciones(cargadores: dict) -> None:
     if len(elegidos) < 2:
         st.info("Elige al menos dos activos.")
         return
-    df = cargadores["precios"](tickers=tuple(dict.fromkeys(elegidos + [SP500])))
+    df = con_dolar_observado(cargadores["precios"](tickers=tuple(dict.fromkeys(elegidos + [SP500]))), cargadores["macro"]())
     fin = pd.to_datetime(df["fecha"]).max() if len(df) else pd.NaT
     inicio = fin - pd.DateOffset(years=PERIODOS[periodo]) if pd.notna(fin) else None
     usables = [t for t in elegidos if len(retornos(df, t, PERIODOS[periodo])) >= MIN_OBS]
@@ -270,26 +311,29 @@ def correlaciones(cargadores: dict) -> None:
     if len(r) < MIN_OBS:
         st.info("No hay suficientes fechas con dato en todos los activos elegidos.")
         return
-    _bloque_correlaciones(cat, r, usables)
+    _bloque_correlaciones(cat, r, retornos_semanales(df, usables, inicio, fin), usables)
     grafo.bloque(grafo.POR_PANTALLA["correlaciones"])
     p._titulo_panel("2. Construcción de carteras y frontera eficiente", "Motor del Laboratorio Financiero")
     _bloque_cartera(cargadores, cat, usables, inicio, fin)
 
 
-def _bloque_correlaciones(cat: dict, r: pd.DataFrame, usables: list[str]) -> None:
+def _bloque_correlaciones(cat: dict, r: pd.DataFrame, sem: pd.DataFrame, usables: list[str]) -> None:
     nombres = {t: _corto(t) for t in usables}
     frecuencia = st.segmented_control("Frecuencia de los retornos", ["Semanal", "Diaria"], default="Semanal", key="fri_corr_frec") or "Semanal"
-    base = r if frecuencia == "Diaria" else semanales(r)
-    if frecuencia == "Diaria" and any(cat[t]["tipo"] == "divisa" for t in usables):
-        st.warning("La correlación **diaria** de un par de divisas con otros activos sale cercana a cero por un desfase de fechas de la fuente, "
-                   "no porque sean independientes. Usa la frecuencia semanal.")
+    base = r if frecuencia == "Diaria" else sem
+    otras = [_corto(t) for t in usables if cat[t]["tipo"] == "divisa" and t != USDCLP]
+    if otras and any(cat[t]["tipo"] != "divisa" for t in usables):
+        st.warning(f"{', '.join(otras)}: Yahoo fecha estos pares con otra convención y FRI no los desplaza, porque sería una suposición. Frente a otros activos su correlación "
+                   + ("**diaria** sale cercana a cero sin que sean independientes: usa la semanal." if frecuencia == "Diaria" else "semanal queda algo **subestimada**."))
+    if len(base) < MIN_SEMANAS:
+        st.info("No hay suficientes observaciones comunes con esa frecuencia.")
+        return
     m = base.corr()
     izq, der = st.columns(2, gap="medium")
     with izq, st.container(border=True):
         p._titulo_panel("Matriz de correlación", f"Retornos {'diarios' if frecuencia == 'Diaria' else 'semanales'}")
         _mapa_de_calor(m, nombres, 400)
-        st.caption(f"{len(base)} observaciones, {p._fecha(r.index[0])} a {p._fecha(r.index[-1])}, solo fechas con dato en todos. La frecuencia semanal atenúa "
-                   "el desfase entre mercados que cierran a distinta hora.")
+        st.caption(f"{len(base)} observaciones, {p._fecha(base.index[0])} a {p._fecha(base.index[-1])}, solo fechas con dato en todos. " + NOTA_SEMANAL)
     with der, st.container(border=True):
         p._titulo_panel("Correlación móvil", f"Retornos {'diarios' if frecuencia == 'Diaria' else 'semanales'}")
         x, y, z = st.columns(3)

@@ -172,7 +172,6 @@ def test_correlaciones_y_cartera_con_restricciones():
     at.session_state["fri_corr_frec"] = "Diaria"
     at.run()
     _sin_fallas(at)
-    assert "desfase de fechas" in _texto(at)                           # hay un par de divisas entre los activos
 
 
 def test_la_cartera_no_mezcla_monedas_ni_acepta_limites_imposibles():
@@ -265,14 +264,58 @@ def test_analisis_de_riesgo_usa_una_columna_de_beta_que_existe():
     assert pedidas == ["Beta MCO"] and all(f'"{c}":' in resumen for c in pedidas)
 
 
-def test_las_divisas_se_correlacionan_con_retornos_semanales():
-    """Un par fechado un día después parece independiente en diario, pero no en semanal."""
+def _precios_largos(series: dict) -> pd.DataFrame:
+    return pd.concat([pd.DataFrame({"ticker": k, "fecha": s.index, "precio_cierre": s.to_numpy(), "volumen": np.arange(1, len(s) + 1)}) for k, s in series.items()])
+
+
+def test_los_retornos_semanales_usan_las_mismas_fechas_y_no_pierden_dias():
+    """Con feriados distintos, cada retorno semanal es el cociente de precios entre dos fechas con dato en AMBOS activos."""
+    rng = np.random.default_rng(3)
+    f = pd.bdate_range("2021-01-04", periods=600)
+    a = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, .01, 600))), index=f).drop(f[rng.choice(590, 25, replace=False)])
+    b = pd.Series(900 * np.exp(np.cumsum(rng.normal(0, .01, 600))), index=f).drop(f[rng.choice(590, 40, replace=False)])
+    r = fr.retornos_semanales(_precios_largos({"A": a, "B": b}), ["A", "B"])
+    comunes = a.index.intersection(b.index)
+    cortes = pd.Series(comunes, index=comunes).groupby(comunes.to_period("W-FRI")).last()
+    for fin, fila in r.iterrows():
+        d1 = cortes[pd.Period(fin, "W-FRI")]
+        d0 = cortes[pd.Period(fin, "W-FRI") - 1]
+        assert fila["A"] == pytest.approx(a[d1] / a[d0] - 1) and fila["B"] == pytest.approx(b[d1] / b[d0] - 1)
+    assert len(r) == len(cortes) - 1
+
+
+def test_una_semana_sin_dia_comun_no_se_rellena_ni_se_cruza_y_la_semana_en_curso_no_cuenta():
+    f = pd.bdate_range("2026-01-05", "2026-03-04")                       # termina un miércoles
+    a = pd.Series(np.linspace(100, 130, len(f)), index=f)
+    b = pd.Series(np.linspace(50, 80, len(f)), index=f)
+    b = b[~((b.index >= "2026-01-26") & (b.index <= "2026-01-30"))]
+    r = fr.retornos_semanales(_precios_largos({"A": a, "B": b}), ["A", "B"])
+    assert pd.Timestamp("2026-01-30") not in r.index and pd.Timestamp("2026-02-06") not in r.index and r.index.max() == pd.Timestamp("2026-02-27")
+
+
+def test_usdclp_usa_el_observado_en_su_fecha_de_transaccion_sin_anticipar():
+    """Activo que reacciona el mismo día al dólar: con la fecha de publicación parece independiente; con la de transacción, no."""
     rng = np.random.default_rng(5)
-    f = pd.bdate_range("2022-01-03", periods=900)
-    x = pd.Series(rng.normal(0, .01, 900), index=f)
-    y = -x.shift(1).fillna(0) + rng.normal(0, .002, 900)
-    assert abs(x.corr(y)) < .12 and fr.semanales(x).corr(fr.semanales(y)) < -.6
+    f = pd.bdate_range("2023-01-02", periods=700)
+    dolar = pd.Series(900 * np.exp(np.cumsum(rng.normal(0, .008, 700))), index=f)
+    activo = pd.Series(100 * np.exp(np.cumsum(-dolar.pct_change().fillna(0) + rng.normal(0, .002, 700))), index=f)
+    publicado = pd.Series(dolar.to_numpy()[:-1], index=f[1:])            # lo transado en D se publica el día hábil siguiente
+    macro = pd.DataFrame({"nombre": "Tipo de cambio observado", "fecha": publicado.index, "valor": publicado.to_numpy()})
+    df = fr.con_dolar_observado(_precios_largos({"X": activo, fr.USDCLP: publicado}), macro)
+    usd = df[df["ticker"] == fr.USDCLP].set_index("fecha")["precio_cierre"]
+    assert usd.index.max() < publicado.index.max() and (usd == dolar.reindex(usd.index)).all()      # cada valor en el día en que se transó
+    diaria = df.pivot_table(index="fecha", columns="ticker", values="precio_cierre").dropna().pct_change().corr().iloc[0, 1]
+    assert diaria < -.9 and fr.retornos_semanales(df, ["X", fr.USDCLP]).corr().iloc[0, 1] < -.9
+    sin = _precios_largos({"X": activo, fr.USDCLP: publicado})
+    assert fr.con_dolar_observado(sin, None) is sin                       # sin la serie oficial no se inventa otra
+
+
+def test_panorama_con_usdclp_y_aviso_para_otros_pares():
     at = _correr("riesgo", "Panorama general")
     at.selectbox(key="fri_riesgo_activo").set_value("USDCLP=X").run()
     _sin_fallas(at)
     assert "Retornos semanales comunes" in _texto(at)
+    at = _correr("riesgo", "Correlaciones y diversificación")
+    at.multiselect(key="fri_corr_activos").set_value(["SPY", "ECH", "EURUSD=X"]).run()
+    _sin_fallas(at)
+    assert "algo **subestimada**" in _texto(at)
