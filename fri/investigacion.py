@@ -83,7 +83,10 @@ def _panel_fuentes(citas: list[tuple[str, int]], lista: bool) -> None:
                 st.markdown(f"- `{d}`, n.º {n}")
             return
         fichas = {d["id"]: d for d in k.documentos()}
-        for doc, numero in citas:
+        ocultas = [x for x in citas if x[0] not in fichas]
+        if ocultas:
+            st.caption(f"{len(ocultas)} {'cita' if len(ocultas) == 1 else 'citas'} a documentos que la propietaria no autorizó mostrar en FRI.")
+        for doc, numero in [x for x in citas if x[0] in fichas]:
             f, pag = fichas[doc], k.pagina(doc, numero)
             with st.expander(f"{f['titulo'][:60]}… · {f['unidad']} {numero}"):
                 st.markdown(_etiqueta(f["etiqueta"], _color(f["clase"])), unsafe_allow_html=True)
@@ -304,7 +307,8 @@ def regulacion(_cargadores: dict) -> None:
         novedades.append((circ[0]["fecha"] if circ else (f["fecha"] or ""), i, f, circ))
     novedades.sort(key=lambda x: x[0], reverse=True)
     for _, i, f, circ in novedades:
-        _norma(i, f, circ)
+        if i in NORMAS:
+            _norma(i, f, circ)
     _brechas()
 
 

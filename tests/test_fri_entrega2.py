@@ -31,6 +31,18 @@ import renta_fija_ui as rfui  # noqa: E402
 from fri import comprender, conocimiento as k, grafo, investigacion as inv, motor  # noqa: E402
 
 INSTALADO = k.raiz().joinpath("MANIFIESTO.json").exists()
+TODOS = {"paquete_sha256": k.SHA256_PAQUETE, "documentos": {}}
+
+
+@pytest.fixture(autouse=True)
+def _todo_autorizado(tmp_path_factory, monkeypatch):
+    """Las pruebas de contenido usan una autorización completa de PRUEBA; las de autorización la cambian."""
+    if INSTALADO and not TODOS["documentos"]:
+        catalogo = json.loads((k.raiz() / "catalogo" / "catalogo.json").read_text(encoding="utf-8"))["documentos"]
+        TODOS["documentos"] = {d["id"]: {"almacenar_en_git": False, "mostrar_en_fri": True} for d in catalogo}
+    ruta = tmp_path_factory.getbasetemp() / "autorizacion_prueba.json"
+    ruta.write_text(json.dumps(TODOS), encoding="utf-8")
+    monkeypatch.setenv("FRI_CONOCIMIENTO_AUTORIZACION", str(ruta))
 con_paquete = pytest.mark.skipif(not INSTALADO, reason="El paquete fri-knowledge no se guarda en el repositorio y no está instalado en esta máquina.")
 
 
@@ -318,3 +330,57 @@ def test_las_pantallas_financieras_muestran_sus_conexiones():
     assert set(grafo.POR_PANTALLA) - {"riesgo", "correlaciones"} == set(fm.VISTAS)
     assert all(i in grafo.NODOS for ids in grafo.POR_PANTALLA.values() for i in ids)
     assert "comprender.mostrar(nombre, sol, r, macro, llamar)" in open(os.path.join(RAIZ, "pricing_ui.py"), encoding="utf-8").read()
+
+
+# ---------------------------------------------------------------------------
+# Autorización por documento y entrega del paquete
+# ---------------------------------------------------------------------------
+@con_paquete
+def test_sin_autorizacion_no_se_muestra_ningun_documento(monkeypatch, tmp_path):
+    monkeypatch.setenv("FRI_CONOCIMIENTO_AUTORIZACION", str(tmp_path / "no_existe.json"))
+    ok, motivo = k.disponible()
+    assert not ok and "no autorizó" in motivo
+
+
+@con_paquete
+def test_solo_los_documentos_autorizados_se_buscan_citan_y_abren(monkeypatch, tmp_path):
+    ruta = tmp_path / "a.json"
+    ruta.write_text(json.dumps({"paquete_sha256": k.SHA256_PAQUETE, "documentos": {grafo.CMF_CRED: {"mostrar_en_fri": True}, grafo.V2: {"mostrar_en_fri": False}}}), encoding="utf-8")
+    monkeypatch.setenv("FRI_CONOCIMIENTO_AUTORIZACION", str(ruta))
+    assert [d["id"] for d in k.documentos()] == [grafo.CMF_CRED]
+    assert k.pagina(grafo.V2, 11) is None and k.indice_de(grafo.V2) == [] and k.circulares_por_hoja(grafo.CMF_MERC) == []
+    r = k.biblioteca().recuperar("swap curva soberana derivados")
+    assert {x["documento"]["id"] for x in r["resultados"] + r["evidencia_complementaria"]} <= {grafo.CMF_CRED}
+    assert k.biblioteca().metodologia("swap_ois") == []
+    ruta.write_text(json.dumps({"paquete_sha256": "otro", "documentos": {}}), encoding="utf-8")
+    with pytest.raises(k.ConocimientoNoDisponible, match="otro paquete"):
+        k.autorizacion()
+
+
+@con_paquete
+def test_el_zip_original_se_verifica_y_se_descomprime_fuera_del_repositorio(monkeypatch, tmp_path):
+    import shutil as sh
+    original = os.environ.get("FRI_PAQUETE_ORIGINAL", os.path.join(os.path.expanduser("~"), "Proyectos", "biblioteca-financiera", "dist", "fri-knowledge-v1-2.zip"))
+    if not os.path.exists(original):
+        pytest.skip("zip original no disponible en esta máquina")
+    zip_prueba = tmp_path / "fri-knowledge-v1-2.zip"
+    sh.copy(original, zip_prueba)
+    monkeypatch.setattr(k, "ZIP", zip_prueba)
+    monkeypatch.setattr(k.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    carpeta = k._desde_zip()
+    assert k.verificar(carpeta)["contrato"] == "1.2" and str(carpeta).startswith(str(tmp_path / "tmp"))
+    malo = tmp_path / "malo.zip"
+    malo.write_bytes(zip_prueba.read_bytes()[:-10] + b"0123456789")
+    monkeypatch.setattr(k, "ZIP", malo)
+    sh.rmtree(carpeta)
+    with pytest.raises(k.ConocimientoNoDisponible, match="no es el paquete"):
+        k._desde_zip()
+
+
+def test_los_expedientes_no_se_guardan_en_el_servidor():
+    """Investigaciones guardadas: sin escritura a disco ni a la base, sin estado global; solo descarga al navegador y lectura del archivo subido."""
+    fuente = open(os.path.join(RAIZ, "fri", "investigacion.py"), encoding="utf-8").read()
+    for prohibido in ("open(", "write_", "to_sql", "engine", "session(", "cache_resource", "global ", "Path("):
+        assert prohibido not in fuente, prohibido
+    assert "st.download_button" in fuente and "st.file_uploader" in fuente

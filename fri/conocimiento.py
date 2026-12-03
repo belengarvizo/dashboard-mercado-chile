@@ -1,8 +1,14 @@
 """Único punto de acceso de FRI al Financial Knowledge Brain (paquete fri-knowledge 1.2, contrato 1.2).
 
-INSTALACIÓN. El paquete se descomprime en vendor/fri_knowledge/ (ignorada por Git: el catálogo de sus documentos declara
-«guardar_texto_en_git: false») o en la carpeta que indique FRI_CONOCIMIENTO_DIR. Sin él, FRI funciona igual y las pantallas lo dicen.
-Así, publicar el código NO publica los documentos: eso exige una autorización y una forma de instalarlos aparte.
+DÓNDE ESTÁ EL PAQUETE (la primera que exista):
+    1. FRI_CONOCIMIENTO_DIR: una carpeta ya descomprimida (vista previa local).
+    2. vendor/fri_knowledge/: carpeta descomprimida, ignorada por Git.
+    3. vendor/fri-knowledge-v1-2.zip: el zip distribuible ORIGINAL, sin editar, que solo entra al repositorio si la propietaria lo
+       autoriza. Se comprueba su SHA-256 y se descomprime en una carpeta temporal del servicio al primer uso (el disco del servicio es
+       efímero: se repite en cada arranque, sin costo).
+AUTORIZACIÓN POR DOCUMENTO (sin tocar el catálogo del Knowledge Brain): fri/conocimiento_autorizacion.json, o el archivo que indique
+FRI_CONOCIMIENTO_AUTORIZACION. Separa «guardar en Git» de «mostrar en FRI». Un documento sin «mostrar_en_fri: true» no se busca, no se cita
+ni se abre. Sin el archivo no se muestra ninguno. Sin el paquete, FRI funciona igual y las pantallas lo dicen.
 
 VERIFICACIÓN. Antes de usarlo se comprueba MANIFIESTO.json: contrato, los 19 documentos y el SHA-256 de cada archivo. Si algo difiere, no se usa.
 
@@ -18,6 +24,8 @@ import os
 import re
 import sqlite3
 import sys
+import tempfile
+import zipfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -40,9 +48,47 @@ class ConocimientoNoDisponible(RuntimeError):
     """El paquete no está instalado o no pasó la verificación (el mensaje se muestra en pantalla)."""
 
 
+REPO = Path(__file__).resolve().parents[1]
+ZIP = REPO / "vendor" / "fri-knowledge-v1-2.zip"
+
+
+def _desde_zip() -> Path:
+    destino = Path(tempfile.gettempdir()) / f"fri_knowledge_{SHA256_PAQUETE[:12]}"
+    if (destino / "MANIFIESTO.json").exists():
+        return destino
+    if _sha(ZIP) != SHA256_PAQUETE:
+        raise ConocimientoNoDisponible("el zip del repositorio no es el paquete fri-knowledge 1.2 aprobado")
+    with zipfile.ZipFile(ZIP) as z:
+        if any(n.startswith(("/", "\\")) or ".." in Path(n).parts for n in z.namelist()):
+            raise ConocimientoNoDisponible("el zip contiene rutas no permitidas")
+        provisoria = Path(tempfile.mkdtemp(prefix="fri_knowledge_"))
+        z.extractall(provisoria)
+    try:
+        provisoria.replace(destino)
+    except OSError:          # otro proceso ya lo descomprimió
+        pass
+    return destino
+
+
 def raiz() -> Path:
     propia = os.environ.get("FRI_CONOCIMIENTO_DIR")
-    return Path(propia) if propia else Path(__file__).resolve().parents[1] / "vendor" / "fri_knowledge"
+    if propia:
+        return Path(propia)
+    carpeta = REPO / "vendor" / "fri_knowledge"
+    if (carpeta / "MANIFIESTO.json").exists() or not ZIP.exists():
+        return carpeta
+    return _desde_zip()
+
+
+def autorizacion() -> dict:
+    """{doc_id: {"almacenar_en_git": bool, "mostrar_en_fri": bool}} decidido por la propietaria. Vacío = nada autorizado."""
+    ruta = Path(os.environ.get("FRI_CONOCIMIENTO_AUTORIZACION") or REPO / "fri" / "conocimiento_autorizacion.json")
+    if not ruta.exists():
+        return {}
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    if datos.get("paquete_sha256") != SHA256_PAQUETE:
+        raise ConocimientoNoDisponible("la autorización corresponde a otro paquete")
+    return {i: d for i, d in datos.get("documentos", {}).items() if isinstance(d, dict)}
 
 
 def _sha(ruta: Path) -> str:
@@ -68,7 +114,7 @@ def verificar(carpeta: Path) -> dict:
 
 
 @lru_cache(maxsize=2)
-def _cargar(carpeta: str):
+def _cargar(carpeta: str, _autorizacion: str):
     base = Path(carpeta)
     verificar(base)
     try:
@@ -81,11 +127,15 @@ def _cargar(carpeta: str):
     from bf.contrato import VERSION_CONTRATO, Biblioteca
     if VERSION_CONTRATO != CONTRATO:
         raise ConocimientoNoDisponible(f"contrato {VERSION_CONTRATO}; FRI espera {CONTRATO}")
-    return Biblioteca(base / "indice_fri.sqlite", cargar(base / "catalogo" / "catalogo.json"), modalidad="paquete_fri")
+    aut = autorizacion()
+    docs = [d for d in cargar(base / "catalogo" / "catalogo.json") if aut.get(d.id, {}).get("mostrar_en_fri") is True]
+    if not docs:
+        raise ConocimientoNoDisponible("la propietaria aún no autorizó mostrar documentos del paquete en FRI")
+    return Biblioteca(base / "indice_fri.sqlite", docs, modalidad="paquete_fri")
 
 
 def biblioteca():
-    return _cargar(str(raiz()))
+    return _cargar(str(raiz()), json.dumps(autorizacion(), sort_keys=True))
 
 
 def disponible() -> tuple[bool, str]:
@@ -135,11 +185,15 @@ def pagina(doc_id: str, numero: int) -> dict | None:
 
 
 def indice_de(doc_id: str) -> list[tuple[int, str]]:
+    if doc_id not in biblioteca().cat:
+        return []
     return [(p, (e or "").lstrip("# ")[:110]) for p, e in _consulta("SELECT pagina, encabezado FROM paginas_meta WHERE doc_id=? ORDER BY pagina", (doc_id,))]
 
 
 def circulares_por_hoja(doc_id: str) -> list[dict]:
     """Qué circular modificó cada hoja, leído del pie «Circular N°… / dd.mm.aaaa» del propio texto oficial."""
+    if doc_id not in biblioteca().cat:
+        return []
     grupos: dict[tuple[str, str], list[int]] = {}
     for p, t in _consulta("SELECT pagina, texto FROM paginas_texto WHERE doc_id=? ORDER BY pagina", (doc_id,)):
         for numero, fecha in re.findall(r"Circular N[°º] ?([\d.]+) ?/ ?(\d{2}\.\d{2}\.\d{4})", t):
