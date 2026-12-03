@@ -13,3 +13,7 @@ verificar_final.py
 verificar_metadata.py
 verificar_prod.py
 verificar_prod2.py
+
+# Financial Knowledge Brain: los textos de sus documentos NO se guardan en Git (guardar_texto_en_git: false en su catálogo).
+# Se instala aparte, verificando hash y manifiesto (ver fri/conocimiento.py). FRI funciona sin él.
+vendor/fri_knowledge/
