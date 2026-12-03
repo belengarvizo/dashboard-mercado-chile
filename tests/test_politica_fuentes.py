@@ -99,7 +99,7 @@ def test_la_aplicacion_corta_la_lectura_y_las_secciones():
     assert "if not pf.seccion_disponible(_seccion):" in fuente and "_seccion = None" in fuente
     assert "return pf.filtrar_series_macro(" in fuente
     interfaz = open(os.path.join(RAIZ, "fri", "interfaz.py"), encoding="utf-8").read()
-    assert 'if cual in ("riesgo", "mercados") and not pf.yahoo_autorizado():' in interfaz
+    assert 'if cual in ("riesgo", "mercados", "correlaciones") and not pf.yahoo_autorizado():' in interfaz
 
 
 def test_la_mitigacion_no_borra_datos():

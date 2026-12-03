@@ -69,7 +69,7 @@ def test_el_informe_dominical_muestra_su_estado_real_y_no_publica():
 def test_el_archivo_no_muestra_ediciones_ficticias():
     at = _correr("Archivo de informes")
     texto = _texto(at)
-    assert "Sin ediciones publicadas" in texto and "DESHABILITADO" in texto
+    assert "Sin ediciones publicadas" in texto and "sin acceso a los datos del dashboard" in texto
     assert not at.button
 
 
@@ -79,7 +79,7 @@ def test_el_informe_especializado_es_el_existente_y_no_el_dominical():
     assert "no es el informe dominical" in texto and "no es el informe semanal" in texto
     assert [b.label for b in at.button] == ["Preparar informe"]                # el mismo botón de renta_fija_ui
     assert at.selectbox[0].label == "Período que cubre el informe"
-    assert "Brief Premercado (diario)" in texto and "No se presenta como informe semanal" in texto
+    assert "Brief Premercado (diario)" in texto and "No es el informe semanal" in texto
 
 
 def test_sin_precios_el_informe_especializado_no_se_arma():

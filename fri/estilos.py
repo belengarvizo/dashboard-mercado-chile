@@ -73,6 +73,9 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .fri-control-pendiente {{ border: 1px dashed {T['dorado_suave']}; color: {T['texto_3']}; border-radius: 6px; padding: 6px 14px; font-size: 14px;
   display: flex; gap: 8px; align-items: center; cursor: not-allowed; opacity: .8; }}
 .fri-control-pendiente em {{ font-style: normal; font-size: 11px; letter-spacing: 1px; color: {T['dorado_suave']}; border-left: 1px solid {T['borde_fuerte']}; padding-left: 8px; }}
+a.fri-control, a.fri-control:visited {{ border: 1px solid {T['dorado_suave']}; color: {T['texto']}; border-radius: 6px; padding: 6px 14px; font-size: 14px;
+  display: flex; gap: 8px; align-items: center; text-decoration: none; }}
+a.fri-control:hover, a.fri-control:focus-visible {{ border-color: {T['dorado']}; color: {T['dorado']}; }}
 .fri-icono-inactivo {{ opacity: .45; cursor: not-allowed; display: inline-flex; }}
 
 /* ---------- Cabecera de páginas interiores (más baja, con fotografía) ---------- */
@@ -339,7 +342,13 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
      porque la portada tiene alto fijo y el texto va posicionado encima. Aquí la portada crece con su texto; misma
      imagen, mismo orden y mismos estilos. */
   .fri-portada {{ height: auto; min-height: 300px; }}
-  .fri-portada .contenido {{ position: relative; top: 0; left: 0; max-width: none; padding: 22px 2.2rem 44px 2.2rem; }}
+  .fri-portada .contenido {{ position: relative; top: 0; left: 0; max-width: none; padding: 22px 1rem 44px 1rem; }}
+  /* La cabecera y la portada se salían 19 px por lado: su margen negativo era mayor que el relleno de la página en móvil. */
+  .fri-encabezado, .fri-portada {{ margin-left: -1rem; margin-right: -1rem; }}
+  /* Tablas anchas: se desplazan dentro de su recuadro, y la explicación emergente se abre fija al pie para poder leerla. */
+  [data-testid="stMarkdownContainer"]:has(> table) {{ overflow-x: auto; }}
+  .glosario-tooltip .glosario-tooltip-texto {{ position: fixed !important; left: 12px !important; right: 12px !important; top: auto !important;
+    bottom: 12px !important; width: auto !important; max-height: 55vh !important; transform: none !important; margin: 0 !important; }}
 }}
 </style>
 """

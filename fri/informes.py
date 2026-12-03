@@ -3,11 +3,11 @@
 Qué hay y qué no:
     - Informe semanal (dominical, 3–4 páginas): NO está implementado. La pantalla muestra su estado real (sin ediciones,
       publicación deshabilitada) y la próxima fecha prevista. No hay tarea programada ni generación con IA.
-    - Archivo de informes: estructura preparada; no hay almacenamiento persistente de ediciones (decisión pendiente,
-      ver la especificación: GitHub no es base de datos y el disco del servicio no es persistente). Se muestra vacío.
+    - Archivo de informes: las ediciones del Brief Premercado que el sistema automático original ya guarda en la base
+      (tabla brief_diario, una por fecha), solo para leer y descargar. Aún no hay ediciones semanales.
     - Informes especializados: el PDF de renta fija EXISTENTE (informe_renta_fija.generar), con el mismo botón que en
       Mercados → Renta fija (renta_fija_ui._descarga_del_informe). Se rotula como especializado: no es el dominical.
-    - El Brief Premercado diario sigue solo en la interfaz clásica y no se presenta como informe dominical.
+    - El Brief Premercado diario (original) se abre desde «Informes especializados»; no se presenta como informe dominical.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def informe_semanal(fecha_larga, proxima_publicacion) -> None:
         st.markdown(
             f'<p style="color:{T["texto_2"]};font-size:15px">Estado: <b style="color:{T["texto"]}">{ESTADO_INFORME_SEMANAL}</b>. '
             f'Todavía no hay ediciones publicadas: el motor del informe dominical (3–4 páginas, blanco, negro y acentos rojos), su '
-            f'almacenamiento y su programación no están implementados. No se generan informes de prueba ni textos ficticios.</p>'
+            f'almacenamiento y su programación no están implementados. No se generan informes de prueba ni textos ficticios. El informe automático original (Brief Premercado) está en «Informes especializados» y sus ediciones guardadas en «Archivo de informes».</p>'
             f'<span class="boton-inactivo" title="Deshabilitado: sin ediciones">Leer informe (PDF)</span> '
             f'<span class="boton-inactivo" title="Deshabilitado: sin ediciones" style="margin-left:8px">Descargar PDF</span>',
             unsafe_allow_html=True)
@@ -51,11 +51,41 @@ def informe_semanal(fecha_larga, proxima_publicacion) -> None:
                     f'deshabilitada. Una edición semanal; sin informes diarios, alertas intradía ni correos.</p>', unsafe_allow_html=True)
 
 
-def archivo() -> None:
+def _briefs(cargadores: dict | None) -> None:
+    """Histórico del Brief Premercado: solo lectura de lo que el sistema original ya guardó; nada se genera ni se corrige aquí."""
     with st.container(border=True):
-        _titulo("Archivo de informes", "Ediciones semanales y reportes especiales")
-        st.markdown(f'<div class="fri-control-pendiente" style="padding:9px 14px;margin:6px 0 10px 0;width:fit-content">'
-                    f'{c.icono("buscar", 18, T["texto_3"])}Buscar en el archivo<em>DESHABILITADO</em></div>', unsafe_allow_html=True)
+        _titulo("Brief Premercado: ediciones anteriores", "Informe automático original · en inglés")
+        import politica_fuentes as pf   # M-Y1: el Brief puede citar cifras de Yahoo; misma regla que su sección original
+        if not pf.seccion_disponible("Brief Premercado"):
+            st.markdown(pf.html_no_disponible("Las ediciones guardadas pueden citar precios de Yahoo Finance."), unsafe_allow_html=True)
+            return
+        cargar = (cargadores or {}).get("briefs")
+        if cargar is None:
+            st.caption("No disponible: sin acceso a los datos del dashboard.")
+            return
+        try:
+            df = cargar()
+        except Exception as e:  # noqa: BLE001
+            st.warning(f"No se pudo leer el histórico de informes: {e}")
+            return
+        if df.empty:
+            st.caption("La base no tiene ediciones guardadas.")
+            return
+        df = df.assign(fecha=pd.to_datetime(df["fecha"])).sort_values("fecha", ascending=False).set_index("fecha")
+        st.caption(f"{len(df)} ediciones guardadas, del {df.index.min():%d-%m-%Y} al {df.index.max():%d-%m-%Y}. Son textos generados por IA en su fecha, "
+                   "sin revisión posterior: sirven como registro, no como análisis vigente.")
+        fecha = st.selectbox("Edición", list(df.index), format_func=lambda f: f"{f:%d-%m-%Y}", key="fri_archivo_brief")
+        texto = str(df.loc[fecha, "contenido"])
+        st.download_button("Descargar esta edición (.txt)", texto.encode("utf-8"), f"brief_premercado_{fecha:%Y-%m-%d}.txt", "text/plain")
+        with st.expander("Leer la edición", expanded=True):
+            st.markdown(texto.replace("$", "\\$"))
+            st.caption(f"Generado el {pd.Timestamp(df.loc[fecha, 'generado_en']):%d-%m-%Y %H:%M}.")
+
+
+def archivo(cargadores: dict | None = None) -> None:
+    _briefs(cargadores)
+    with st.container(border=True):
+        _titulo("Informe semanal", "Ediciones semanales y reportes especiales")
         st.markdown(c.tabla(["Informe", "Tipo", "Fecha de publicación", "Tamaño"], [["Sin ediciones publicadas", "—", "—", "—"]]),
                     unsafe_allow_html=True)
         st.markdown('<div class="fri-nota">El archivo será permanente e inmutable: una edición publicada no se sobrescribe. El '
@@ -92,7 +122,7 @@ def especializados(cargadores: dict | None) -> None:
             return
         rfui._descarga_del_informe(rfui._recortar(macro), ancho)
     with st.container(border=True):
-        _titulo("Brief Premercado (diario)", "Interfaz clásica")
-        st.markdown(f'<p style="color:{T["texto_2"]};font-size:14.5px">El brief diario sigue disponible en la interfaz clásica y '
-                    f'dejará de ejecutarse cuando exista el informe dominical (decisión aprobada). No se presenta como informe semanal.</p>',
+        _titulo("Brief Premercado (diario)", "Informe automático original")
+        st.markdown(f'<p style="color:{T["texto_2"]};font-size:14.5px">Se genera con la automatización original. Ábrelo aquí abajo, con sus '
+                    f'indicadores, noticias y PDF; las ediciones anteriores están en «Archivo de informes». No es el informe semanal.</p>',
                     unsafe_allow_html=True)

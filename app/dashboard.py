@@ -331,6 +331,12 @@ def cargar_brief_diario():
         return df
 
 
+@st.cache_data(ttl=3600)
+def cargar_briefs_historicos():
+    """Ediciones del Brief Premercado que guardó el cron (una por fecha). Solo lectura, para Informes → Archivo."""
+    return pd.read_sql("SELECT fecha, contenido, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+
+
 def calcular_cambios_periodo(serie: pd.Series) -> dict:
     """% de cambio 1D/1W/1M/YTD de una serie de precios ordenada por fecha,
     respecto al último valor disponible. Compartido entre el heatmap de
@@ -2462,7 +2468,8 @@ if _MODO_FRI:
     # La interfaz FRI elige la sección por su menú y sus pestañas, y devuelve el mismo nombre de sección que usa el
     # resto del script (o None si la pestaña aún no tiene una sección existente): se ejecuta el mismo código de siempre.
     _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
-                              cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones})
+                              cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
+                                          "briefs": cargar_briefs_historicos})
 else:
     if fri_ui.modo_configurado() == "fri":   # solo con FRI_INTERFAZ=fri y ?ui=clasica: enlace para volver
         st.sidebar.markdown('<a href="?ui=fri" target="_self">Volver a la interfaz FRI</a>', unsafe_allow_html=True)

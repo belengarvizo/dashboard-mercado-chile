@@ -101,6 +101,8 @@ def tarjeta(nombre: str, serie: pd.Series, fuente: str, *, decimales: int = 2, s
         ch = c.chip(cambio_abs, "pp", 1 if decimales <= 1 else 2, invertir)
     elif variacion == "pb":
         ch = c.chip(cambio_abs * 100, "pb", 0, invertir)
+    elif variacion == "indice":                     # índices sin unidad que pueden ser negativos (NFCI): diferencia simple
+        ch = c.chip(cambio_abs, "", 2, invertir)
     else:
         ch = c.chip(cambio_pct, "%", 2, invertir)
     # La comparación se rotula con la FECHA del dato anterior: tras fines de semana, feriados o huecos no es «1 día».
@@ -172,8 +174,8 @@ def _figura(alto: int = 300) -> go.Figure:
     return fig
 
 
-def _etiqueta_final(fig, serie: pd.Series, texto: str, color: str) -> None:
-    fig.add_annotation(x=serie.index[-1], y=float(serie.iloc[-1]), text=f"<b>{texto}</b>", showarrow=False, xanchor="left", xshift=8,
+def _etiqueta_final(fig, serie: pd.Series, texto: str, color: str, desplazar: int = 0) -> None:
+    fig.add_annotation(x=serie.index[-1], y=float(serie.iloc[-1]), text=f"<b>{texto}</b>", showarrow=False, xanchor="left", xshift=8, yshift=desplazar,
                        font=dict(color=T["fondo"], size=12.5), bgcolor=color, borderpad=3)
 
 
@@ -410,16 +412,3 @@ def panorama_mercados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
                 'un cambio de un día (fines de semana, feriados o huecos). 1A: retorno de los últimos '
                 '12 meses (renta_fija.retorno_ultimo_anio). Cada tabla usa la última fecha disponible de su propia serie.</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="fri-nota">{NOTA_ANTIGUEDAD}</div>', unsafe_allow_html=True)
-
-
-# ---------------------------------------------------------------------------
-# Riesgo y derivados → Panorama general
-# ---------------------------------------------------------------------------
-def panorama_riesgo() -> None:
-    motivo = ("Requiere la serie directa del IPSA (no disponible). Los motores existentes (volatilidad, VaR, drawdown) se aplican hoy a "
-              "acciones individuales en «Análisis de riesgo»; no se trasladan al índice sin validarlos.")
-    st.markdown('<div class="fri-kpis" style="grid-template-columns:repeat(4,1fr)">' + "".join(
-        no_disponible(n, motivo) for n in ("Volatilidad anualizada IPSA", "VaR IPSA (95 %, 1 día)", "Drawdown máximo IPSA",
-                                           "Correlación IPSA / S&P 500")) + "</div>", unsafe_allow_html=True)
-    st.markdown('<div class="fri-nota">Las métricas de riesgo disponibles (por acción y por cartera) están en las pestañas «Análisis de riesgo» y '
-                '«Derivados».</div>', unsafe_allow_html=True)

@@ -116,8 +116,7 @@ def test_cada_pestana_conectada_devuelve_la_seccion_existente(seccion, pestaña,
     assert _correr(seccion, pestaña, apartado).session_state["_devuelta"] == esperada
 
 
-@pytest.mark.parametrize("seccion, pestaña", [("macro", "Inflación"), ("riesgo", "Correlaciones y diversificación"),
-                                               ("investigacion", "Investigador")])
+@pytest.mark.parametrize("seccion, pestaña", [("investigacion", "Regulación financiera"), ("investigacion", "Investigador")])
 def test_las_pestanas_sin_seccion_dicen_que_estan_pendientes(seccion, pestaña):
     at = _correr(seccion, pestaña)
     assert at.session_state["_devuelta"] is None
@@ -131,7 +130,7 @@ def test_inicio_sin_barra_superior_y_secciones_interiores_con_barra_sin_campana(
     assert any("Financial Research<br>Intelligence" in m.value for m in inicio.markdown)
     interior = _correr("mercados", "Renta fija")
     barra = [m.value for m in interior.markdown if '<div class="fri-barra">' in m.value]
-    assert barra and "campana" not in barra[0] and "PENDIENTE" in barra[0]
+    assert barra and "campana" not in barra[0] and 'href="?s=graficos"' in barra[0]
     assert any("Última actualización<br>BCCh: 24-11-2026 21:00" in m.value for m in interior.markdown if 'class="fri-encabezado"' in m.value)
 
 

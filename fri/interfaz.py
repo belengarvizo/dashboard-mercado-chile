@@ -42,7 +42,10 @@ ENCABEZADOS = {
     "riesgo": ("Riesgo y derivados", "Medición, análisis y gestión de riesgos, diversificación y valorización de derivados.", "riesgo"),
     "investigacion": ("Investigación", "Asistente de análisis económico y financiero", "investigacion"),
     "informes": ("Informes", "Análisis semanal, perspectivas de mercados y archivo de informes.", "informes"),
+    "graficos": ("Explorar gráficos", "Explorador original de series económicas y financieras.", "buscar"),
 }
+# Página sin entrada en el menú: se abre con el botón «Explorar gráficos» de la barra superior.
+SECCION_GRAFICOS = "graficos"
 # Pestañas de cada sección (estructura aprobada) -> secciones clásicas que se ejecutan en ellas (None: aún no hay).
 PESTANAS: dict[str, list[tuple[str, list[str] | None]]] = {
     "macro": [
@@ -62,29 +65,28 @@ PESTANAS: dict[str, list[tuple[str, list[str] | None]]] = {
 }
 # Pestañas con panorama propio de FRI (F2): se dibujan con los datos y motores existentes (fri/panoramas.py).
 PANORAMAS = {("macro", "Panorama general"): "macro", ("mercados", "Panorama general"): "mercados",
-             ("riesgo", "Panorama general"): "riesgo",
+             ("riesgo", "Panorama general"): "riesgo", ("riesgo", "Correlaciones y diversificación"): "correlaciones",
+             # Entrega 1: subpestañas de Macroeconomía (fri/macro.py)
+             **{("macro", t): "macro_detalle" for t in ("Actividad", "Inflación", "Mercado laboral", "Política monetaria",
+                                                        "Sector externo", "Condiciones financieras")},
              # F3: Informes (fri/informes.py)
              ("informes", "Informe semanal"): "informe_semanal", ("informes", "Archivo de informes"): "archivo",
              ("informes", "Informes especializados"): "especializados"}
 # Rótulos FRI para las secciones clásicas dentro de una pestaña con varias.
 ROTULOS = {"Renta Variable y ETFs": "ETF y mercados", "Acciones IPSA": "Acciones IPSA", "Atribución IPSA": "Atribución IPSA",
            "Acciones Dow Jones": "Acciones Dow Jones", "Benchmark": "Comparación internacional"}
-# Secciones que siguen disponibles SOLO en la interfaz clásica (no se eliminan; su ubicación en FRI no está decidida
-# o la especificación las deja fuera de la navegación principal).
-SOLO_INTERFAZ_CLASICA = ("Brief Premercado", "Laboratorio Financiero", "Modelo de Recesión EEUU")
+# Análisis originales que no son secciones principales de FRI (la especificación los deja fuera del menú) y se abren a
+# pedido dentro de la pestaña que les corresponde: (interruptor, sección clásica que ejecuta el dashboard).
+ORIGINALES = {
+    ("macro", "Actividad"): ("Abrir el modelo de recesión de EE. UU. (análisis original)", "Modelo de Recesión EEUU"),
+    ("riesgo", "Correlaciones y diversificación"): ("Abrir el Laboratorio Financiero completo (original): CAPM, alfa de Jensen, "
+                                                    "restricciones sectoriales, Nelson-Siegel y exportaciones", "Laboratorio Financiero"),
+    ("informes", "Informes especializados"): ("Abrir el Brief Premercado diario (informe automático original, con su PDF)", "Brief Premercado"),
+}
+# Secciones disponibles SOLO en la interfaz clásica: ninguna.
+SOLO_INTERFAZ_CLASICA: tuple[str, ...] = ()
 # Qué falta en cada pestaña sin sección existente (se muestra en pantalla; nunca se reemplaza con datos inventados).
 PENDIENTES = {
-    ("macro", "Actividad"): "PIB, Imacec, evolución sectorial y coyuntura.",
-    ("macro", "Inflación"): "IPC, componentes, dinámica y expectativas con datos válidos.",
-    ("macro", "Mercado laboral"): "Desempleo, ocupación y su evolución.",
-    ("macro", "Política monetaria"): "TPM, transmisión, expectativas y comparación internacional (DFF como tasa efectiva).",
-    ("macro", "Sector externo"): "Comercio, tipo de cambio y contexto internacional.",
-    ("macro", "Condiciones financieras"): "Tasas, curvas, spreads y condiciones de financiamiento.",
-    ("mercados", "Panorama general"): "Indicadores del IPSA, S&P 500, tasa a 10 años de Chile y USD/CLP, gráfico del IPSA y curva soberana (etapa F2). "
-                                      "El IPSA necesita antes una fuente directa: ECH no se presenta como IPSA.",
-    ("riesgo", "Panorama general"): "Volatilidad, VaR, drawdown y correlación del IPSA (requiere validar los motores sobre el índice, no sobre ECH).",
-    ("riesgo", "Correlaciones y diversificación"): "Matrices, correlaciones móviles y carteras. Los motores existen en el Laboratorio Financiero, "
-                                                   "que por ahora sigue disponible en la interfaz clásica.",
     ("investigacion", "Investigador"): "Conversación con fuentes verificables y cálculos deterministas de FRI.",
     ("investigacion", "Regulación financiera"): "Observatorio «Qué cambió y por qué importa» (Basilea III, CMF, NIIF).",
     ("investigacion", "Investigaciones guardadas"): "Biblioteca de investigaciones y expedientes, con versiones.",
@@ -106,7 +108,20 @@ def modo_activo(query_params) -> bool:
 
 
 def secciones_cubiertas() -> set[str]:
-    return {s for pestañas in PESTANAS.values() for _, secciones in pestañas for s in (secciones or [])}
+    return ({s for pestañas in PESTANAS.values() for _, secciones in pestañas for s in (secciones or [])}
+            | {s for _, s in ORIGINALES.values()})
+
+
+def _slug(nombre: str) -> str:
+    """«Correlaciones y diversificación» → «correlaciones»: primera palabra sin tildes, para enlaces ?s=…&p=…"""
+    import unicodedata
+    return unicodedata.normalize("NFKD", nombre.split()[0].lower()).encode("ascii", "ignore").decode()
+
+
+def pestana_inicial(seccion: str, pedida: str) -> str:
+    """La pestaña que pide el enlace (?p=…), o la primera. Un valor desconocido no hace nada."""
+    nombres = [n for n, _ in PESTANAS[seccion]]
+    return next((n for n in nombres if _slug(n) == pedida), nombres[0])
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +181,7 @@ def _barra_superior() -> None:
     st.markdown(
         f"""<div class="fri-barra"><div class="titulo">{c.logo_barras(24)}Financial Research Intelligence<span class="sep"></span>
         <span class="sub">Investigación económica y financiera de Chile y el mundo</span></div>
-        <div class="acciones"><span class="fri-control-pendiente" title="Pendiente de implementación">{c.icono('buscar', 17, T['texto_3'])}Explorar gráficos<em>PENDIENTE</em></span></div></div>""",
+        <div class="acciones"><a class="fri-control" href="?s={SECCION_GRAFICOS}" target="_self">{c.icono('buscar', 17, T['dorado'])}Explorar gráficos</a></div></div>""",
         unsafe_allow_html=True,
     )
 
@@ -257,7 +272,7 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
     with st.container(key="fri_menu_movil_js"):   # oculto (estilos.py): no ocupa espacio ni cambia la composición
         st.html(MENU_MOVIL_JS, unsafe_allow_javascript=True)
     seccion = str(st.query_params.get("s", "inicio"))
-    if seccion not in {s for s, _, _ in SECCIONES_FRI}:
+    if seccion not in {s for s, _, _ in SECCIONES_FRI} | {SECCION_GRAFICOS}:
         seccion = "inicio"
     _menu(seccion, autora)
     if seccion == "inicio":   # la portada no lleva barra superior (diseño aprobado)
@@ -266,23 +281,28 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
         return None
     _barra_superior()
     _encabezado(seccion, _texto_actualizacion(cargar_ultima_actualizacion))
+    if seccion == SECCION_GRAFICOS:
+        _aviso_base_local()
+        return "Indicadores macro"       # el explorador original de series, con sus datos y su gráfico
     pestañas = PESTANAS[seccion]
     nombres = [n for n, _ in pestañas]
-    elegida = st.segmented_control("Pestaña", nombres, default=nombres[0], key=f"fri_pestana_{seccion}",
-                                   label_visibility="collapsed") or nombres[0] if len(nombres) > 1 else nombres[0]
+    inicial = pestana_inicial(seccion, str(st.query_params.get("p", "")))
+    elegida = st.segmented_control("Pestaña", nombres, default=inicial, key=f"fri_pestana_{seccion}",
+                                   label_visibility="collapsed") or inicial
     _aviso_base_local()
     if (seccion, elegida) in PANORAMAS:
-        _panorama(PANORAMAS[(seccion, elegida)], cargadores)
+        _panorama(PANORAMAS[(seccion, elegida)], cargadores, elegida)
     secciones = dict(pestañas)[elegida]
     if seccion == "macro" and elegida == "Panorama general" and secciones:
         st.markdown('<div class="fri-panel-titulo" style="margin-top:18px"><div class="t">Todas las series macroeconómicas</div>'
                     '<span>Explorador existente («Indicadores macro»)</span></div>', unsafe_allow_html=True)
     if not secciones:
-        if (seccion, elegida) in PANORAMAS:
-            return None
-        nota = (' <span class="estado estado-existente" style="margin-left:8px">EN LA INTERFAZ CLÁSICA</span>'
-                if (seccion, elegida) == ("riesgo", "Correlaciones y diversificación") else "")
-        _pendiente(PENDIENTES.get((seccion, elegida), "Pendiente de implementación."), nota)
+        if (seccion, elegida) in ORIGINALES:
+            rotulo, original = ORIGINALES[(seccion, elegida)]
+            st.divider()
+            return original if st.toggle(rotulo, key=f"fri_original_{seccion}") else None
+        if (seccion, elegida) not in PANORAMAS:
+            _pendiente(PENDIENTES.get((seccion, elegida), "Pendiente de implementación."))
         return None
     if len(secciones) == 1:
         return secciones[0]
@@ -292,23 +312,34 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
     return secciones[rotulos.index(sub)]
 
 
-def _panorama(cual: str, cargadores: dict | None) -> None:
+def _panorama(cual: str, cargadores: dict | None, pestana: str = "") -> None:
     """Dibuja un panorama con los cargadores del dashboard. Si faltan, lo dice (nunca muestra cifras de relleno)."""
     from fri import panoramas as p
     import politica_fuentes as pf   # M-Y1
-    if cual in ("riesgo", "mercados") and not pf.yahoo_autorizado():
+    if cual in ("riesgo", "mercados", "correlaciones") and not pf.yahoo_autorizado():
         st.markdown(pf.html_no_disponible("Este panorama se arma con precios de Yahoo Finance (índices, divisas, "
                                           "materias primas y acciones)."), unsafe_allow_html=True)
         return
-    if cual == "riesgo":
-        p.panorama_riesgo()
+    if cual in ("riesgo", "correlaciones", "macro_detalle"):
+        if not cargadores:
+            _pendiente("Sin acceso a los datos del dashboard.")
+            return
+        try:
+            if cual == "macro_detalle":
+                from fri import macro
+                macro.mostrar(pestana, cargadores)
+            else:
+                from fri import riesgo
+                (riesgo.panorama if cual == "riesgo" else riesgo.correlaciones)(cargadores)
+        except Exception as e:  # noqa: BLE001  el resto de FRI sigue funcionando y la pantalla dice qué falló
+            st.error(f"No se pudo completar esta pantalla: {type(e).__name__}: {e}")
         return
     if cual in ("informe_semanal", "archivo", "especializados"):
         from fri import informes
         if cual == "informe_semanal":
             informes.informe_semanal(_fecha_larga, proxima_publicacion)
         elif cual == "archivo":
-            informes.archivo()
+            informes.archivo(cargadores)
         else:
             informes.especializados(cargadores)
         return

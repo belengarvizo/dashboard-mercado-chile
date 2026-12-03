@@ -232,6 +232,8 @@ ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
                                  "app/dashboard.py, con datos sintéticos; no abre la base (H1)",
     "test_commodities_sin_sharpe.py": "AppTest.from_function sobre render_commodities con datos sintéticos; no abre "
                                       "app/dashboard.py ni la base (H1-b1)",
+    "test_fri_entrega1.py": "AppTest.from_function sobre fri.interfaz.navegar con DataFrames de prueba construidos en el archivo; de "
+                            "app/dashboard.py solo lee el texto y de scripts/ solo la lista de trabajos (Entrega 1)",
     "test_fri_interfaz.py": "AppTest.from_function sobre fri.interfaz.navegar con datos de actualización inventados; lee el "
                             "código de app/dashboard.py como texto; no abre la base (F0/F1)",
     "test_fri_informes.py": "AppTest.from_function sobre fri.interfaz.navegar (Inicio e Informes) con DataFrames de prueba; "
