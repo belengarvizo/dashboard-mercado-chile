@@ -30,7 +30,7 @@ from fri import componentes as c
 from fri.estilos import CSS, T
 
 SANTIAGO = ZoneInfo("America/Santiago")
-MODOS = ("clasica", "fri")
+MODOS = ("clasica", "fri", "fri2")   # fri2: FRI 2.0 (fri2/interfaz.py); fri: FRI 1.0
 
 # (clave, nombre en el menú, icono)
 SECCIONES_FRI = [
@@ -104,7 +104,7 @@ def modo_configurado() -> str:
 
 def modo_activo(query_params) -> bool:
     """True si esta carga usa la interfaz FRI. Solo es posible con FRI_INTERFAZ=fri; ?ui=clasica vuelve a la clásica."""
-    return modo_configurado() == "fri" and str(query_params.get("ui", "fri")).lower() != "clasica"
+    return modo_configurado() in ("fri", "fri2") and str(query_params.get("ui", "fri")).lower() != "clasica"
 
 
 def secciones_cubiertas() -> set[str]:

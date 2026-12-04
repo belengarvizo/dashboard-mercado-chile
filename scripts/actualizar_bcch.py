@@ -204,6 +204,28 @@ SERIES_TASAS_PAISES_FRED = {
 }
 
 
+# FRI 2.0 (Internacional): series de FRED verificadas el 03-12-2026 (existen, gratis, CSV público sin clave, al día salvo
+# donde se indica). Se excluyen a propósito: SP500 y BAMLH0A0HYM2 (con derechos reservados: FRED exige permiso previo para
+# reproducirlas), LRHUTTTTEZM156S (desempleo zona euro, sin datos desde 2023) y JPNCPIALLMINMEI (IPC Japón, sin datos desde 2021).
+SERIES_FRI2_FRED = {
+    "GDPC1": {"nombre": "PIB real de EEUU (GDPC1, miles de millones de USD encadenados de 2017, anualizado)", "frecuencia": "trimestral"},
+    "INDPRO": {"nombre": "Producción industrial de EEUU (INDPRO, índice 2017=100)", "frecuencia": "mensual"},
+    "CPIAUCSL": {"nombre": "IPC de EEUU (CPIAUCSL, índice 1982-84=100, desestacionalizado)", "frecuencia": "mensual"},
+    "PCEPILFE": {"nombre": "Deflactor PCE subyacente de EEUU (PCEPILFE, índice 2017=100)", "frecuencia": "mensual"},
+    "PAYEMS": {"nombre": "Empleo no agrícola de EEUU (PAYEMS, miles de personas)", "frecuencia": "mensual"},
+    "SOFR": {"nombre": "Tasa SOFR de EEUU (Secured Overnight Financing Rate)", "frecuencia": "diaria"},
+    "DFII10": {"nombre": "Rendimiento real del Tesoro de EEUU a 10 años (TIPS, DFII10)", "frecuencia": "diaria"},
+    "T10YIE": {"nombre": "Inflación implícita (breakeven) a 10 años de EEUU (T10YIE)", "frecuencia": "diaria"},
+    "DTWEXBGS": {"nombre": "Índice amplio del dólar de EEUU (DTWEXBGS, nominal, ene-2006=100)", "frecuencia": "diaria"},
+    "CP0000EZ19M086NEST": {"nombre": "IPC armonizado de la zona euro (HICP, CP0000EZ19M086NEST, índice 2025=100)", "frecuencia": "mensual"},
+    "CLVMNACSCAB1GQEA19": {"nombre": "PIB real de la zona euro (CLVMNACSCAB1GQEA19, millones de euros encadenados de 2010)", "frecuencia": "trimestral"},
+    "IRLTLT01EZM156N": {"nombre": "Rendimiento del bono soberano a 10 años de la zona euro (OCDE, IRLTLT01EZM156N)", "frecuencia": "mensual"},
+    "IRLTLT01JPM156N": {"nombre": "Rendimiento del bono soberano a 10 años de Japón (OCDE, IRLTLT01JPM156N)", "frecuencia": "mensual"},
+    "LRUNTTTTJPM156S": {"nombre": "Tasa de desempleo de Japón (OCDE, LRUNTTTTJPM156S)", "frecuencia": "mensual"},
+    "IRSTCI01CNM156N": {"nombre": "Tasa interbancaria de corto plazo de China (OCDE, IRSTCI01CNM156N)", "frecuencia": "mensual"},
+}
+
+
 def descargar_serie(codigo_serie: str, first_date: str = "2015-01-01") -> list[dict]:
     """Pide una serie a la API del BCCh y devuelve una lista de {fecha, valor}."""
     token = os.environ["BCCH_TOKEN"]
@@ -371,6 +393,15 @@ def _construir_jobs() -> list[dict]:
         jobs.append({
             "codigo": f"FRED.{fred_id}", "nombre": info["nombre"], "frecuencia": info["frecuencia"],
             "kind": "fred", "ident": fred_id, "first_date_completo": "2015-01-01",
+        })
+    import fuente_bde   # FRI 2.0 · Derivados: series del SIID-TR publicadas por el BCCh (misma API y token del cron)
+    for d in fuente_bde.CATALOGO:
+        jobs.append({"codigo": d["codigo"], "nombre": fuente_bde.nombre(d), "frecuencia": d["frecuencia"],
+                     "kind": "bcch", "ident": d["codigo"], "first_date_completo": "2015-01-01"})
+    for fred_id, info in SERIES_FRI2_FRED.items():
+        jobs.append({
+            "codigo": f"FRED.{fred_id}", "nombre": info["nombre"], "frecuencia": info["frecuencia"],
+            "kind": "fred", "ident": fred_id, "first_date_completo": "2010-01-01",
         })
     return jobs
 

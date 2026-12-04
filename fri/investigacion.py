@@ -57,11 +57,19 @@ def _color(clase: str) -> str:
 # ---------------------------------------------------------------------------
 # Investigador
 # ---------------------------------------------------------------------------
+def _sin_red() -> bool:
+    """FRI 2.0 (FRI_INTERFAZ=fri2) no muestra el mapa de conexiones: la red sigue funcionando por dentro (enlaces, fuentes y temas relacionados)."""
+    import os
+    return os.environ.get("FRI_INTERFAZ", "").strip().lower() == "fri2"
+
+
 def investigador(cargadores: dict) -> None:
     macro = cargadores["macro"]()
     lista = _biblioteca_lista()
-    modo = st.segmented_control("Qué quieres hacer", ["Conceptos y conexiones", "Buscar en la biblioteca", "Documentos", "Metodología del motor"],
-                                default="Conceptos y conexiones", key="inv_modo") or "Conceptos y conexiones"
+    primero = "Conceptos y definiciones" if _sin_red() else "Conceptos y conexiones"
+    modo = st.segmented_control("Qué quieres hacer", [primero, "Buscar en la biblioteca", "Documentos", "Metodología del motor"],
+                                default=primero, key="inv_modo") or primero
+    modo = "Conceptos y conexiones" if modo == "Conceptos y definiciones" else modo
     ver = st.toggle("Mostrar el panel de fuentes", value=True, key="inv_panel")
     izq, der = st.columns([7, 3], gap="medium") if ver else (st.container(), None)
     with izq:
@@ -140,11 +148,13 @@ def _conceptos(macro) -> list[tuple[str, int]]:
         if nodo.lugar[0]:
             st.markdown(f"[Ver en FRI](?s={nodo.lugar[0]}&p={nodo.lugar[1]})")
     relaciones = grafo.relaciones_de(elegido)
-    _mapa(nodo, relaciones)
-    for tipo, rotulo in grafo.TIPOS.items():
-        lineas = grafo.lineas(nodo, macro, (tipo,))
-        if lineas:
-            st.markdown(f"**{rotulo}**\n" + "\n".join(x.rsplit(" _", 1)[0] for x in lineas))
+    if not _sin_red():
+        _mapa(nodo, relaciones)
+    with (st.expander("Conceptos relacionados", expanded=True) if _sin_red() else st.container()):
+        for tipo, rotulo in grafo.TIPOS.items():
+            lineas = grafo.lineas(nodo, macro, (tipo,))
+            if lineas:
+                st.markdown(f"**{rotulo}**\n" + "\n".join(x.rsplit(" _", 1)[0] for x in lineas))
     return list(dict.fromkeys([*nodo.fuentes, *(f for r, _, _ in relaciones for f in r.fuentes)]))
 
 
@@ -156,7 +166,7 @@ def _mapa(nodo: grafo.Nodo, relaciones: list) -> None:
     if not relaciones:
         return
     estilo = {"matematica": (T["azul_dato"], "solid"), "contractual": (T["dorado"], "solid"), "regulatoria": (T["positivo"], "solid"),
-              "medicion": (T["texto_3"], "dash"), "transmision": (T["negativo"], "dot")}
+              "medicion": (T["texto_3"], "dash"), "transmision": (T.get("transmision", T["negativo"]), "dot")}
     fig = p._figura(340)
     vistos = set()
     for i, (r, otro, hacia) in enumerate(relaciones):

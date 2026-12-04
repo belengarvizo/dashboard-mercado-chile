@@ -244,14 +244,20 @@ def lineas(nodo: Nodo, macro=None, tipos: tuple[str, ...] | None = None) -> list
 
 
 def bloque(ids: list[str], macro=None, titulo: str = "Conexiones: con qué se relaciona") -> None:
-    """Desplegable con las conexiones de los conceptos de una pantalla financiera."""
+    """Desplegable con las conexiones de los conceptos de una pantalla financiera (texto y enlaces; nunca un diagrama)."""
+    import os
+    fri2 = os.environ.get("FRI_INTERFAZ", "").strip().lower() == "fri2"   # FRI 2.0: misma información, sin exponer la red
+    if fri2 and titulo == "Conexiones: con qué se relaciona":
+        titulo = "Conceptos relacionados"
     with st.expander(titulo):
         for i in ids:
             n = NODOS[i]
             dato = texto_dato(n, macro)
             st.markdown(f"**[{html.escape(n.nombre)}]({enlace(n)})**{f' · {dato}' if dato else ''}: {n.definicion}")
             st.markdown("\n".join(lineas(n, macro)))
-        st.caption("Cada relación está escrita y tipificada en FRI. Los mecanismos de transmisión económica son posibles, no automáticos. Abre un concepto para ver sus fuentes.")
+        st.caption("Los mecanismos de transmisión económica son posibles, no automáticos. Abre un concepto para ver su definición, sus fuentes y su metodología."
+                   if fri2 else
+                   "Cada relación está escrita y tipificada en FRI. Los mecanismos de transmisión económica son posibles, no automáticos. Abre un concepto para ver sus fuentes.")
 
 
 # Conceptos que encabezan cada pantalla (fri/macro.py y fri/riesgo.py)

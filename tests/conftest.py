@@ -238,6 +238,8 @@ ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
                             "índice SQLite del Knowledge Brain si está instalado; no abre app/dashboard.py ni PostgreSQL (Entrega 2)",
     "test_fri_entrega3.py": "AppTest.from_function sobre fri.interfaz.navegar (Inicio e Informes) con DataFrames vacíos y un archivo de "
                             "ediciones en una carpeta temporal; arma la edición con series inventadas; no abre app/dashboard.py ni la base (Entrega 3)",
+    "test_fri2.py": "AppTest.from_function sobre fri2.interfaz.navegar con DataFrames de prueba; lee archivos Excel/HTML construidos en el "
+                    "archivo; no abre app/dashboard.py ni la base ni la red (FRI 2.0)",
     "test_fri_interfaz.py": "AppTest.from_function sobre fri.interfaz.navegar con datos de actualización inventados; lee el "
                             "código de app/dashboard.py como texto; no abre la base (F0/F1)",
     "test_fri_informes.py": "AppTest.from_function sobre fri.interfaz.navegar (Inicio e Informes) con DataFrames de prueba; "

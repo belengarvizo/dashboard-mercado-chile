@@ -173,7 +173,7 @@ from glosario import (
 )
 
 st.set_page_config(
-    page_title="Financial Research Intelligence" if fri_ui.modo_configurado() == "fri" else "Mercado Económico Chileno",
+    page_title="Financial Research Intelligence" if fri_ui.modo_configurado() in ("fri", "fri2") else "Mercado Económico Chileno",
     layout="wide",
 )
 
@@ -2467,11 +2467,17 @@ SECCIONES = [s for s in SECCIONES_TODAS if s not in SECCIONES_FUERA_DEL_SELECTOR
 if _MODO_FRI:
     # La interfaz FRI elige la sección por su menú y sus pestañas, y devuelve el mismo nombre de sección que usa el
     # resto del script (o None si la pestaña aún no tiene una sección existente): se ejecuta el mismo código de siempre.
-    _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
-                              cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
-                                          "briefs": cargar_briefs_historicos})
+    if fri_ui.modo_configurado() == "fri2":   # FRI 2.0: misma conexión con el dashboard, otra navegación e identidad visual
+        import fri2.interfaz as fri2_ui
+        _seccion = fri2_ui.navegar(cargar_ultima_actualizacion, AUTORA,
+                                   cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
+                                               "briefs": cargar_briefs_historicos, "noticias": cargar_noticias})
+    else:
+        _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
+                                  cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
+                                              "briefs": cargar_briefs_historicos})
 else:
-    if fri_ui.modo_configurado() == "fri":   # solo con FRI_INTERFAZ=fri y ?ui=clasica: enlace para volver
+    if fri_ui.modo_configurado() in ("fri", "fri2"):   # solo con FRI_INTERFAZ=fri/fri2 y ?ui=clasica: enlace para volver
         st.sidebar.markdown('<a href="?ui=fri" target="_self">Volver a la interfaz FRI</a>', unsafe_allow_html=True)
     _seccion = st.segmented_control(
         "Sección", SECCIONES, default=SECCIONES[0], key="seccion_activa", label_visibility="collapsed",

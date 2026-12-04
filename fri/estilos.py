@@ -21,6 +21,7 @@ TOKENS = {
     "negativo": "#E39A9A",
     "azul_dato": "#6FB3D2",
     "teal": "#3E8F95",
+    "transmision": "#E39A9A",   # relación de transmisión en el mapa de conceptos (igual a «negativo» en FRI 1.0)
 }
 
 SERIF = "Georgia, Cambria, 'Times New Roman', serif"
@@ -31,7 +32,9 @@ FOTO_PORTADA = "app/static/cordillera_portada.jpg"
 FOTO_CABECERA = "app/static/cordillera_cabecera.jpg"
 FOTO_FOCO = "app/static/cordillera_foco.jpg"
 
-CSS = f"""
+def css(T: dict = TOKENS) -> str:
+    """Hoja de estilos con los colores `T` (FRI 1.0 usa TOKENS; FRI 2.0 pasa su propia paleta)."""
+    return f"""
 <style>
 html, body, [data-testid="stAppViewContainer"], .stApp {{
   background: radial-gradient(120% 80% at 70% 0%, #0F2A36 0%, {T['fondo']} 45%, #091A23 100%) !important;
@@ -362,3 +365,6 @@ a.fri-control:hover, a.fri-control:focus-visible {{ border-color: {T['dorado']};
 }}
 </style>
 """
+
+
+CSS = css()

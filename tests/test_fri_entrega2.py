@@ -7,7 +7,9 @@ QUÉ SE PRUEBA
     - Cada sustitución numérica de «Paso a paso» reproduce el resultado del motor en todos los ejemplos del contrato.
     - Los datos reales entran como SUPUESTO donde no son la curva correspondiente, sin usar datos posteriores a la fecha de valorización.
     - Los expedientes conservan versiones, se reproducen con el motor y rechazan archivos ajenos.
-Las pruebas que leen los documentos se omiten si el paquete no está instalado (no se guarda en el repositorio)."""
+Las pruebas que leen los documentos se omiten si el paquete no está instalado (no se guarda en el repositorio).
+Las marcadas @solo_completo son el contrato del paquete completo (19 documentos con texto) y se omiten, con su motivo, cuando
+la variante activa es el distribuible; su contrato equivalente está en test_kb_contratos.py."""
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
 
 import json
@@ -29,6 +31,7 @@ import pricing_ejemplos as pe  # noqa: E402
 import pricing_formularios as pform  # noqa: E402
 import renta_fija_ui as rfui  # noqa: E402
 from fri import comprender, conocimiento as k, grafo, investigacion as inv, motor  # noqa: E402
+from _kb_variantes import solo_completo  # noqa: E402  (contrato del paquete completo; el distribuible: test_kb_contratos.py)
 
 INSTALADO = k.raiz().joinpath("MANIFIESTO.json").exists()
 TODOS = {"paquete_sha256": k.SHA256_PAQUETE, "documentos": {}}
@@ -60,7 +63,7 @@ def test_sin_paquete_lo_dice_y_no_falla(monkeypatch, tmp_path):
     assert not ok and "no está instalado" in motivo
 
 
-@con_paquete
+@solo_completo
 def test_el_paquete_se_verifica_y_una_alteracion_lo_invalida(monkeypatch, tmp_path):
     m = k.verificar(k.raiz())
     assert m["contrato"] == k.CONTRATO and len(m["documentos"]) == 19 and len(k.documentos()) == 19
@@ -128,7 +131,7 @@ def test_la_autorizacion_exige_modalidad_y_permisos_coherentes():
     assert {i for i, d in aut["documentos"].items() if d["modalidad"] == "referencia"} == REFERENCIAS and all(d["fundamento"] for d in aut["documentos"].values())
 
 
-@con_paquete
+@solo_completo
 def test_nada_puede_salir_a_un_modelo_externo_y_las_clases_no_se_mezclan():
     b = k.biblioteca()
     from bf.contrato import contexto_para_modelo_externo
@@ -177,7 +180,7 @@ def test_la_red_es_coherente():
     assert "no es causalidad" in grafo.TIPOS["transmision"]
 
 
-@con_paquete
+@solo_completo
 def test_todas_las_citas_de_la_red_y_del_observatorio_existen():
     citas = {f for n in grafo.NODOS.values() for f in n.fuentes} | {f for r in grafo.RELACIONES for f in r.fuentes} | {f for n in inv.NORMAS.values() for f in n["fuentes"]}
     assert [c for c in citas if not k.pagina(*c)] == []
