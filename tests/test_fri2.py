@@ -175,7 +175,8 @@ def test_el_cron_no_consulta_la_cmf_si_el_ultimo_mes_es_reciente():
 def test_las_series_con_derechos_reservados_no_se_descargan():
     import actualizar_bcch as ab
     idents = {j["ident"] for j in ab._construir_jobs()}
-    assert not idents & {"SP500", "BAMLH0A0HYM2", "LRHUTTTTEZM156S", "JPNCPIALLMINMEI"}
+    assert not idents & {"SP500", "LRHUTTTTEZM156S", "JPNCPIALLMINMEI"}
+    assert {"BAMLC0A0CM", "BAMLH0A0HYM2", "IR3TIB01CNM156N"} <= idents          # Fase G: fuentes tratadas como autorizadas
     assert {"SOFR", "DTWEXBGS", "CP0000EZ19M086NEST", "IRLTLT01JPM156N"} <= idents
     assert {d["codigo"] for d in bde.CATALOGO} <= idents
 

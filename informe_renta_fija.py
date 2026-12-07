@@ -1246,7 +1246,9 @@ def _tabla_desempeno(etfs: pd.DataFrame) -> pd.DataFrame:
         "ETF": etfs.index,
         "Qué contiene": [ETFS_RENTA_FIJA[t]["grupo"] for t in etfs.index],
         "Retorno del período": [ib.pct(v, 2, True) for v in etfs["Retorno del período (%)"]],
-        "Sensibilidad empírica (años)": [ib.num(v, 2) for v in etfs["Duración medida (años)"]],
+        # TIP no se estima contra la tasa nominal (I-4a): «n. e.», como en el cuadro 2 y en el dashboard (en este PDF «—» es solo del pie)
+        "Sensibilidad empírica (años)": [NO_ESTIMADO if (not rfui.usa_tasa_nominal(t) and pd.isna(v)) else ib.num(v, 2)
+                                         for t, v in zip(etfs.index, etfs["Duración medida (años)"])],
         "Volatilidad (1 año)": [ib.pct(v) for v in etfs["Volatilidad (%)"]],
         "Peor caída (1 año)": [ib.pct(v) for v in etfs["Caída máxima 1 año (%)"]],
     })

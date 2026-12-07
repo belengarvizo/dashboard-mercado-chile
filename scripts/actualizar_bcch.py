@@ -205,8 +205,7 @@ SERIES_TASAS_PAISES_FRED = {
 
 
 # FRI 2.0 (Internacional): series de FRED verificadas el 03-12-2026 (existen, gratis, CSV público sin clave, al día salvo
-# donde se indica). Se excluyen a propósito: SP500 y BAMLH0A0HYM2 (con derechos reservados: FRED exige permiso previo para
-# reproducirlas), LRHUTTTTEZM156S (desempleo zona euro, sin datos desde 2023) y JPNCPIALLMINMEI (IPC Japón, sin datos desde 2021).
+# donde se indica). Se excluyen a propósito: SP500 (no se usa), LRHUTTTTEZM156S (desempleo zona euro, sin datos desde 2023) y JPNCPIALLMINMEI (IPC Japón, sin datos desde 2021).
 SERIES_FRI2_FRED = {
     "GDPC1": {"nombre": "PIB real de EEUU (GDPC1, miles de millones de USD encadenados de 2017, anualizado)", "frecuencia": "trimestral"},
     "INDPRO": {"nombre": "Producción industrial de EEUU (INDPRO, índice 2017=100)", "frecuencia": "mensual"},
@@ -223,6 +222,14 @@ SERIES_FRI2_FRED = {
     "IRLTLT01JPM156N": {"nombre": "Rendimiento del bono soberano a 10 años de Japón (OCDE, IRLTLT01JPM156N)", "frecuencia": "mensual"},
     "LRUNTTTTJPM156S": {"nombre": "Tasa de desempleo de Japón (OCDE, LRUNTTTTJPM156S)", "frecuencia": "mensual"},
     "IRSTCI01CNM156N": {"nombre": "Tasa interbancaria de corto plazo de China (OCDE, IRSTCI01CNM156N)", "frecuencia": "mensual"},
+    # Fase G (07-12-2026): la propietaria trata todas las fuentes contempladas como autorizadas. Series NUEVAS, sin empalmes:
+    # - OAS de ICE BofA: otra medida que el spread Baa (BAA10Y, Moody's); FRED entrega solo ~3 años de historia (desde dic-2023).
+    # - China a 3 meses (OCDE): serie distinta de la interbancaria inmediata IRSTCI01CNM156N (detenida en jun-2025); no la continúa.
+    "BAMLC0A0CM": {"nombre": "Spread ajustado por opciones (OAS) de bonos corporativos grado de inversión de EEUU (ICE BofA, BAMLC0A0CM)",
+                   "frecuencia": "diaria"},
+    "BAMLH0A0HYM2": {"nombre": "Spread ajustado por opciones (OAS) de bonos corporativos de alto rendimiento de EEUU (ICE BofA, BAMLH0A0HYM2)",
+                     "frecuencia": "diaria"},
+    "IR3TIB01CNM156N": {"nombre": "Tasa interbancaria a 3 meses de China (OCDE, IR3TIB01CNM156N)", "frecuencia": "mensual"},
 }
 
 
@@ -238,8 +245,15 @@ def descargar_serie(codigo_serie: str, first_date: str = "2015-01-01") -> list[d
         "function": "GetSeries",
     }
 
-    response = requests.get(BCCH_URL, params=params, timeout=30)
-    response.raise_for_status()
+    try:
+        response = requests.get(BCCH_URL, params=params, timeout=30)
+        response.raise_for_status()
+    except requests.RequestException as e:
+        # G5: el mensaje de requests trae la URL con el token (HTTPError «for url: …?token=…», ConnectionError «with url: …»), y
+        # actualizar_todo imprime el error y su traza en los registros. Se re-emite sin la URL ni la excepción original.
+        estado = getattr(getattr(e, "response", None), "status_code", None)
+        raise RuntimeError(f"API del BCCh: {type(e).__name__}{f' (HTTP {estado})' if estado else ''} al pedir {codigo_serie}; "
+                           "URL omitida porque lleva la credencial") from None
     data = response.json()
 
  # La API devuelve la serie en Series.Obs -> lista de {indexDateString, value}

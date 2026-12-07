@@ -1,6 +1,7 @@
 """AppTest de integracion: valida que la columna "Atraso" del heatmap de
 "Resumen de desempeño" (Acciones IPSA y Dow Jones) muestre el texto
-correcto ("Precio congelado — N días hábiles" o "Al día"), y que el
+correcto ("Precio congelado — N días hábiles", «unos N … (aprox.)» si el calendario de la bolsa no está verificado, o
+"Al día"), y que el
 numero de dias coincida con un calculo independiente hecho directo contra
 la base de datos (no reutiliza ninguna funcion de app/dashboard.py, para
 que la comparacion sea real y no circular).
@@ -23,10 +24,10 @@ import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-import numpy as np
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+import calendarios_financieros as calf
 from constants import TICKERS_IPSA
 from models import get_session, PrecioAccion
 from tests._html_table_utils import parsear_tabla_heatmap
@@ -52,9 +53,13 @@ def _atraso_manual(ticker: str) -> tuple[str, int, bool]:
     cambia.iloc[0] = True
     ultima_fecha_real = serie.index[cambia][-1]
     hoy = pd.Timestamp.now().normalize()
-    dias = int(np.busday_count(ultima_fecha_real.date(), hoy.date()))
-    atrasado = dias > 5
-    texto = f"Precio congelado — {dias} días hábiles" if atrasado else "Al día"
+    # Regla vigente desde H3-D1 (commit 8b593ba): las sesiones se cuentan con el calendario de la bolsa de cada ticker
+    # (calendarios_financieros, módulo común con sus propias pruebas; NO es código de app/dashboard.py) y, si ese calendario
+    # no está verificado para el tramo, la cuenta se presenta como aproximada («unos N … (aprox.)»).
+    conteo = calf.sesiones_entre(calf.calendario_de_instrumento(ticker), ultima_fecha_real, hoy)
+    dias, atrasado = conteo.sesiones, conteo.atrasado()
+    texto = (f"Precio congelado — {'unos ' if conteo.aproximado else ''}{dias} días hábiles{' (aprox.)' if conteo.aproximado else ''}"
+             if atrasado else "Al día")
     return texto, dias, atrasado
 
 

@@ -26,7 +26,7 @@ def main() -> None:
     engine = get_engine()
     url = str(engine.url)
     if "altaria.proxy.rlwy.net" not in url and "railway" not in url:
-        print(f"AVISO: DATABASE_URL no parece de Railway ({url!r}). Abortando por seguridad.")
+        print(f"AVISO: DATABASE_URL no parece de Railway (no se muestra: lleva la credencial). Abortando por seguridad.")
         sys.exit(1)
 
     with engine.begin() as conn:

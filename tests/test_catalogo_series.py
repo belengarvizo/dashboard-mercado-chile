@@ -65,11 +65,17 @@ def test_porcentajes_puntos_porcentuales_y_montos_no_se_confunden():
     assert "puntos básicos" not in cs.UNIDADES["pp"].replace("no puntos básicos", "")
 
 
-def test_las_series_con_derechos_reservados_excluidas_no_reaparecen():
+def test_los_oas_de_ice_entran_como_series_propias_sin_empalmarse_con_el_spread_baa():
+    """Fase G: la propietaria trata las fuentes como autorizadas. Los OAS entran con su propia licencia (ICE, no Moody's),
+    en pp, y como series DISTINTAS del BAA10Y; la tasa a 3 meses de China tampoco continúa la serie detenida."""
     externos = {s.codigo_externo for s in cs.catalogo()}
-    assert not externos & {"SP500", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAMLEMCBPIOAS"}
-    assert not any(e.startswith("BAML") for e in externos)
-    assert cs.por_id("FRED.BAA10Y").licencia == "fred_moodys"                    # en auditoría (C3), no se da por libre
+    assert "SP500" not in externos
+    oas = [s for s in cs.catalogo() if s.codigo_externo.startswith("BAML")]
+    assert {s.codigo_externo for s in oas} == {"BAMLC0A0CM", "BAMLH0A0HYM2"}
+    assert all(s.licencia == "fred_ice" and s.unidad == "pp" and "no se empalma" in s.notas for s in oas)
+    assert cs.por_id("FRED.BAA10Y").licencia == "fred_moodys" and cs.por_id("FRED.BAA10Y").nombre not in {s.nombre for s in oas}
+    corto, tres = cs.por_id("FRED.IRSTCI01CNM156N"), cs.por_id("FRED.IR3TIB01CNM156N")
+    assert corto and tres and corto.nombre != tres.nombre and "no la continúa" in corto.notas
 
 
 def test_las_series_que_leen_las_pantallas_existen_en_el_catalogo():

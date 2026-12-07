@@ -20,6 +20,7 @@ ARCHIVO
     tabla propia: propuesta pendiente de autorización."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -181,9 +182,22 @@ def _nacional(lx: _Lector, piezas: list, res: list, registro: dict):
         piezas.append(_p(f"{OBS}/{CALC} A una fecha de corte común ({ib.fecha(corte_c)}): TPM {_f(vig['tpm'].valor)} % y tasa efectiva de "
                          f"fondos federales {_f(vig['effr'].valor)} %; diferencial {_f(vig['tpm'].valor - vig['effr'].valor, 2, True)} pp."))
         registro["corte_comun_tasas"] = corte_c.isoformat()
+    real_us = L.real_ex_post_eeuu(lx.s("effr"), lx.s("cpi"))
+    comun = real_cl.index.intersection(real_us.index)
+    if len(comun):                                   # G3: comparar las tasas reales en un MISMO mes, no cada una a su última fecha
+        mes = comun[-1]
+        falta = ""
+        if len(real_cl) and real_cl.index[-1] > mes:
+            hueco = (real_cl.index[-1] - pd.DateOffset(months=12)).to_period("M")
+            cpi = lx.s("cpi")
+            if hueco not in set(cpi.index.to_period("M")):
+                falta = f" Para {real_cl.index[-1]:%m-%Y} no hay tasa de EE. UU.: falta en la base el IPC de EE. UU. de {hueco.strftime('%m-%Y')}, necesario para la variación anual."
+        piezas.append(_p(f"{CALC} Tasas reales ex post en un mismo mes ({mes:%m-%Y}) y con la misma convención (promedio mensual): Chile "
+                         f"{_f(float(real_cl[mes]), 2, True)} pp y EE. UU. {_f(float(real_us[mes]), 2, True)} pp.{falta}"))
+        registro["mes_comun_tasas_reales"] = mes.date().isoformat()
     if len(real_cl):
         piezas.append(_p(f"{INTERP} Con la inflación ya observada, la política monetaria es "
-                         f"{'contractiva' if real_cl.iloc[-1] > 0.5 else 'cercana a neutral en términos ex post' if real_cl.iloc[-1] > -0.5 else 'expansiva'} "
+                         f"{'contractiva' if real_cl.iloc[-1] > 0.5 else 'cercana a neutral' if real_cl.iloc[-1] > -0.5 else 'expansiva'} "
                          "en términos reales ex post; esta medida no es la tasa neutral ni la real esperada."))
     res.append(f"**Nacional.** TPM {_f(tpm.iloc[-1])} %, IPC {_f(ipc.iloc[-1] if len(ipc) else None, 1)} % anual, tasa real ex post "
                f"{_f(real_cl.iloc[-1] if len(real_cl) else None, 2, True)} pp; BCP − BCU 10 años {_f(dif.iloc[-1] if len(dif) else None, 2)} pp.")
@@ -295,6 +309,14 @@ def _credito_liquidez_solvencia(lx: _Lector, piezas: list, res: list, limitacion
                f"{_f(float(m90.iloc[-1]) if len(m90) else None, 2)} %.")
 
 
+def contrato_de_referencia(fwd: dict) -> dict:
+    """Solicitud del contrato de referencia: el forward del informe semanal (pactado al spot, para obtener el forward justo)
+    pactado ahora AL FORWARD JUSTO, como lo describe la minuta: valor inicial ≈ 0 y PV01 de ambas curvas simétricos (G3)."""
+    sol = copy.deepcopy(fwd["solicitud"])
+    sol["contrato"]["tipo_cambio_pactado"] = float(fwd["forward"])
+    return sol
+
+
 def _derivados(lx: _Lector, piezas: list, res: list, registro: dict, motor_api, limitaciones: list):
     piezas += ib.titulo_seccion("8. Mercado de derivados")
     cat = {d["codigo"]: d for d in bde.CATALOGO}
@@ -327,7 +349,8 @@ def _derivados(lx: _Lector, piezas: list, res: list, registro: dict, motor_api, 
     esc = [{"nombre": f"Dólar {x:+d} %", "spot": {"USD/CLP": x / 100}} for x in (-10, -5, 5, 10)] + \
           [{"nombre": "Tasa en pesos +100 pb", "curva": {"CLP": 100}}, {"nombre": "Tasa en pesos −100 pb", "curva": {"CLP": -100}},
            {"nombre": "Tasa en dólares +100 pb", "curva": {"USD": 100}}]
-    r = vf.evaluar(fwd["solicitud"], esc)
+    sol = contrato_de_referencia(fwd)
+    r = vf.evaluar(sol, esc)
     if not r.ok:
         piezas.append(_p(f"El motor no valorizó el contrato de referencia ({r.error.get('mensaje', '')})."))
         return None
@@ -352,17 +375,22 @@ def _regulacion(piezas: list, registro: dict, limitaciones: list):
     filas, refs = [], []
     for nodo in ("ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8", "sa-ccr"):
         n = grafo.NODOS[nodo]
-        citas = sorted(set(n.fuentes) | {f for r, _, _ in grafo.relaciones_de(nodo) for f in r.fuentes if r.tipo == "regulatoria"})
+        # G3: primero las fuentes PROPIAS del tema (en su orden) y después las de sus relaciones regulatorias; antes un orden
+        # alfabético dejaba fuera páginas propias del tema (RAN 21-6 p. 3) y citaba otras normas bajo su nombre.
+        relacionadas = sorted({f for r, _, _ in grafo.relaciones_de(nodo) for f in r.fuentes if r.tipo == "regulatoria"} - set(n.fuentes))
+        citas = list(dict.fromkeys(n.fuentes)) + relacionadas
         for doc, pag in citas[:3]:
             f = fichas.get(doc)
             if not f:
                 continue
             pagina = k.pagina(doc, pag) if f["texto"] else None
-            filas.append({"Documento": f["titulo"][:90], "Tema": n.nombre, "Clase": f["etiqueta"], "Ubicación": f"p. {pag}",
+            propia = (doc, pag) in n.fuentes
+            filas.append({"Documento": f["titulo"][:90], "Tema": n.nombre + ("" if propia else " (norma relacionada)"), "Clase": f["etiqueta"],
+                          "Ubicación": f"p. {pag}",
                           "Texto en FRI": "sí" if pagina else "solo referencia"})
-            refs.append({"doc": doc, "pagina": pag, "texto_disponible": bool(pagina), "url": f["url"]})
+            refs.append({"tema": nodo, "relacion": "propia" if propia else "relacionada", "doc": doc, "pagina": pag, "texto_disponible": bool(pagina), "url": f["url"]})
     _agregar(piezas, _con_nota(filas, "Documentos del paquete autorizado del Knowledge Brain. «Solo referencia»: FRI no publica su texto; se cita con su "
-                                 "ficha y enlace oficial. SA-CCR es norma de EE. UU. y **no rige en Chile**. FRI no calcula requerimientos de capital completos."))
+                                 "ficha y enlace oficial. «Norma relacionada»: otra norma que el tema usa o con la que se compara (p. ej., el APR que entra en el patrimonio efectivo). SA-CCR es norma de EE. UU. y **no rige en Chile**. FRI no calcula requerimientos de capital completos."))
     registro["referencias"] = refs
 
 

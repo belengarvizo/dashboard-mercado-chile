@@ -124,10 +124,10 @@ COLUMNAS_TABLA = [
 # Encabezados cortos para que la tabla quepa en pantalla (los nombres largos viven en el tooltip y en la leyenda de abajo).
 ENCABEZADOS = {
     "Retorno 1 año (%)": "1A %", "Volatilidad (%)": "Vol. %", "Caída máxima 1 año (%)": "Caída máx. %",
-    "Duración medida (años)": "Sensib. empírica", "R² con la tasa": "R²", "Beta vs S&P 500": "Beta",
+    "Duración medida (años)": "Sensib. emp.", "R² con la tasa": "R²", "Beta vs S&P 500": "Beta",
 }
 COLUMNAS_DE_VARIACION = ["1D %", "1W %", "1M %", "YTD %"]
-COLUMNAS_SECUENCIALES = ["Vol. %", "Sensib. empírica", "R²", "Beta", "Sharpe"]
+COLUMNAS_SECUENCIALES = ["Vol. %", "Sensib. emp.", "R²", "Beta", "Sharpe"]
 
 # I-4a: grupos cuyo precio NO responde a la tasa nominal del Tesoro. TIP (bonos ligados a la inflación) responde a la
 # tasa real y al reajuste del capital por el IPC; la base solo tiene la curva nominal, así que su sensibilidad contra
@@ -366,7 +366,7 @@ def _tabla_de_etfs_html(resumen: pd.DataFrame, tasa_libre: float | None) -> str:
     formatos = {c: "{:+.2f}%" for c in COLUMNAS_DE_VARIACION}
     formatos.update({
         "1A %": "{:+.2f}%", "Vol. %": "{:.2f}%", "Caída máx. %": "{:.2f}%",
-        "Sensib. empírica": "{:.2f}", "R²": "{:.2f}", "Beta": "{:.2f}", "Sharpe": "{:.2f}",
+        "Sensib. emp.": "{:.2f}", "R²": "{:.2f}", "Beta": "{:.2f}", "Sharpe": "{:.2f}",
     })
     vista = resumen[COLUMNAS_TABLA + ["_atrasado_bool"]].rename(columns=ENCABEZADOS)
     html = tabla_con_tooltips(vista, COLUMNAS_DE_VARIACION, COLUMNAS_SECUENCIALES, formatos, tooltip, "ETF")
@@ -433,7 +433,7 @@ def _paso_mercado(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         st.markdown(_tabla_de_etfs_html(resumen, tasa_libre[0] if tasa_libre else None), unsafe_allow_html=True)
         st.caption(
             f"Datos al {_fecha(resumen['ultima_fecha'].max())}. **1A** = retorno del último año · **Vol.** = volatilidad · "
-            "**Caída máx.** = peor caída del último año · **Sensib. empírica** = sensibilidad empírica a tasas, en años · **Beta** = contra el S&P 500."
+            "**Caída máx.** = peor caída del último año · **Sensib. emp.** = sensibilidad empírica a tasas, en años · **Beta** = contra el S&P 500."
         )
         st.caption(
             "Un ETF de bonos es una canasta de bonos que se compra como una acción. Los precios vienen **ajustados por "

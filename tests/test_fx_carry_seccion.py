@@ -206,7 +206,7 @@ def test_el_carry_trae_las_seis_monedas_con_su_tooltip_y_avisa_cuales_no_tienen_
 
 def test_el_total_es_spot_mas_carry_y_el_diferencial_es_la_tasa_local_menos_la_de_eeuu():
     at = _abrir(ui.PASOS[1])
-    fed = float(re.search(r"Fed funds \((\d+\.\d+)%\)", " ".join(c.value for c in at.caption)).group(1))
+    fed = float(re.search(r"tasa efectiva de fondos federales \((\d+\.\d+)%", " ".join(c.value for c in at.caption)).group(1))
     for codigo, c in _tabla_del_carry(at).items():
         assert _numero(c["Total 1A %"]) == pytest.approx(_numero(c["Spot 1A %"]) + _numero(c["Carry 1A %"]), abs=0.015), codigo
         # el diferencial es el del último tramo (tasa vigente el día anterior), así que puede diferir un poco si una tasa cambió ayer
@@ -317,7 +317,7 @@ def test_la_frase_de_la_correlacion_describe_su_fuerza_y_sentido_segun_el_numero
 def test_el_diferencial_de_tasas_de_chile_es_la_tpm_menos_la_fed_y_la_comprobacion_de_datos_se_muestra():
     at = _abrir(ui.PASOS[3])
     frase = next(c.value for c in at.caption if c.value.startswith("Hoy la TPM de Chile"))
-    tpm, dif, fed = (float(x) for x in re.search(r"TPM de Chile \((\d+\.\d+)%\) está (\d+\.\d+) puntos .* Fed \((\d+\.\d+)%\)", frase).groups())
+    tpm, dif, fed = (float(x) for x in re.search(r"TPM de Chile \((\d+\.\d+)%\) está (\d+\.\d+) puntos .* fondos federales \((\d+\.\d+)%\)", frase).groups())
     assert abs(abs(tpm - fed) - dif) < 0.011
     assert ("sobre" in frase) == (tpm >= fed)
     comprobacion = next(c.value for c in at.caption if c.value.startswith("Comprobación de datos"))

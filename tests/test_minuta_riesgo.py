@@ -105,8 +105,30 @@ def test_el_forward_es_el_del_contrato_interno_y_los_nocionales_se_rotulan(minut
     assert "Montos nocionales agregados" in texto and "no permiten inferir riesgos de bancos individuales" in texto
     h = minuta.registro["valorizacion"]["hash_solicitud"]
     import informe_semanal as isem
-    sol = isem.forward_usdclp(_macro(), pd.Timestamp(CORTE))["solicitud"]
+    fwd = isem.forward_usdclp(_macro(), pd.Timestamp(CORTE))
+    sol = mr.contrato_de_referencia(fwd)
+    assert sol["contrato"]["tipo_cambio_pactado"] == fwd["forward"] != fwd["solicitud"]["contrato"]["tipo_cambio_pactado"]
     assert vf.evaluar(sol).hash_solicitud == h == motor.api.valorizar(sol)["traza"]["hash_solicitud"]
+
+
+def test_el_contrato_de_referencia_esta_pactado_al_forward_justo():
+    """G3: el texto dice «pactado al forward justo». Con K = F, el valor inicial es ≈ 0 y, por paridad cubierta,
+    ∂V/∂r_CLP = K·T·e^(−r_CLP·T) = S·T·e^(−r_USD·T) = −∂V/∂r_USD: los PV01 de ambas curvas son simétricos."""
+    import informe_semanal as isem
+    import valorizacion_fri as vf
+    fwd = isem.forward_usdclp(_macro(), pd.Timestamp(CORTE))
+    r = vf.evaluar(mr.contrato_de_referencia(fwd))
+    assert r.ok
+    pv = r.sensibilidades["pv01_por_curva"]["valor"]
+    assert pv["CLP"] == pytest.approx(-pv["USD"], rel=1e-6)
+    al_spot = vf.evaluar(fwd["solicitud"]).sensibilidades["pv01_por_curva"]["valor"]
+    assert al_spot["CLP"] != pytest.approx(-al_spot["USD"], rel=1e-6)      # pactado al spot NO es simétrico: la prueba distingue
+
+
+def test_las_tasas_reales_se_comparan_en_un_mismo_mes(minuta):
+    texto = _texto(minuta.piezas)
+    assert "Tasas reales ex post en un mismo mes" in texto and minuta.registro["mes_comun_tasas_reales"]
+    assert "en términos ex post en términos" not in texto
 
 
 def test_sin_datos_no_hay_cifras():
@@ -146,3 +168,24 @@ def test_las_revisiones_y_los_datos_preliminares_conocidos_quedan_en_el_registro
     m = mr.construir(_macro(), CORTE, eventos=ev)
     assert len(m.registro["revisiones_conocidas"]) == 1 and m.registro["revisiones_conocidas"][0]["tipo"] == "nota"
     assert any("preliminares" in x for x in m.registro["limitaciones"])
+
+
+def test_si_falta_un_mes_del_ipc_de_eeuu_la_comparacion_usa_el_ultimo_mes_comun_y_lo_dice():
+    m = _macro()
+    cpi = m["nombre"] == mr.nombre("cpi")
+    fuera = cpi & pd.to_datetime(m["fecha"]).isin([pd.Timestamp("2025-10-01"), pd.Timestamp("2025-11-01")])
+    e = mr.construir(m[~fuera], CORTE)
+    texto = _texto(e.piezas)
+    assert e.registro["mes_comun_tasas_reales"] == "2026-09-01"
+    assert "falta en la base el IPC de EE. UU. de 11-2025" in texto
+
+
+def test_cada_tema_regulatorio_cita_primero_sus_propias_fuentes(minuta):
+    from fri import conocimiento as k, grafo
+    if not k.disponible()[0]:
+        pytest.skip("Knowledge Brain no disponible en este entorno")
+    refs = minuta.registro["referencias"]
+    for nodo in ("ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8", "sa-ccr"):
+        propias = list(grafo.NODOS[nodo].fuentes)[:3]
+        citadas = [(r["doc"], r["pagina"]) for r in refs if r["tema"] == nodo]
+        assert citadas[:len(propias)] == propias and len(citadas) <= 3, nodo

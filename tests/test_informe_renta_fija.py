@@ -292,7 +292,8 @@ def test_la_sensibilidad_es_simetrica_y_proporcional_a_la_duracion(datos_reales)
         media = float(tabla.loc[ticker, "+0.5 pp"].rstrip("%"))
         assert sube == pytest.approx(-baja, abs=0.05), ticker
         assert sube == pytest.approx(2 * media, abs=0.16), ticker  # las cifras del cuadro van redondeadas a un decimal
-        assert sube == pytest.approx(-float(tabla.loc[ticker, "Duración"]), abs=0.05), ticker
+        # cota exacta del redondeo: el cambio va a 1 decimal (±0.05) y la sensibilidad a 2 (±0.005)
+        assert sube == pytest.approx(-float(tabla.loc[ticker, "Sensibilidad empírica (años)"]), abs=0.055 + 1e-9), ticker
 
 
 def test_sin_datos_el_informe_lo_dice_en_vez_de_mostrar_cifras_de_ejemplo():

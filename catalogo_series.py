@@ -54,7 +54,7 @@ UNIDADES = {
 # Claves de la matriz de licencias (C3: docs/FRI/FRI2_FASE_C3_LICENCIAS.md). Aquí solo se asignan; el estado se decide allá.
 LICENCIAS = ("bcch", "bcch_siid", "ine_via_bcch", "cmf", "fred_fed_junta", "fred_fed_ny", "fred_fed_chicago", "fred_bls",
              "fred_bea", "fred_dol", "fred_moodys", "fred_ocde", "fred_eurostat", "fred_bce", "fred_boe", "fred_derivada",
-             "yahoo", "damodaran")
+             "fred_ice", "yahoo", "damodaran")
 
 # Clase y condición resumida de cada licencia según la auditoría C3 (consulta 2026-12-04). A = respaldada por condiciones
 # verificables; B = sujeta a condiciones; C = permiso no confirmado; D = restringida; E = descartada. No es opinión jurídica.
@@ -76,6 +76,8 @@ CONDICIONES = {
     "fred_eurostat": ("C", "Etiquetas contradictorias en FRED; aviso de copyright de la UE no leído." + _FRED),
     "fred_bce": ("C", "Condiciones no verificadas." + _FRED),
     "fred_derivada": ("C", "Calculada por FRED; condiciones no verificadas." + _FRED),
+    "fred_ice": ("B", "ICE Data Indices: reproducción sujeta a su permiso; tratada como autorizada por decisión de la propietaria "
+                      "(07-12-2026). FRED entrega solo ~3 años de historia." + _FRED),
     "fred_moodys": ("D", "Moody's prohíbe copiar o reproducir su información sin consentimiento escrito previo."),
     "yahoo": ("D", "Los términos de Yahoo prohíben la descarga automatizada, el uso comercial y la redistribución."),
     "damodaran": ("B", "Uso informal permitido con reconocimiento; sin licencia formal."),
@@ -211,7 +213,15 @@ _M = {  # id: (propietario, categoria, geografia, unidad_original, unidad, moned
                              "fred_ocde", ""),
     "FRED.LRUNTTTTJPM156S": ("OCDE", "empleo", "Japón", "porcentaje", "pct", "no aplica", "desestacionalizada", "mensual", "fred_ocde", ""),
     "FRED.IRSTCI01CNM156N": ("OCDE", "tasas", "China", "porcentaje anual", "pct", "CNY", "no ajustada", "tasa interbancaria de corto plazo, mensual",
-                             "fred_ocde", ""),
+                             "fred_ocde", "Sin datos desde jun-2025. La tasa a 3 meses (FRED.IR3TIB01CNM156N) es OTRA serie: no la continúa."),
+    "FRED.IR3TIB01CNM156N": ("OCDE", "tasas", "China", "porcentaje anual", "pct", "CNY", "no ajustada", "tasa interbancaria a 3 meses, mensual",
+                             "fred_ocde", "Serie distinta de la interbancaria inmediata (IRSTCI01CNM156N): no se empalman."),
+    "FRED.BAMLC0A0CM": ("ICE Data Indices (ICE BofA US Corporate Index)", "credito", "EE. UU.", "puntos porcentuales", "pp", "USD", "no aplica",
+                        "spread ajustado por opciones sobre la curva del Tesoro, grado de inversión", "fred_ice",
+                        "OAS: no es el spread Baa − Tesoro 10 años (BAA10Y) y no se empalma con él. Historia en FRED desde dic-2023."),
+    "FRED.BAMLH0A0HYM2": ("ICE Data Indices (ICE BofA US High Yield Index)", "credito", "EE. UU.", "puntos porcentuales", "pp", "USD", "no aplica",
+                          "spread ajustado por opciones sobre la curva del Tesoro, alto rendimiento", "fred_ice",
+                          "OAS: no es el spread Baa − Tesoro 10 años (BAA10Y) y no se empalma con él. Historia en FRED desde dic-2023."),
 }
 for _p in ("1MO", "3MO", "6MO", "2", "3", "5", "7", "10", "20", "30"):
     _M[f"FRED.DGS{_p}"] = ("Board of Governors of the Federal Reserve System (H.15)", "tasas", "EE. UU.", "porcentaje anual", "pct", "USD",

@@ -154,7 +154,7 @@ def test_la_tabla_de_etfs_trae_los_diez_instrumentos_con_su_tooltip():
     for ticker, datos in ui.ETFS_RENTA_FIJA.items():
         fila = _fila_de_etf(html, ticker)
         assert datos["nombre"] in fila, f"{ticker}: el tooltip no trae el nombre completo"
-        for texto in ("Duración medida", "Volatilidad", "Caída máxima", "Beta vs S&amp;P 500", "Sharpe", "Retorno:"):
+        for texto in ("Sensibilidad empírica", "Volatilidad", "Caída máxima", "Beta vs S&amp;P 500", "Sharpe", "Retorno:"):
             assert texto in fila, f"{ticker}: al tooltip le falta «{texto}»"
         assert "no disponible" not in fila, f"{ticker}: hay un indicador sin datos reales"
 
@@ -170,7 +170,12 @@ def test_los_numeros_de_la_tabla_son_coherentes_con_el_riesgo_de_cada_instrument
 
     encabezados = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th[^>]*>(.*?)</th>", html)]
     col = {nombre: i for i, nombre in enumerate(encabezados)}
-    duracion = {t: float(re.search(r"Duración medida = ([\d.]+) años", _fila_de_etf(html, t)).group(1)) for t in ui.ETFS_RENTA_FIJA}
+    # I-4a: TIP no se estima contra la tasa nominal; su tooltip lo declara (n. e.) en vez de mostrar una cifra
+    duracion = {t: float(re.search(r"Sensibilidad empírica = ([\d.]+) años", _fila_de_etf(html, t)).group(1))
+                for t in ui.ETFS_RENTA_FIJA if ui.usa_tasa_nominal(t)}
+    for t in ui.ETFS_RENTA_FIJA:
+        if not ui.usa_tasa_nominal(t):
+            assert "Sensibilidad empírica y R²: n. e." in _fila_de_etf(html, t) and "Sensibilidad empírica =" not in _fila_de_etf(html, t), t
     volatilidad = {t: _numero(celdas(t)[col["Vol. %"]]) for t in ui.ETFS_RENTA_FIJA}
 
     # el Tesoro más largo es más sensible a las tasas y más volátil que el más corto
@@ -181,14 +186,17 @@ def test_los_numeros_de_la_tabla_son_coherentes_con_el_riesgo_de_cada_instrument
         assert _numero(celdas(t)[col["Caída máx. %"]]) <= 0, t
     # el R² es una proporción
     for t in ui.ETFS_RENTA_FIJA:
-        assert 0 <= _numero(celdas(t)[col["R²"]]) <= 1, t
+        if ui.usa_tasa_nominal(t):
+            assert 0 <= _numero(celdas(t)[col["R²"]]) <= 1, t
+        else:                                                    # I-4a: no estimado, y dicho así
+            assert celdas(t)[col["R²"]] == ui.NO_ESTIMADO, t
 
 
 def test_la_tabla_de_etfs_cabe_en_pantalla_encabezados_cortos_y_sin_columnas_de_mas():
     """Una tabla HTML más ancha que la pantalla esconde sus últimas columnas (Beta y Sharpe quedaron cortadas una vez)."""
     at = _abrir(ui.PASOS[0])
     encabezados = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th[^>]*>(.*?)</th>", _html(at))]
-    assert encabezados[:2] == ["ETF", "Grupo"] and {"Beta", "Sharpe", "Duración"} <= set(encabezados)
+    assert encabezados[:2] == ["ETF", "Grupo"] and {"Beta", "Sharpe", "Sensib. emp."} <= set(encabezados)
     assert len(encabezados) <= 13, encabezados
     assert max(len(e) for e in encabezados) <= 12, [e for e in encabezados if len(e) > 12]
 
@@ -233,7 +241,7 @@ def test_si_la_tasa_subio_el_bono_comprado_a_la_par_hoy_vale_menos_de_100():
 def test_la_duracion_del_paso_3_es_la_medida_con_datos_y_el_grafico_sigue_al_etf_elegido():
     at = _abrir(ui.PASOS[2])
     t = _tabla(at, "Duración teórica").set_index("ETF")
-    assert _numero(t.loc["SHY", "Duración medida"]) < _numero(t.loc["IEF", "Duración medida"]) < _numero(t.loc["TLT", "Duración medida"])
+    assert _numero(t.loc["SHY", "Sensibilidad empírica (años)"]) < _numero(t.loc["IEF", "Sensibilidad empírica (años)"]) < _numero(t.loc["TLT", "Sensibilidad empírica (años)"])
     assert _numero(t.loc["SHY", "Duración teórica"]) < _numero(t.loc["IEF", "Duración teórica"]) < _numero(t.loc["TLT", "Duración teórica"])
     # los bonos del Tesoro se explican casi por completo con las tasas; los de alto rendimiento, no
     assert _numero(t.loc["IEF", "R²"]) > 0.8
@@ -290,7 +298,7 @@ def test_la_curva_las_carteras_con_etfs_y_el_rodar():
     carteras = _tabla(at, "Estrategia").set_index("Estrategia")
     assert list(carteras.index) == ["Bullet", "Barbell", "Escalera"]
     # el barbell se arma para tener la misma duración medida que el bullet
-    assert _numero(carteras.loc["Barbell", "Duración medida"]) == pytest.approx(_numero(carteras.loc["Bullet", "Duración medida"]), abs=0.011)
+    assert _numero(carteras.loc["Barbell", "Sensibilidad empírica (años)"]) == pytest.approx(_numero(carteras.loc["Bullet", "Sensibilidad empírica (años)"]), abs=0.011)
     for periodo in ("3 años", "Todo el historial"):
         at.radio(key="rf_ventana_carteras").set_value(periodo).run()
         assert not at.exception
