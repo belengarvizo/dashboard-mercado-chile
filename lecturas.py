@@ -26,10 +26,15 @@ METODOLOGIAS = {
     "variacion_anual": "Variación % contra el mismo período del año anterior, emparejado por fecha; si las fechas no calzan "
                        "(fin de mes), por posición (12 meses o 4 trimestres). Sin rellenar huecos.",
     "diferencia": "Último valor menos el último valor disponible n días antes (en las unidades de la serie: pp si es una tasa).",
-    "real_ex_post_chile": "TPM vigente al cierre de cada mes menos la inflación anual (IPC, variación 12 meses) de ese mes, en pp "
-                          "(fri.macro.tpm_real_ex_post). No es la tasa neutral ni la real ex ante.",
+    "real_ex_post_chile": "PROMEDIO mensual de la TPM menos la inflación anual (IPC, variación 12 meses) del mismo mes, en pp. "
+                          "Convención homogénea con EE. UU. vigente desde 2026-12-07 (decisión de la propietaria); no es la tasa "
+                          "neutral ni la real ex ante.",
+    "real_ex_post_chile_cierre_mes": "TPM vigente al CIERRE de cada mes menos la inflación anual de ese mes, en pp "
+                                     "(fri.macro.tpm_real_ex_post). Método anterior; lo siguen usando FRI 1.0 y el informe semanal.",
     "real_ex_post_eeuu": "PROMEDIO mensual de la tasa efectiva de fondos federales menos la variación anual del IPC (CPIAUCSL) "
-                         "del mismo mes, en pp. Método vigente de Síntesis; difiere del de Chile (cierre de mes).",
+                         "del mismo mes, en pp.",
+    "vigentes_al_corte": "Valor vigente de cada tasa en una MISMA fecha de corte: la más reciente en que todas tienen dato "
+                         "(o la indicada). Para comparar la coyuntura sin mezclar fechas.",
     "ultima": "Último dato observado en o antes del corte; su estado de actualización se evalúa contra el corte (frescura.py).",
 }
 
@@ -86,19 +91,42 @@ def diferencia(s: pd.Series, dias: int) -> float | None:
 
 
 # --- Tasas reales ex post (dos métodos vigentes, rotulados) -------------------------------------------------------------
-def real_ex_post_chile(tpm: pd.Series, ipc12: pd.Series) -> pd.Series:
+def _promedio_mensual(s: pd.Series) -> pd.Series:
+    m = s.resample("MS").mean()
+    return m.dropna()
+
+
+def real_ex_post_chile(tpm: pd.Series, ipc12: pd.Series, metodo: str = "promedio_mensual") -> pd.Series:
+    """Tasa real ex post de Chile (pp). `metodo`: "promedio_mensual" (convención homogénea vigente) o "cierre_mes" (anterior)."""
     if tpm.empty or ipc12.empty:
         return pd.Series(dtype=float)
-    from fri.macro import tpm_real_ex_post        # se reutiliza, no se copia
-    r = tpm_real_ex_post(tpm, ipc12)
-    return r.set_axis(pd.to_datetime(r.index)) if len(r) else r
+    if metodo == "cierre_mes":
+        from fri.macro import tpm_real_ex_post        # se reutiliza, no se copia
+        r = tpm_real_ex_post(tpm, ipc12)
+        return r.set_axis(pd.to_datetime(r.index)) if len(r) else r
+    if metodo != "promedio_mensual":
+        raise ValueError(f"método no reconocido: {metodo}")
+    infl = ipc12.copy()
+    infl.index = pd.to_datetime(infl.index).to_period("M").to_timestamp()
+    return (_promedio_mensual(tpm).reindex(infl.index) - infl).dropna()
 
 
 def real_ex_post_eeuu(fed: pd.Series, cpi_indice: pd.Series) -> pd.Series:
     infl = variacion_anual(cpi_indice)
     if infl.empty or fed.empty:
         return pd.Series(dtype=float)
-    return (fed.resample("MS").mean().reindex(infl.index) - infl).dropna()
+    return (_promedio_mensual(fed).reindex(infl.index) - infl).dropna()
+
+
+def vigentes_al_corte(macro: pd.DataFrame | None, nombres: dict[str, str], corte=None) -> tuple[date | None, dict[str, "Lectura"]]:
+    """(corte común, {clave: Lectura}). Sin `corte`, usa la fecha más reciente en que TODAS las series tienen dato; si alguna
+    serie no tiene datos, el corte es None y su lectura queda «no disponible» (no se rellena)."""
+    ultimas = {k: serie(macro, n, corte) for k, n in nombres.items()}
+    if any(s.empty for s in ultimas.values()):
+        comun = None
+    else:
+        comun = min(s.index[-1] for s in ultimas.values()).date()
+    return comun, {k: ultima(macro, n, comun if comun else corte) for k, n in nombres.items()}
 
 
 # --- Lectura con identidad ----------------------------------------------------------------------------------------------

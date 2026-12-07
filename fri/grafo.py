@@ -105,7 +105,8 @@ _N = [
     # --- Modelos y sensibilidades
     Nodo("paridad-cubierta", "Paridad cubierta de tasas", "modelo", "El forward se deduce del spot y de las dos curvas; no es un pronóstico del tipo de cambio.", ("riesgo", "derivados"), fuentes=((V1, 6),)),
     Nodo("black-scholes", "Black-Scholes, Garman-Kohlhagen y árbol CRR", "modelo", "Modelos de opciones: cerrado para europeas, árbol binomial para americanas.", ("riesgo", "derivados"), fuentes=((V4, 2), (V4, 5))),
-    Nodo("pv01", "PV01 o DV01", "sensibilidad", "Cambio de valor si la curva sube un punto básico.", ("riesgo", "derivados"), fuentes=((V2, 8),)),
+    Nodo("pv01", "PV01 (y DV01)", "sensibilidad", "Cambio de valor si la curva sube un punto básico (diferencia central, revaluación completa). "
+         "En el motor, el DV01 es la ganancia si la curva BAJA un punto básico: DV01 = −PV01.", ("riesgo", "derivados"), fuentes=((V2, 8),)),
     Nodo("delta", "Delta", "sensibilidad", "Cambio de valor por cada unidad que sube el subyacente; también es la razón de cobertura instantánea.", ("riesgo", "derivados"), fuentes=((V4, 9),)),
     Nodo("gamma", "Gamma", "sensibilidad", "Cuánto cambia la delta cuando se mueve el subyacente: mide cuán rápido se desajusta una cobertura.", ("riesgo", "derivados"), fuentes=((V4, 9),)),
     Nodo("vega", "Vega", "sensibilidad", "Cambio de valor por cada punto que sube la volatilidad implícita.", ("riesgo", "derivados"), fuentes=((V4, 9),)),

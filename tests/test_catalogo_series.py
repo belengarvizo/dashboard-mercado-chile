@@ -91,3 +91,22 @@ def test_estado_de_actualizacion_usa_frescura_y_no_rellena():
     obs = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-09-01", "2026-10-01"]))
     e = cs.estado(s, obs, referencia=date(2026, 12, 4))
     assert e.estado in ("vigente", "posiblemente atrasado", "cobertura desconocida") and e.ultima == date(2026, 10, 1)
+
+
+NUEVAS_D = {"efectivo": "mm_clp", "instrumentos_deuda": "mm_clp", "derivados_activo": "mm_clp", "coloc_comerciales": "mm_clp",
+            "coloc_consumo": "mm_clp", "coloc_vivienda": "mm_clp", "depositos_vista": "mm_clp", "depositos_plazo": "mm_clp",
+            "ingresos_intereses": "mm_clp", "gastos_intereses": "mm_clp", "atr": "mm_clp", "capital_nivel2": "mm_clp",
+            "req_minimo_cb": "pct", "req_sistemico": "pct", "req_pilar2": "pct", "cb_disponible_colchones": "pct",
+            "colchon_conservacion": "pct", "colchon_contraciclico": "pct", "exigido_pe_apr": "pct"}
+
+
+def test_las_19_partidas_cmf_de_la_fase_d_estan_en_el_catalogo_con_unidad_definicion_y_restriccion():
+    cmf_cat = {s.id.split(".")[1]: s for s in cs.catalogo() if s.id.startswith("CMF.")}
+    assert len(NUEVAS_D) == 19 and len(cmf_cat) == 46
+    for k, unidad in NUEVAS_D.items():
+        s = cmf_cat[k]
+        assert s.unidad == unidad and s.moneda == ("CLP" if unidad == "mm_clp" else "no aplica"), k
+        assert s.licencia == "cmf" and cs.CONDICIONES["cmf"][0] == "A", k              # reproducción citando a la CMF
+        assert s.codigo_externo.startswith("hoja «") and "columna «" in s.codigo_externo, k   # definición: hoja y columna oficiales
+        assert s.tipo_dato == "estadística_regulatoria" and s.metodologia.startswith("Reporte"), k
+    assert "» o «" in cmf_cat["capital_nivel2"].codigo_externo                        # encabezado oficial antes y desde dic-2025

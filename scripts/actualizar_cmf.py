@@ -70,11 +70,13 @@ def actualizar_estadisticas_cmf(meses: int = MESES_POR_DEFECTO) -> None:
             print("CMF: el último mes guardado es reciente; no se consulta la CMF hoy.")
             return
         filas, avisos = obtener(meses, ya)
-        por_codigo = defaultdict(list)
+        por_codigo, notas = defaultdict(list), defaultdict(dict)
         for f in filas:
             por_codigo[(f["codigo"], f["nombre"])].append({"fecha": f["fecha"], "valor": f["valor"]})
+            if f.get("nota"):
+                notas[f["codigo"]][f["fecha"]] = f["nota"]          # notas oficiales de la CMF (p. ej. «Información en revisión.»)
         for (cod, nom), obs in por_codigo.items():
-            guardar_observaciones(session, cod, nom, "mensual", obs)
+            guardar_observaciones(session, cod, nom, "mensual", obs, notas.get(cod))
         session.commit()
         print(f"CMF: {len(filas)} observaciones nuevas en {len(por_codigo)} series.")
         for a in avisos:

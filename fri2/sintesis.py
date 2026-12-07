@@ -85,8 +85,13 @@ def mostrar(cargadores: dict) -> None:
     with b:
         c.grafico([("Real ex post Chile", c.desde(real_cl, desde)), ("Real ex post EE. UU.", c.desde(real_us, desde))], " %", 280,
                   referencias=[(0, "")])
-        c.nota("Tasa de política menos la inflación anual ya observada del mismo mes (no es la tasa neutral ni la real ex ante). "
-               "Chile usa la TPM al cierre del mes; EE. UU., el promedio mensual de la tasa efectiva: en meses de alzas difieren.")
+        c.nota("Promedio mensual de la tasa de política menos la inflación anual ya observada del mismo mes, igual en ambos países "
+               "(convención homogénea desde el 07-12-2026; FRI 1.0 y el informe semanal mantienen la TPM al cierre de mes). "
+               "No es la tasa neutral ni la real ex ante.")
+    corte, vig = lecturas.vigentes_al_corte(macro, {"tpm": N["tpm"], "fed": N["fed"]})
+    if corte and vig["tpm"].disponible and vig["fed"].disponible:
+        c.nota(f"Coyuntura a una fecha de corte común ({corte:%d-%m-%Y}): TPM {c.n(vig['tpm'].valor)} % y tasa efectiva de fondos "
+               f"federales {c.n(vig['fed'].valor)} %; diferencia {c.n(vig['tpm'].valor - vig['fed'].valor, 2, True)} pp.")
 
     c.seccion("Coyuntura", "Lectura automática sobre los últimos datos; mecanismos posibles, no pronósticos")
     i, j = st.columns(2, gap="large")

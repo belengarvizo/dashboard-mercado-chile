@@ -67,16 +67,35 @@ def test_las_tasas_reales_son_las_de_antes_de_la_refactorizacion():
     tpm, ipc, fed, cpi = (L.serie(m, n) for n in (TPM, IPC12, FED, CPI))
     antes_cl = tpm_real_ex_post(tpm, ipc)
     antes_cl = antes_cl.set_axis(pd.to_datetime(antes_cl.index))
-    pd.testing.assert_series_equal(L.real_ex_post_chile(tpm, ipc), antes_cl)
+    pd.testing.assert_series_equal(L.real_ex_post_chile(tpm, ipc, metodo="cierre_mes"), antes_cl)   # el método anterior se conserva
     infl = L.variacion_anual(cpi)
     antes_us = (fed.resample("MS").mean().reindex(infl.index) - infl).dropna()          # código literal de Síntesis antes de C6
     pd.testing.assert_series_equal(L.real_ex_post_eeuu(fed, cpi), antes_us)
 
 
-def test_los_dos_metodos_de_tasa_real_se_declaran_distintos():
-    assert "PROMEDIO mensual" in L.METODOLOGIAS["real_ex_post_eeuu"] and "cierre de cada mes" in L.METODOLOGIAS["real_ex_post_chile"]
+def test_convencion_homogenea_promedio_mensual_en_ambos_paises():
+    """Decisión 2026-12-07: comparación mensual con promedios mensuales en Chile y EE. UU.; el cierre de mes queda como método anterior."""
+    m = _macro()
+    tpm, ipc = L.serie(m, TPM), L.serie(m, IPC12)
+    r = L.real_ex_post_chile(tpm, ipc)
+    infl = ipc.copy()
+    infl.index = infl.index.to_period("M").to_timestamp()
+    esperado = (tpm.resample("MS").mean().reindex(infl.index) - infl).dropna()
+    pd.testing.assert_series_equal(r, esperado, check_freq=False, check_names=False)
+    assert "PROMEDIO mensual" in L.METODOLOGIAS["real_ex_post_chile"] and "PROMEDIO mensual" in L.METODOLOGIAS["real_ex_post_eeuu"]
+    assert "CIERRE" in L.METODOLOGIAS["real_ex_post_chile_cierre_mes"]
     fuente = open(os.path.join(RAIZ, "fri2", "sintesis.py"), encoding="utf-8").read()
-    assert "promedio mensual de la tasa efectiva" in fuente and "TPM al cierre del mes" in fuente
+    assert "igual en ambos países" in fuente and "mantienen la TPM al cierre de mes" in fuente
+
+
+def test_tasas_vigentes_en_una_fecha_de_corte_comun():
+    m = _macro()
+    m = m[~((m["nombre"] == FED) & (pd.to_datetime(m["fecha"]) > "2026-11-20"))]     # la Fed «llega» hasta el 20-nov
+    corte, vig = L.vigentes_al_corte(m, {"tpm": TPM, "fed": FED})
+    assert corte <= date(2026, 11, 20) and vig["tpm"].fecha_observacion <= corte and vig["fed"].fecha_observacion <= corte
+    vacio = pd.DataFrame(columns=["nombre", "fecha", "valor"])
+    corte2, vig2 = L.vigentes_al_corte(vacio, {"tpm": TPM})
+    assert corte2 is None and vig2["tpm"].valor is None
 
 
 def test_el_corte_es_reproducible_y_no_usa_datos_posteriores():

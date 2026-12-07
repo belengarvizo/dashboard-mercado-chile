@@ -83,6 +83,7 @@ TODAS_NECESITAN_BASE = frozenset()
 
 ARCHIVOS_DE_INTEGRACION = {
     "test_atribucion_ipsa.py": ("lee precios reales de la base", TODAS_NECESITAN_BASE),
+    "test_eventos_series_postgres.py": ("crea la tabla de eventos y escribe series de prueba en la base local", TODAS_NECESITAN_BASE),
     "test_glosario_tooltips.py": ("levanta el dashboard con AppTest", TODAS_NECESITAN_BASE),
     "test_guardar_historico_tolerancia.py": ("escribe y borra filas en precios_acciones", TODAS_NECESITAN_BASE),
     "test_heatmap_atraso.py": ("levanta el dashboard y lee precios de la base", TODAS_NECESITAN_BASE),
@@ -214,6 +215,8 @@ ARCHIVOS_DE_INTEGRACION = {
 
 # Archivos que mencionan la base pero verificadamente no se conectan.
 ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
+    "test_eventos_series.py": "SQLite en memoria (create_engine('sqlite://')) para guardar_observaciones y la tabla de eventos; "
+                              "no abre PostgreSQL ni app/dashboard.py (Fase E)",
     "test_pricing_engine_i1.py": "AppTest.from_function sobre render_derivados con datos sintéticos y llamadas al motor "
                                  "fijado (vendor/); no abre app/dashboard.py ni la base (I-1)",
     "test_pricing_engine_i2.py": "AppTest.from_function sobre pricing_ui.render_valorizacion con DataFrames vacíos y "

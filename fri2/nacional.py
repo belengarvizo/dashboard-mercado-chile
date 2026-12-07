@@ -63,6 +63,8 @@ def _curvas_chile(cargadores) -> None:
     c.bloque("", dif, "Diferencial BCP − BCU a 10 años", unidad="pp", sufijo=" pp",
              comentario="Compensación inflacionaria aproximada (incluye primas de riesgo y liquidez); no es una expectativa pura.",
              meta={"fuente": "Cálculo FRI con series del BCCh", "codigo": "BCP10 − BCU10", "unidad": "puntos porcentuales"})
+    from fri import grafo
+    grafo.bloque(["curva-soberana", "curva-derivados", "tasa-real"])
     st.divider()
 
 

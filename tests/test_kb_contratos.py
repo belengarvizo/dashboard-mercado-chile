@@ -204,3 +204,103 @@ def test_4_la_carpeta_versionada_del_distribuible_no_trae_archivos_fuera_del_man
     m = json.loads((D / "MANIFIESTO.json").read_text(encoding="utf-8"))
     presentes = {p.relative_to(D).as_posix() for p in D.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
     assert presentes == set(m["archivos"]) | {"MANIFIESTO.json"}
+
+
+# --- E1 (Fase E): el verificador rechaza en tiempo de carga lo que antes solo vigilaba la prueba de la carpeta ----------
+def test_e1_un_archivo_agregado_impide_la_carga_y_el_bytecode_es_el_unico_auxiliar_permitido(tmp_path):
+    copia = _copia(tmp_path)
+    (copia / "bf" / "__pycache__").mkdir(exist_ok=True)
+    (copia / "bf" / "__pycache__" / "motor.cpython-313.pyc").write_bytes(b"\0")      # auxiliar permitido
+    k.verificar(copia)
+    for agregado in ("bf/extra.py", "documento_restringido.pdf", "catalogo/otro.json"):
+        p = copia / agregado
+        p.write_bytes(b"x")
+        with pytest.raises(k.ConocimientoNoDisponible, match="no autorizados") as e:
+            k.verificar(copia)
+        assert agregado in str(e.value) and "x" not in str(e.value).split(":")[-1].replace(agregado, "")   # nombra, no muestra contenido
+        p.unlink()
+
+
+def test_e1_rutas_inseguras_del_manifiesto_se_rechazan():
+    raiz = os.path.realpath(D)
+    for mala in ("../fuera.txt", "/etc/passwd", "C:/Windows/x", r"bf\motor.py", "a/../../b", ""):
+        assert not k._ruta_segura(mala, raiz), mala
+    assert k._ruta_segura("bf/motor.py", raiz) and k._ruta_segura("catalogo/catalogo.json", raiz)
+
+
+def test_e1_un_enlace_que_sale_del_paquete_impide_la_carga(tmp_path, monkeypatch):
+    """Un symlink o junction se detecta porque su ruta real sale de la carpeta. Se simula la resolución (sin crear un enlace
+    real: el guardia de procesos prohíbe las API de sistema que lo crean) y se prueba la misma regla del verificador."""
+    copia = _copia(tmp_path)
+    enlace = copia / "catalogo" / "enlace"
+    enlace.mkdir()
+    afuera = str(tmp_path / "afuera")
+    real = os.path.realpath
+    monkeypatch.setattr(k.os.path, "realpath", lambda p: afuera if os.fspath(p) == os.fspath(enlace) else real(p))
+    with pytest.raises(k.ConocimientoNoDisponible, match="salen del paquete"):
+        k.verificar(copia)
+
+
+def test_e1_texto_de_un_documento_restringido_en_el_distribuible_impide_la_carga(monkeypatch):
+    real = k._con_texto
+    monkeypatch.setattr(k, "_con_texto", lambda base: real(base) | {"us-fr-sa-ccr-2020"})
+    with pytest.raises(k.ConocimientoNoDisponible, match="no autorizados para distribución"):
+        k.verificar(D)
+
+
+def test_e1_referencias_externas_solo_https_y_texto_de_procedencia_solo_en_documentacion_interna():
+    assert k._referencia_segura("https://www.cmfchile.cl/x.pdf", "normativa_oficial")
+    assert k._referencia_segura("repositorio local FRI-prototipos/v1@3bda5f1:docs/A.md", "documentacion_interna_fri")
+    for mala in ("http://x.cl/a.pdf", "file:///C:/a.pdf", "javascript:alert(1)", "C:\\docs\\a.pdf", "/home/a.pdf"):
+        assert not k._referencia_segura(mala, "normativa_oficial"), mala
+    assert not k._referencia_segura("repositorio local x", "normativa_oficial")       # una norma oficial exige https
+
+
+def test_e1_una_clase_de_fuente_desconocida_impide_la_carga(distribuible, monkeypatch):
+    import bf.contrato as bc
+    k._cargar.cache_clear()
+    monkeypatch.setattr(bc, "clase_fuente", lambda d: "clase_inventada")
+    try:
+        ok, motivo = k.disponible()
+        assert not ok and "clase de fuente no reconocida" in motivo
+    finally:
+        k._cargar.cache_clear()
+
+
+# --- E4 y E5 ---------------------------------------------------------------------------------------------------------
+TEMAS_MINUTAS = ("ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8", "riesgo-contraparte", "pv01", "vega", "curva-derivados")
+
+
+def test_e4_las_minutas_pueden_citar_referencias_autorizadas_con_los_componentes_existentes(distribuible):
+    """Para cada tema de Banca y Derivados: cada cita de la red se resuelve a una página de un documento CON texto autorizado,
+    o a una ficha de referencia (sin texto, con enlace oficial https). Nunca se afirma un respaldo que el paquete no tiene."""
+    fichas = {d["id"]: d for d in k.documentos(referencias=True)}
+    for tema in TEMAS_MINUTAS:
+        citas = set(grafo.NODOS[tema].fuentes) | {f for r, _, _ in grafo.relaciones_de(tema) for f in r.fuentes}
+        assert citas, tema
+        for doc, pag in citas:
+            ficha = fichas[doc]
+            if ficha["texto"]:
+                assert k.pagina(doc, pag), (tema, doc, pag)                                 # respaldo con texto verificable
+            else:
+                assert doc in REFERENCIAS and k.pagina(doc, pag) is None and ficha["url"].startswith("https://")
+            assert ficha["institucion"] and ficha["etiqueta"]                               # clase rotulada (p. ej. «no rige en Chile»)
+
+
+def test_e5_ningun_contenido_del_knowledge_brain_llega_a_gemini_ni_a_otro_modelo_externo():
+    import pathlib
+    raiz = pathlib.Path(RAIZ)
+    brief = (raiz / "scripts" / "generar_brief.py").read_text(encoding="utf-8")
+    assert not any(x in brief for x in ("conocimiento", "biblioteca", "indice_fri", "fri_knowledge", "investigacion", "grafo"))
+    for p in list((raiz / "fri").glob("*.py")) + list((raiz / "fri2").glob("*.py")) + [raiz / "lecturas.py", raiz / "valorizacion_fri.py"]:
+        fuente = p.read_text(encoding="utf-8")
+        assert "genai" not in fuente and "generate_content" not in fuente and "openai" not in fuente.lower(), p.name
+
+
+def test_e1_un_pyc_dentro_del_paquete_nunca_se_ejecuta_en_lugar_del_fuente_verificado(distribuible):
+    """El único auxiliar permitido (__pycache__/*.pyc) no puede reemplazar código: tras cargar el paquete, Python resuelve el
+    bytecode de bf/ fuera de la carpeta del paquete (sys.pycache_prefix)."""
+    import importlib.util
+    k.disponible()
+    destino = importlib.util.cache_from_source(str(D / "bf" / "motor.py"))
+    assert sys.pycache_prefix and not os.path.realpath(destino).startswith(os.path.realpath(D))

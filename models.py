@@ -106,6 +106,29 @@ class InformeSemanal(Base):
                       CheckConstraint("version >= 1", name="informes_semanales_version_positiva"))
 
 
+class SerieMacroEvento(Base):
+    """Eventos de una observación de series_macro que la tabla principal no conserva (FRI 2.0, Fase E):
+      - "revision":  el proveedor cambió un valor ya guardado (valor_anterior → valor_nuevo, con la fecha en que se detectó);
+      - "nota":      nota oficial de la fuente para esa serie y fecha (p. ej. la CMF: «Información en revisión.»);
+    `condicion` = "preliminar" cuando la fuente declara el dato en revisión. ADITIVA: series_macro no cambia.
+    NO se crea con create_all en el arranque: se crea con scripts/crear_tabla_eventos_series.py, con autorización.
+    Si la tabla no existe, el cron se comporta exactamente como antes (no registra eventos)."""
+    __tablename__ = "series_macro_eventos"
+
+    id = Column(Integer, primary_key=True)
+    codigo_serie = Column(String, nullable=False)
+    fecha = Column(Date, nullable=False)
+    tipo = Column(String(12), nullable=False)
+    valor_anterior = Column(Numeric)
+    valor_nuevo = Column(Numeric)
+    nota = Column(Text)
+    condicion = Column(String(12))
+    detectado_en = Column(DateTime, nullable=False)
+    __table_args__ = (CheckConstraint("tipo IN ('revision', 'nota')", name="series_macro_eventos_tipo"),
+                      CheckConstraint("condicion IS NULL OR condicion IN ('preliminar')", name="series_macro_eventos_condicion"),
+                      Index("series_macro_eventos_serie_fecha", "codigo_serie", "fecha"))
+
+
 class ErrorActualizacion(Base):
     """Registro del último error de cada paso del cron (actualizar_todo.py),
     para diagnosticar sin depender del log de Railway. Se escribe best-effort:

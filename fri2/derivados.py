@@ -206,6 +206,8 @@ def _sensibilidades(macro):
                "por USD 1 millón, en millones de pesos: es el mismo número.")
     c.texto(f"{c.etiqueta('teo')} {c.etiqueta('obs')} spot · {c.etiqueta('sup')} curvas planas. Multiplica por el nocional para un contrato real. "
             'Las demás familias (FRA, swaps, CCS, opciones, futuros) tienen sus sensibilidades en <a href="?s=derivados&p=valorizacion" target="_self">Valorización</a>.')
+    from fri import grafo
+    grafo.bloque(["pv01", "delta", "gamma", "vega", "theta", "riesgo-tasa"])
 
 
 def _coberturas(macro):

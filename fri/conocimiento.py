@@ -115,10 +115,68 @@ def verificar(carpeta: Path) -> dict:
     m = json.loads(ruta.read_text(encoding="utf-8"))
     if huella == SHA256_MANIFIESTO_DISTRIBUIBLE and (m.get("derivado_de") or {}).get("paquete_sha256") != SHA256_PAQUETE:
         raise ConocimientoNoDisponible("el paquete distribuible no deriva del paquete aprobado")
-    malos = [n for n, h in m["archivos"].items() if not (carpeta / n).exists() or _sha(carpeta / n) != h]
+    raiz_real = os.path.realpath(carpeta)
+    archivos = m.get("archivos") or {}
+    inseguras = [n for n in archivos if not _ruta_segura(n, raiz_real)]                          # regla 7: rutas del manifiesto
+    if inseguras:
+        raise ConocimientoNoDisponible(f"rutas inválidas en el manifiesto: {', '.join(inseguras)}")
+    malos = [n for n, h in archivos.items() if not (carpeta / n).exists() or _sha(carpeta / n) != h]   # reglas 3 y 4
     if malos:
         raise ConocimientoNoDisponible(f"archivos que no coinciden con el manifiesto: {', '.join(malos)}")
+    permitidos = set(archivos) | {"MANIFIESTO.json"}
+    enlaces, adicionales = [], []
+    for p in sorted(carpeta.rglob("*")):                                                         # reglas 5, 6 y 8
+        rel = p.relative_to(carpeta).as_posix()
+        if p.is_symlink() or not os.path.realpath(p).startswith(raiz_real + os.sep) and os.path.realpath(p) != raiz_real:
+            enlaces.append(rel)
+        elif p.is_file() and rel not in permitidos and not _auxiliar_permitido(rel):
+            adicionales.append(rel)
+    if enlaces:
+        raise ConocimientoNoDisponible(f"enlaces o rutas que salen del paquete: {', '.join(enlaces)}")
+    if adicionales:
+        raise ConocimientoNoDisponible(f"archivos no autorizados en el paquete (no están en el manifiesto): {', '.join(adicionales)}")
+    if huella == SHA256_MANIFIESTO_DISTRIBUIBLE:                                                 # regla 10: texto restringido
+        sobrantes = _con_texto(carpeta) - set(m.get("documentos") or {})
+        if sobrantes:
+            raise ConocimientoNoDisponible(f"el índice trae texto de documentos no autorizados para distribución: {', '.join(sorted(sobrantes))}")
     return m
+
+
+# Archivos auxiliares permitidos fuera del manifiesto (regla 6): SOLO el bytecode que genera el propio import de `bf`.
+AUXILIARES = re.compile(r"^(?:[^/]+/)*__pycache__/[^/]+\.pyc$")
+
+
+def _bytecode_fuera_del_paquete() -> None:
+    """La excepción de `__pycache__` no debe abrir una vía de código: un .pyc fabricado con la fecha y el tamaño del fuente
+    sería ejecutado en lugar del .py verificado. Con `sys.pycache_prefix`, Python lee y escribe el bytecode SOLO en esa
+    carpeta propia y nunca usa un `__pycache__` dentro del paquete; así el código que corre es el .py cuya huella se verificó."""
+    if sys.pycache_prefix is None:
+        import tempfile
+        sys.pycache_prefix = os.path.join(tempfile.gettempdir(), "fri_pycache")
+
+
+def _auxiliar_permitido(rel: str) -> bool:
+    return bool(AUXILIARES.match(rel))
+
+
+def _referencia_segura(url: str, clase: str) -> bool:
+    """Regla 9: todo valor con esquema debe ser https://; nunca rutas absolutas ni file:, javascript:, http:. Un texto de
+    procedencia sin esquema (p. ej. «repositorio local …@commit:docs/…») solo se acepta en la documentación interna de FRI."""
+    v = url.strip()
+    if not v:
+        return True
+    if re.match(r"^[A-Za-z]:[\\/]", v) or v.startswith(("/", "\\")):
+        return False
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", v):
+        return v.lower().startswith("https://")
+    return clase == "documentacion_interna_fri"
+
+
+def _ruta_segura(rel: str, raiz_real: str) -> bool:
+    """Relativa, POSIX, sin «..», sin unidad ni barra inicial, y dentro de la carpeta del paquete."""
+    if not rel or rel.startswith(("/", "\\")) or "\\" in rel or re.match(r"^[A-Za-z]:", rel) or ".." in rel.split("/"):
+        return False
+    return os.path.realpath(os.path.join(raiz_real, rel)).startswith(raiz_real + os.sep)
 
 
 def _con_texto(base: Path) -> set[str]:
@@ -140,12 +198,20 @@ def _cargar(carpeta: str, _autorizacion: str):
         raise ConocimientoNoDisponible(f"este servicio no tiene FTS5 en SQLite ({e})") from e
     if carpeta not in sys.path:
         sys.path.insert(0, carpeta)
+    _bytecode_fuera_del_paquete()
     from bf.catalogo import cargar
     from bf.contrato import VERSION_CONTRATO, Biblioteca
     if VERSION_CONTRATO != CONTRATO:
         raise ConocimientoNoDisponible(f"contrato {VERSION_CONTRATO}; FRI espera {CONTRATO}")
     aut, presentes = autorizacion(), _con_texto(base)
     catalogo = cargar(base / "catalogo" / "catalogo.json")
+    from bf.contrato import clase_fuente
+    desconocidas = sorted({d.id for d in catalogo if clase_fuente(d) not in ETIQUETAS})                # regla 11
+    if desconocidas:
+        raise ConocimientoNoDisponible(f"documentos con una clase de fuente no reconocida: {', '.join(desconocidas)}")
+    inseguras = sorted({d.id for d in catalogo if not _referencia_segura((d.fuente or {}).get("url_oficial") or "", clase_fuente(d))})
+    if inseguras:                                                                                      # regla 9
+        raise ConocimientoNoDisponible(f"documentos con una referencia externa no segura (solo https): {', '.join(inseguras)}")
     textos = [d for d in catalogo if aut.get(d.id, {}).get("modalidad") == "texto" and aut[d.id]["mostrar_extractos"] and d.id in presentes]
     referencias = {d.id: d for d in catalogo if d.id in aut and d.id not in {x.id for x in textos}}
     if not textos and not referencias:

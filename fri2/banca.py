@@ -193,13 +193,18 @@ def _solvencia(t, inst, fecha, fecha_cap, comparar):
         return
     v = lambda k: _serie(t, k, inst)[lambda s: s.index <= fecha_cap]  # noqa: E731
     c.cifras([c.cifra_serie("Patrimonio efectivo / APR", v("solvencia"), mensual=True), c.cifra_serie("Capital nivel 1 / APR", v("nivel1"), mensual=True),
-              c.cifra_serie("Capital básico (CET1) / APR", v("cet1"), mensual=True), c.cifra_serie("Capital básico / activos totales", v("apalancamiento"), mensual=True)])
+              c.cifra_serie("Capital básico (CET1) / APR", v("cet1"), mensual=True), c.cifra_serie("Capital básico / activos totales", v("apalancamiento"), mensual=True),
+              c.cifra_serie("PE / APR exigido (CMF)", v("exigido_pe_apr"), mensual=True)])
     c.seccion("Patrimonio efectivo sobre APR", "Basilea III, consolidado")
     _historia(t, "solvencia", inst, comparar, " %", 1)
     c.seccion("Capital básico (CET1) sobre APR", "")
     _historia(t, "cet1", inst, comparar, " %", 1)
-    c.nota("El archivo de la CMF informa además los requerimientos mínimos y los colchones de cada banco (hoja «Requerimientos y colchones»); "
-           "el requerimiento mínimo de capital básico que publica es 4,5 % de los APR. Conexión normativa: RAN 21-1 (patrimonio).")
+    c.nota("«PE / APR exigido» es el nivel que la CMF publica para cada banco en su clasificación de solvencia (LGB arts. 59-62; RAN 1-13 y "
+           "21-13); el Sistema no tiene exigido. Requerimientos que informa la CMF: mínimo de capital básico 4,5 % de los APR, cargo sistémico, "
+           "Pilar II («una estimación acorde a las instrucciones entregadas a cada entidad», según la propia CMF) y colchones de conservación y "
+           "contracíclico (RAN 21-11, 21-12, 21-13). Un índice agregado no prueba que cada banco cumpla todos sus requerimientos.")
+    from fri import grafo
+    grafo.bloque(["ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8"])
 
 
 def _riesgos(t, inst, fecha, fecha_cap, comparar):
@@ -219,6 +224,8 @@ def _riesgos(t, inst, fecha, fecha_cap, comparar):
             "El riesgo de contraparte de los derivados entra en los APR de crédito.")
     c.seccion("Gasto en pérdidas crediticias", "acumulado del año, billones de pesos")
     _historia(t, "perdidas_crediticias", inst, comparar, " bn", 2, 1e6)
+    from fri import grafo
+    grafo.bloque(["riesgo-contraparte", "ran-21-6"])
 
 
 def _regulacion(t, inst, fecha, fecha_cap, comparar):

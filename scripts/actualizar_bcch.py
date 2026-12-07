@@ -310,7 +310,19 @@ def descargar_serie_fred(fred_id: str, first_date: str = "2015-01-01") -> list[d
     return resultado
 
 
-def guardar_observaciones(session, codigo: str, nombre: str, frecuencia: str, observaciones: list[dict]):
+def _registra_eventos(session) -> bool:
+    """¿Existe series_macro_eventos? (se consulta una vez por conexión). Sin la tabla, todo funciona como antes."""
+    bind = session.get_bind()
+    if not hasattr(bind, "_fri_eventos"):
+        from sqlalchemy import inspect
+        try:
+            bind._fri_eventos = inspect(session.connection()).has_table("series_macro_eventos")   # misma conexión: sin rollback ajeno
+        except Exception:  # noqa: BLE001  ante cualquier duda, no registrar (comportamiento anterior)
+            bind._fri_eventos = False
+    return bind._fri_eventos
+
+
+def guardar_observaciones(session, codigo: str, nombre: str, frecuencia: str, observaciones: list[dict], notas: dict | None = None):
     """Inserta o actualiza (por fecha+serie) las observaciones de una serie en la BD.
 
     Trae fecha+valor ya guardados para esa serie en una sola consulta (en vez de
@@ -327,7 +339,7 @@ def guardar_observaciones(session, codigo: str, nombre: str, frecuencia: str, ob
         for fecha, valor in session.query(SerieMacro.fecha, SerieMacro.valor).filter_by(codigo_serie=codigo)
     }
 
-    nuevas = []
+    nuevas, revisadas = [], []
     for obs in observaciones:
         if obs["fecha"] not in existentes:
             nuevas.append(
@@ -335,9 +347,29 @@ def guardar_observaciones(session, codigo: str, nombre: str, frecuencia: str, ob
             )
         elif existentes[obs["fecha"]] != obs["valor"]:
             session.query(SerieMacro).filter_by(codigo_serie=codigo, fecha=obs["fecha"]).update({"valor": obs["valor"]})
+            revisadas.append((obs["fecha"], existentes[obs["fecha"]], obs["valor"]))
 
     if nuevas:
         session.bulk_save_objects(nuevas)
+    if (revisadas or notas) and _registra_eventos(session):
+        _registrar_eventos(session, codigo, revisadas, notas or {})
+
+
+def _registrar_eventos(session, codigo: str, revisadas: list, notas: dict) -> None:
+    """Revisiones (valor anterior → nuevo) y notas oficiales nuevas de una serie. Una nota igual a la ya guardada no se repite."""
+    from models import SerieMacroEvento
+    ahora = datetime.now()
+    eventos = [SerieMacroEvento(codigo_serie=codigo, fecha=f, tipo="revision", valor_anterior=a, valor_nuevo=n, detectado_en=ahora)
+               for f, a, n in revisadas]
+    if notas:
+        ya = {(f, t) for f, t in session.query(SerieMacroEvento.fecha, SerieMacroEvento.nota)
+              .filter_by(codigo_serie=codigo, tipo="nota")}
+        for f, texto in notas.items():
+            if texto and (f, texto) not in ya:
+                eventos.append(SerieMacroEvento(codigo_serie=codigo, fecha=f, tipo="nota", nota=texto, detectado_en=ahora,
+                                                condicion="preliminar" if "en revisi" in texto.lower() else None))
+    if eventos:
+        session.bulk_save_objects(eventos)
 
 
 # Cuánto hacia atrás baja la fase incremental, por frecuencia de la serie.
