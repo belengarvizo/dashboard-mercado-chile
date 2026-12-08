@@ -5,6 +5,7 @@ editoriales con micrográficos; treemaps, contornos, superficies, distribuciones
 Todo con Plotly y la paleta aprobada (sin dependencias nuevas). Los efectos nunca cambian los datos: escalas, unidades, fechas
 y fuentes se muestran tal cual; sin animaciones permanentes (solo una transición breve al actualizar)."""
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import html
 
@@ -33,7 +34,7 @@ def _clave() -> str:
 
 
 def n(x, dec: int = 2, signo: bool = False) -> str:
-    """Formato del proyecto (formato_numerico.cifra): coma de miles, punto decimal; un cero no lleva signo."""
+    """Formato del proyecto (formato_numerico.cifra): formato chileno, coma decimal y punto de miles; un cero no lleva signo."""
     if x is None or (isinstance(x, float) and x != x):
         return "—"
     from formato_numerico import cifra
@@ -74,10 +75,24 @@ def micro(s: pd.Series | None, ancho: int = 132, alto: int = 34, puntos: int = 6
 # ---------------------------------------------------------------------------
 # Cifras, secciones y textos
 # ---------------------------------------------------------------------------
+def variacion(d: float | None, dec: int, unidad: str, plazo: str) -> str:
+    """Variación con flecha vertical negra (↑ aumento, ↓ disminución, — sin cambios) y su magnitud SIN signo: la flecha da
+    la dirección y la cifra el tamaño. Sin color: un aumento no es una mejora por sí mismo (p. ej., del desempleo)."""
+    if d is None:
+        return ""
+    from formato_numerico import direccion
+    f = direccion(d, dec)
+    if f == "—":
+        return f'<span class="flecha" aria-label="sin cambios">—</span> sin cambios en {plazo}'
+    return (f'<span class="flecha" aria-label="{"aumento" if f == "↑" else "disminución"}">{f}</span> '
+            f'{n(abs(d), dec)} {unidad} en {plazo}')
+
+
 def cifra(rotulo: str, valor: str, unidad: str = "", var: str = "", negativa: bool = False, meta: str = "", na: bool = False, serie=None) -> str:
+    """`negativa` se conserva por compatibilidad y ya no colorea: el rojo está reservado a ilustraciones (Fase H)."""
     return (f'<div class="fri2-cifra{" na" if na else ""}"><div class="rotulo">{html.escape(rotulo)}</div>'
-            f'<div class="valor">{valor}{f"<small>{html.escape(unidad)}</small>" if unidad else ""}</div>'
-            f'<div class="var{" neg" if negativa else ""}">{var}</div>{micro(serie)}<div class="meta">{html.escape(meta)}</div></div>')
+            f'<div class="valor"><span class="num">{valor}</span>{f"<small>{html.escape(unidad)}</small>" if unidad else ""}</div>'
+            f'<div class="var">{var}</div>{micro(serie)}<div class="meta">{html.escape(meta)}</div></div>')
 
 
 def cifra_serie(rotulo: str, s: pd.Series, unidad: str = "%", dec: int = 2, dias_var: int = 365, var_unidad: str = "pp",
@@ -87,7 +102,7 @@ def cifra_serie(rotulo: str, s: pd.Series, unidad: str = "%", dec: int = 2, dias
     s = s.set_axis(pd.to_datetime(s.index))
     d = datos.diferencia(s, dias_var)
     fecha = s.index[-1].strftime("%m-%Y" if mensual else "%d-%m-%Y")
-    var = "" if d is None else f"{n(d, dec, True)} {var_unidad} en {'12 meses' if dias_var >= 360 else f'{dias_var} días'}"
+    var = variacion(d, dec, var_unidad, '12 meses' if dias_var >= 360 else f'{dias_var} días')
     tramo = s[s.index >= s.index[-1] - pd.DateOffset(years=2)]
     return cifra(rotulo, n(s.iloc[-1], dec), unidad, var, negativa=bool(d is not None and d < 0),
                  meta=f"Dato de {fecha}" + (f" · {nota}" if nota else ""), serie=tramo)
@@ -292,7 +307,7 @@ def distribucion(valores: pd.Series, unidad: str, cola: float = 0.05, alto: int 
                            hovertemplate=f"%{{x:,.2f}} {unidad}<br>%{{y}} observaciones<extra></extra>"))
     fig.add_vrect(x0=float(v.min()), x1=q, fillcolor=f"rgba({NARANJA_RGB},0.06)", line_width=0)
     fig.add_vline(x=q, line=dict(color=ORANGE, width=1.5, dash="dot"),
-                  annotation_text=f"Cuantil {cola:.0%}: {n(q, 2)} {unidad}", annotation_font=dict(color=ORANGE, size=12), annotation_position="top left")
+                  annotation_text=f"Cuantil {fmt_cl(cola, '.0%')}: {n(q, 2)} {unidad}", annotation_font=dict(color=ORANGE, size=12), annotation_position="top left")
     _lienzo(fig, alto, False, hover="closest")
     fig.update_xaxes(showspikes=False, title=unidad)
     fig.update_yaxes(title="Observaciones")

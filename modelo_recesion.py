@@ -12,6 +12,7 @@ por eso el modelo extendido queda con una muestra más corta (limitada por
 BAA10Y, la más reciente) que el modelo original.
 """
 
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 import os
 
 import pandas as pd
@@ -161,7 +162,7 @@ def desglose_por_episodio(modelo: dict) -> pd.DataFrame:
         filas.append({
             "Episodio": etiqueta,
             "Probabilidad máxima alcanzada": prob_maxima,
-            "Corte mínimo para detectarlo": f"≤{prob_maxima:.2%}",
+            "Corte mínimo para detectarlo": f"≤{fmt_cl(prob_maxima, '.2%')}",
         })
 
     return pd.DataFrame(filas, columns=["Episodio", "Probabilidad máxima alcanzada", "Corte mínimo para detectarlo"]).set_index("Episodio")

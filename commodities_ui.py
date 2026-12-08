@@ -30,6 +30,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import numpy as np
 import pandas as pd
@@ -257,7 +258,7 @@ def _paso_cobre(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     diferencias = (tramo["comex"] / tramo["bcch"] - 1) * 100
     st.caption(
         f"En el período elegido, la diferencia entre las dos fuentes promedió {cifra(diferencias.mean(), 2, True, False)}% y llegó a un máximo de "
-        f"{diferencias.abs().max():.2f}%, el {rfui._fecha(diferencias.abs().idxmax())}. Lo normal es una diferencia pequeña y estable: "
+        f"{fmt_cl(diferencias.abs().max(), '.2f')}%, el {rfui._fecha(diferencias.abs().idxmax())}. Lo normal es una diferencia pequeña y estable: "
         "miden el mismo metal, pero el Banco Central usa su propio procedimiento de referencia y el futuro COMEX refleja el precio "
         "exacto de ese contrato en la bolsa de EEUU."
     )

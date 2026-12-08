@@ -14,6 +14,7 @@ CÓMO
     TIP responde a −4,5 × Δ real; los fondos nominales, a −D × Δ nominal. Las cifras esperadas salen de ese modelo.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H
 
 import os
 import re
@@ -183,8 +184,8 @@ def _verificar_tabla(tabla, resumen):
     for columna in ("1A %", "Vol. %", "Caída máx. %", "Beta", "Sharpe", "1M %"):
         assert tabla.loc["TIP", columna] not in ("n. e.", "—"), columna
     for ticker in NOMINALES:
-        assert tabla.loc[ticker, SENSIB] == f"{resumen.loc[ticker, 'Duración medida (años)']:.2f}", ticker
-        assert tabla.loc[ticker, "R²"] == f"{resumen.loc[ticker, 'R² con la tasa']:.2f}", ticker
+        assert tabla.loc[ticker, SENSIB] == fmt_cl(resumen.loc[ticker, 'Duración medida (años)'], ".2f"), ticker   # Fase H
+        assert tabla.loc[ticker, "R²"] == fmt_cl(resumen.loc[ticker, 'R² con la tasa'], ".2f"), ticker
 
 
 def test_la_tabla_del_dashboard_muestra_n_e_solo_en_la_duracion_y_el_r2_de_tip():
@@ -227,7 +228,7 @@ def test_el_n_e_nunca_pisa_un_numero_ni_marca_a_otro_etf_sin_dato():
     resumen.loc["TIP", "Duración medida (años)"] = 4.5
     resumen.loc["SHY", "Duración medida (años)"] = np.nan
     tabla = _tabla_leida(resumen)
-    assert tabla.loc["TIP", SENSIB] == "4.50" and tabla.loc["TIP", "R²"] == "n. e."
+    assert tabla.loc["TIP", SENSIB] == "4,50" and tabla.loc["TIP", "R²"] == "n. e."
     assert tabla.loc["SHY", SENSIB] == "—"
 
 

@@ -16,6 +16,7 @@ from datetime import date
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from formato_numerico import leer  # Fase H: cifras en formato chileno
 import pricing_ejemplos as pe
 import pricing_formularios as pform
 import pricing_ui as pu
@@ -293,18 +294,18 @@ def test_ejemplo_legible_sin_codigos_ni_decimales_ni_observado(clave, monkeypatc
     sol = pe.EJEMPLOS[clave]["solicitud"]
     for k in pform.CAMPOS_TASA & set(sol["contrato"]):
         fila = contrato[contrato["Campo"] == pform._campo(k).capitalize()]["Valor"].iloc[0]
-        assert fila.endswith(" %") and abs(float(fila[:-2].replace(",", "")) - sol["contrato"][k] * 100) < 1e-3
+        assert fila.endswith(" %") and abs(leer(fila[:-2]) - sol["contrato"][k] * 100) < 1e-3
 
 
 def test_valor_legible_escala():
-    assert pform.valor_legible("tasa_fija", 0.0525) == "5.2500 %"
-    assert pform.valor_legible("spread", 0.0015) == "15.00 pb"
-    assert pform.valor_legible("ajuste_convexidad_pb", 0.5) == "0.50 pb"
+    assert pform.valor_legible("tasa_fija", 0.0525) == "5,2500 %"
+    assert pform.valor_legible("spread", 0.0015) == "15,00 pb"
+    assert pform.valor_legible("ajuste_convexidad_pb", 0.5) == "0,50 pb"
     assert pform.valor_legible("posicion", "PAGADOR_FIJA") == "Pagador de tasa fija"
-    assert pform.dato_legible({"tipo": "volatilidad", "valor": 0.2}) == "20.00 % anual"
-    assert pform.dato_legible({"tipo": "curva_plana", "tasa_continua": 0.05}) == "5.0000 % (cero continua)"
+    assert pform.dato_legible({"tipo": "volatilidad", "valor": 0.2}) == "20,00 % anual"
+    assert pform.dato_legible({"tipo": "curva_plana", "tasa_continua": 0.05}) == "5,0000 % (cero continua)"
 
 
 def test_nocionales_sin_notacion_cientifica():
-    assert pform.valor_legible("nocional_uf", 1_000_000.0) == "1,000,000.00"
-    assert pform.dato_legible({"tipo": "fijaciones", "valores": [["2025-01-15", 38000.0]]}) == "2025-01-15: 38,000.00"
+    assert pform.valor_legible("nocional_uf", 1_000_000.0) == "1.000.000,00"
+    assert pform.dato_legible({"tipo": "fijaciones", "valores": [["2025-01-15", 38000.0]]}) == "2025-01-15: 38.000,00"

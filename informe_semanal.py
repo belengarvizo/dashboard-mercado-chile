@@ -13,6 +13,7 @@ QUÉ NO HACE
 ARCHIVO
     Una edición publicada no se reescribe: informes/semanal/indice.json guarda su SHA-256 (ver archivo_semanal.py)."""
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 from dataclasses import dataclass, field
@@ -30,19 +31,21 @@ import renta_fija as rf
 import renta_fija_ui as rfui
 from catalogo_fx import NOMBRE_COBRE, NOMBRE_TASA_CHILE, NOMBRE_TASA_EEUU, NOMBRE_TIPO_DE_CAMBIO_OBSERVADO
 
-NEGRO, ROJO, GRIS, REGLA = "#111111", "#b3261e", "#5f5f5f", "#d6d6d6"
+# Fase H: identidad común (informe_base). «ROJO» conserva el nombre por compatibilidad y es el acento naranja: el rojo se
+# reserva a ilustraciones y no marca variaciones.
+NEGRO, ROJO, GRIS, REGLA = ib.NEGRO, ib.NARANJA, ib.MUTED, ib.G200
 _C = {n: colors.HexColor(v) for n, v in (("negro", NEGRO), ("rojo", ROJO), ("gris", GRIS), ("regla", REGLA))}
 E = {
-    "titulo": ParagraphStyle("st", fontName="Times-Bold", fontSize=21, leading=24, textColor=_C["negro"]),
+    "titulo": ParagraphStyle("st", fontName=ib.SERIF, fontSize=23, leading=27, textColor=_C["negro"]),
     "sub": ParagraphStyle("ss", fontName="Times-Italic", fontSize=11.5, leading=14, textColor=_C["gris"]),
     "fecha": ParagraphStyle("sf", fontName="Helvetica", fontSize=8.3, leading=11, textColor=_C["gris"]),
-    "seccion": ParagraphStyle("se", fontName="Times-Bold", fontSize=12.5, leading=15, textColor=_C["negro"], spaceBefore=9, spaceAfter=1),
+    "seccion": ParagraphStyle("se", fontName=ib.SERIF, fontSize=14, leading=17, textColor=_C["negro"], spaceBefore=10, spaceAfter=1),
     "texto": ParagraphStyle("sx", fontName="Helvetica", fontSize=8.6, leading=11.8, textColor=_C["negro"], spaceAfter=4, alignment=4),
     "punto": ParagraphStyle("sp", fontName="Helvetica", fontSize=8.7, leading=12, textColor=_C["negro"], spaceAfter=3, leftIndent=10, alignment=4),
     "nota": ParagraphStyle("sn", fontName="Helvetica-Oblique", fontSize=7.1, leading=9.2, textColor=_C["gris"], spaceAfter=5),
     "celda": ParagraphStyle("sc", fontName="Helvetica", fontSize=7.6, leading=9.6, textColor=_C["negro"]),
     "cab": ParagraphStyle("sh", fontName="Helvetica-Bold", fontSize=7.6, leading=9.6, textColor=_C["negro"]),
-    "caja_t": ParagraphStyle("sk", fontName="Helvetica-Bold", fontSize=8.3, leading=10.5, textColor=_C["rojo"], spaceAfter=2),
+    "caja_t": ParagraphStyle("sk", fontName="Helvetica-Bold", fontSize=8.3, leading=10.5, textColor=_C["negro"], spaceAfter=2),
     "caja": ParagraphStyle("sj", fontName="Helvetica", fontSize=8, leading=10.6, textColor=_C["negro"], alignment=4),
 }
 META = 3.0
@@ -123,7 +126,10 @@ def punto(texto: str) -> Paragraph:
 
 
 def seccion(texto: str) -> list:
-    return [Paragraph(ib.md(texto).upper(), E["seccion"]), HRFlowable(width="100%", thickness=1.1, color=_C["rojo"], spaceBefore=1, spaceAfter=5)]
+    t = Paragraph(ib.md(texto), E["seccion"])
+    regla = HRFlowable(width="100%", thickness=0.6, color=colors.HexColor(ib.G300), spaceBefore=1, spaceAfter=5)
+    t.keepWithNext = regla.keepWithNext = 1
+    return [t, regla]
 
 
 def caja(titulo: str, texto: str) -> KeepTogether:
@@ -136,7 +142,7 @@ def caja(titulo: str, texto: str) -> KeepTogether:
 def tabla(df: pd.DataFrame, anchos: list[float]) -> Table:
     t = Table([[Paragraph(ib.md(str(c)), E["cab"]) for c in df.columns]] + [[Paragraph(ib.md(str(v)), E["celda"]) for v in r] for r in df.itertuples(index=False)],
               colWidths=[a * ib.ANCHO_UTIL for a in anchos], repeatRows=1)
-    t.setStyle(TableStyle([("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("LINEBELOW", (0, 0), (-1, 0), 0.9, _C["negro"]), ("LINEBELOW", (0, 1), (-1, -2), 0.25, _C["regla"]),
+    t.setStyle(TableStyle([("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(ib.O100)), ("LINEBELOW", (0, 0), (-1, 0), 0.9, _C["rojo"]), ("LINEBELOW", (0, 1), (-1, -2), 0.25, _C["regla"]),
                            ("LINEBELOW", (0, -1), (-1, -1), 0.8, _C["negro"]), ("TOPPADDING", (0, 0), (-1, -1), 2.2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2),
                            ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
     return t
@@ -159,7 +165,7 @@ def grafico_lineas(series: list[tuple[str, pd.Series, str, str]], alto=4.6, anch
         if referencia:
             ax.axhline(referencia[0], color=ROJO, lw=.8, ls=":", label=referencia[1])
         if sufijo:
-            ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.1f}{sufijo}")
+            ax.yaxis.set_major_formatter(lambda v, _: f"{fmt_cl(v, ',.1f')}{sufijo}")
         _estilo_ejes(ax)
     return ib.grafico(dibujar, alto, ancho)
 
@@ -257,7 +263,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
         for nombre, c, color, estilo in curvas:
             ax.plot(list(c.index), list(c.values), color=color, ls=estilo, marker="o", ms=3, lw=1.3, label=nombre)
         ax.set_xticks([2, 5, 10], ["2 años", "5 años", "10 años"])
-        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.2f} %")
+        ax.yaxis.set_major_formatter(lambda v, _: f"{fmt_cl(v, '.2f')} %")
         _estilo_ejes(ax)
     ed.secciones.append(("Política monetaria, tasas y curvas", [p(x) for x in t] + ([ib.grafico(dibujar_curva, 4.4), nota("Curva de bonos del Banco Central en pesos (BCP): solo fechas con los tres plazos.")] if curvas else [])))
 
@@ -302,7 +308,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
     if len(nfci):
         riesgo.append(f"El índice de condiciones financieras de Chicago (NFCI) está en {n(nfci.iloc[-1], 2, True)}: condiciones {'más restrictivas' if nfci.iloc[-1] > 0 else 'más holgadas'} que su promedio histórico.")
     if len(baa) and percentil(baa) is not None:
-        riesgo.append(f"El spread corporativo Baa ({n(baa.iloc[-1])} pp) está en el percentil {percentil(baa):.0f} de sus últimos 5 años.")
+        riesgo.append(f"El spread corporativo Baa ({n(baa.iloc[-1])} pp) está en el percentil {fmt_cl(percentil(baa), '.0f')} de sus últimos 5 años.")
     ed.secciones.append(("Mercados financieros y riesgos", m + [p("**Riesgos.** " + " ".join(riesgo))] if riesgo else m))
 
     # ---- 6. Implicancias para derivados (con el motor)
@@ -382,11 +388,11 @@ def paginas(datos: bytes) -> int:
 
 def pdf(ed: Edicion) -> bytes:
     marca = " · EDICIÓN DE PRUEBA, NO PUBLICADA" if ed.prueba else ""
-    piezas = [HRFlowable(width="100%", thickness=2.4, color=_C["negro"], spaceAfter=6),
+    piezas = [HRFlowable(width=0.9 * ib.cm, thickness=3, color=_C["rojo"], spaceAfter=8, hAlign="LEFT"),
               Paragraph("Informe semanal de mercados", E["titulo"]),
               Paragraph(ib.md(f"Semana del {fecha_larga(ed.lunes)} al {fecha_larga(ed.domingo)}{marca}"), E["sub"]),
               Paragraph(ib.md(f"Datos hasta el {fecha_larga(ed.corte)} · FRI, Financial Research Intelligence · Creado por Belén Muñoz Garvizo"), E["fecha"]),
-              HRFlowable(width="100%", thickness=1.1, color=_C["rojo"], spaceBefore=5, spaceAfter=4)]
+              HRFlowable(width="100%", thickness=0.6, color=colors.HexColor(ib.G300), spaceBefore=6, spaceAfter=4)]
     piezas += seccion("Resumen") + [punto(x) for x in ed.resumen]
     for titulo, contenido in ed.secciones:
         piezas += seccion(titulo) + contenido

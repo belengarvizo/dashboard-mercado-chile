@@ -61,7 +61,8 @@ def _texto_pdf(pdf: bytes) -> str:
 
 
 def _seccion_4(texto: str) -> str:
-    return texto[texto.find("4. CHILE"):texto.find("5. QUÉ PASARÍA")]
+    m = texto.upper()   # Fase H: títulos en tipo oración; se ubican sin distinguir mayúsculas
+    return texto[m.find("4. CHILE"):m.find("5. QUÉ PASARÍA")]
 
 
 # ---------------------------------------------------------------------------
@@ -105,7 +106,7 @@ def test_el_resumen_presenta_el_diferencial_en_pp_como_aproximacion_y_no_imprime
     macro, precios = _mundo(CHILE)
     datos = inf.calcular(macro, precios, 30, "Último mes")
     frase = next(a.texto for a in datos["afirmaciones"] if a.clave == "chile")
-    assert "diferencial BCP − BCU a 10 años es de 3.35 pp" in frase
+    assert "diferencial BCP − BCU a 10 años es de 3,35 pp" in frase
     assert ib.pct(5.80) in frase and ib.pct(2.45) in frase
     assert "aproximación a la compensación por inflación" in frase
     assert "No equivale a la inflación esperada ni es una medición exacta" in frase
@@ -120,7 +121,7 @@ def test_el_pdf_no_trae_cifras_fijas_y_el_recuadro_usa_las_tasas_de_su_fecha():
     macro, precios = _mundo(CHILE)
     texto = _texto_pdf(inf.generar(macro, precios, "Último mes"))
     assert "2,6%" not in texto and "6,0%" not in texto
-    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.find("5. QUÉ PASARÍA")]
+    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.upper().find("5. QUÉ PASARÍA")]
     assert ib.pct(2.45) in recuadro and ib.pct(5.80) in recuadro
     assert "inflación que efectivamente ocurra" in recuadro
     # Rendimiento al vencimiento frente a rentabilidad realizada si se vende antes.
@@ -131,13 +132,13 @@ def test_el_pdf_no_trae_cifras_fijas_y_el_recuadro_usa_las_tasas_de_su_fecha():
     assert "habrá rendido más" not in recuadro and ib.pct(_fisher(5.80, 2.45)) not in recuadro
     # La cifra lleva la fecha de la curva, no «hoy», y está en pp.
     fecha = ib.fecha(inf.calcular(macro, precios, 30, "Último mes")["chile"]["fecha_curva_chile"])
-    assert f"al {fecha}, 3.35 pp" in recuadro and "(hoy" not in recuadro
+    assert f"al {fecha}, 3,35 pp" in recuadro and "(hoy" not in recuadro
 
 
 def test_sin_datos_de_chile_el_recuadro_explica_sin_ninguna_cifra():
     macro, precios = _mundo()
     texto = _texto_pdf(inf.generar(macro, precios, "Último mes"))
-    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.find("5. QUÉ PASARÍA")]
+    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.upper().find("5. QUÉ PASARÍA")]
     assert recuadro and not re.search(r"\d+[.,]\d+\s?(%|pp)", recuadro), recuadro
     assert "no un umbral exacto" in recuadro
     assert not any(a.clave == "chile" for a in inf.calcular(macro, precios, 30, "Último mes")["afirmaciones"])
@@ -147,7 +148,7 @@ def test_la_seccion_4_usa_el_diferencial_y_separa_la_identidad_de_fisher_de_una_
     macro, precios = _mundo(CHILE)
     seccion = _seccion_4(_texto_pdf(inf.generar(macro, precios, "Último mes")))
     assert "que es justamente la implícita" not in seccion
-    assert "diferencial de 3.35 pp" in seccion and "aproximación a la compensación por inflación" in seccion
+    assert "diferencial de 3,35 pp" in seccion and "aproximación a la compensación por inflación" in seccion
     assert "No es la inflación esperada, ni una predicción, ni una medición exacta" in seccion
     for limite in ("primas por riesgo de inflación y por liquidez", "mismo emisor", "bonos de la Tesorería",
                    "distinta duración, cupones", "rezago respecto del IPC"):
@@ -187,17 +188,17 @@ def test_ninguna_parte_del_pdf_atribuye_precision_economica_al_diferencial_ni_a_
     assert ib.pct(chile["inflacion_implicita_exacta"]) not in texto
     # El mismo diferencial, en pp, en el resumen, la sección 4 y el recuadro: no hay dos cifras distintas.
     pp = f"{ib.num(chile['inflacion_implicita'], 2)} pp"
-    resumen_chile, seccion = texto[texto.find("En Chile,"):texto.find("1. QUÉ PASÓ")], _seccion_4(texto)
-    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.find("5. QUÉ PASARÍA")]
+    resumen_chile, seccion = texto[texto.find("En Chile,"):texto.upper().find("1. QUÉ PASÓ")], _seccion_4(texto)
+    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.upper().find("5. QUÉ PASARÍA")]
     assert pp in resumen_chile and pp in seccion and pp in recuadro
-    assert set(re.findall(r"-?\d+\.\d{2} pp", resumen_chile + seccion)) == {pp}
+    assert set(re.findall(r"-?\d+,\d{2} pp", resumen_chile + seccion)) == {pp}
 
 
 def test_con_el_bcu_sobre_el_bcp_el_recuadro_no_dice_que_el_bcu_rinde_menos():
     macro, precios = _mundo(ESCENARIOS["bcu_sobre_bcp"])
     texto = _texto_pdf(inf.generar(macro, precios, "Último mes"))
-    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.find("5. QUÉ PASARÍA")]
-    assert "-0.50 pp" in recuadro and "Eso no significa que el BCU rinda menos" not in recuadro
+    recuadro = texto[texto.find("Error frecuente: comparar una tasa en UF"):texto.upper().find("5. QUÉ PASARÍA")]
+    assert "-0,50 pp" in recuadro and "Eso no significa que el BCU rinda menos" not in recuadro
     macro, precios = _mundo(CHILE)
     recuadro = _texto_pdf(inf.generar(macro, precios, "Último mes"))
     assert "Eso no significa que el BCU rinda menos" in recuadro    # con BCU < BCP la aclaración sí corresponde

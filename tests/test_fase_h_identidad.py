@@ -1,0 +1,148 @@
+"""Fase H: identidad visual definitiva. Offline (sin base ni red).
+
+QUÉ SE PRUEBA
+    - Formato chileno único (coma decimal, punto de miles) en cifras, textos con formato propio, plantillas de tabla y gráficos;
+      solo presentación: el valor no cambia y `leer` vuelve al número.
+    - Variaciones con flecha vertical negra (↑ ↓ —) y magnitud sin signo; sin rojo ni verde.
+    - Cifras con degradado mandarina → naranja SOLO dentro de @supports, con respaldo sólido #FD5108.
+    - Los degradados no se vuelven negros: contraportada del PDF medida en píxeles; máscaras del navegador de Plotly claras.
+    - Paleta: los colores de series son de la paleta aprobada (sin Red ni Rose).
+    - PDF: capítulos numerados en naranja, portada, índice y contraportada en las publicaciones extensas; ejes con coma decimal.
+"""
+import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+
+import os
+import re
+import sys
+
+import pytest
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+
+import formato_numerico as fn  # noqa: E402
+import informe_base as ib  # noqa: E402
+from fri2 import estilos as es  # noqa: E402
+
+
+# ---------------------------------------------------------------------------- formato
+@pytest.mark.parametrize("valor,dec,signo,texto", [(1031.93, 2, False, "1.031,93"), (-1.74, 2, False, "-1,74"), (0.25, 2, True, "+0,25"),
+                                                   (-0.0004, 2, True, "0,00"), (1234567.891, 1, False, "1.234.567,9"), (12, 0, False, "12")])
+def test_cifra_en_formato_chileno_y_vuelta_al_numero(valor, dec, signo, texto):
+    assert fn.cifra(valor, dec, signo) == texto
+    assert fn.leer(texto + " pp") == pytest.approx(round(valor, dec), abs=10 ** -dec)
+
+
+def test_fmt_cl_es_el_formato_de_python_con_otros_separadores():
+    for v, spec in ((0.1234, ".1%"), (-1234.5, "+,.2f"), (3.0, ".0f"), (98765.4321, ",.3f")):
+        assert fn.fmt_cl(v, spec) == format(v, spec).replace(",", "#").replace(".", ",").replace("#", ".")
+    assert fn.a_chileno("12,345.68") == "12.345,68"
+
+
+@pytest.mark.parametrize("d,flecha", [(0.3, "↑"), (-0.3, "↓"), (0.004, "—"), (None, "—")])
+def test_direccion_es_una_flecha_vertical(d, flecha):
+    assert fn.direccion(d) == flecha
+
+
+def test_la_variacion_web_es_flecha_negra_y_magnitud_sin_signo():
+    from fri2 import componentes as c
+    sube, baja, cero = c.variacion(0.25, 2, "pp", "12 meses"), c.variacion(-1.68, 2, "pp", "12 meses"), c.variacion(0.0, 2, "pp", "12 meses")
+    assert "↑</span> 0,25 pp en 12 meses" in sube and "↓</span> 1,68 pp" in baja and "sin cambios" in cero
+    assert "+0,25" not in sube and "-1,68" not in baja                       # la dirección la da la flecha, no el signo
+    assert ' neg"' not in c.cifra("x", "1", var=baja, negativa=True)          # ya no colorea la caída
+
+
+# ---------------------------------------------------------------------------- CSS y paleta
+def test_las_cifras_usan_degradado_con_respaldo_solido_y_sin_rojo_para_variaciones():
+    css = es.css()
+    assert "@supports ((-webkit-background-clip: text) or (background-clip: text))" in css
+    antes_del_supports = css.split("@supports")[0]
+    assert re.search(r"\.fri2-cifra \.valor \{[^}]*color: #FD5108", antes_del_supports)   # respaldo sólido fuera del @supports
+    assert es.DEGRADADO_CIFRA.startswith("linear-gradient(") and es.TANGERINE in es.DEGRADADO_CIFRA and es.ORANGE in es.DEGRADADO_CIFRA
+    assert ".var.neg" not in css and f"color: {es.RED}" not in css
+    assert "font-weight: 300" in css and "tabular-nums" in css
+
+
+def test_las_mascaras_del_navegador_de_plotly_no_son_negras():
+    css = es.css()
+    assert re.search(r"rangeslider-mask-min[^{]*\{[^}]*fill: #CBD1D6 !important", css)
+    assert re.search(r"rangeslider-mask-min-opp-axis[^{]*\{[^}]*fill-opacity: 0 !important", css)
+
+
+def test_colores_de_series_solo_de_la_paleta_y_comparaciones_en_naranja_y_gris():
+    permitidos = {es.ORANGE, es.BLACK, es.O400, es.O300, es.O200, es.G500, es.G400, es.G300}
+    assert set(es.COLORES_SERIES) <= permitidos and es.COLORES_SERIES[:2] == [es.ORANGE, es.G500]
+    assert es.TOKENS["negativo"] == es.BLACK
+
+
+def test_plotly_y_tablas_con_separadores_chilenos():
+    """aplicar() cambia estado global (plantillas de Plotly, Styler, tokens de FRI 1.0): se guarda y se restaura todo, para
+    no contaminar las demás pruebas de la suite."""
+    import copy
+
+    import pandas as pd
+    import plotly.io as pio
+    from pandas.io.formats.style import Styler
+
+    from fri import estilos as e1
+    from fri import riesgo
+    respaldo = (dict(e1.T), e1.SERIF, e1.SANS, list(riesgo.ESCALA), Styler.format, pd.get_option("styler.format.decimal"),
+                pio.templates.default, {t: copy.deepcopy(pio.templates[t]) for t in list(pio.templates)})
+    try:
+        es.aplicar()
+        assert all(pio.templates[t].layout.separators == ",." for t in ("plotly_white", "plotly", "fri2"))
+        html = pd.DataFrame({"x": [1234.5], "anio": [2026]}).style.format({"x": "{:,.2f}"}).to_html()
+        assert "1.234,50" in html and ">2026<" in html, html                 # los años no se agrupan
+    finally:
+        e1.T.clear(); e1.T.update(respaldo[0])
+        e1.SERIF, e1.SANS = respaldo[1], respaldo[2]
+        riesgo.ESCALA[:] = respaldo[3]
+        Styler.format = respaldo[4]
+        pd.set_option("styler.format.decimal", respaldo[5])
+        for t, plantilla in respaldo[7].items():
+            pio.templates[t] = plantilla
+        for t in [t for t in list(pio.templates) if t not in respaldo[7]]:
+            del pio.templates[t]
+        pio.templates.default = respaldo[6]
+
+
+# ---------------------------------------------------------------------------- PDF
+def _renderizar(datos: bytes, pagina: int):
+    pymupdf = pytest.importorskip("pymupdf")
+    with pymupdf.open(stream=datos, filetype="pdf") as d:
+        pix = d[pagina].get_pixmap(dpi=40)
+        return pix.samples, pix.width, pix.height, pix.n, len(d)
+
+
+def test_la_contraportada_con_degradado_no_se_vuelve_negra():
+    piezas = ib.titulo_seccion("1. Prueba") + [ib.parrafo("Texto.")]
+    datos = ib.construir_pdf(piezas, "Prueba", "Prueba", portada=ib.portada_editorial("Título", "Sub", ["Dato"]), indice=True,
+                             contraportada=[ib.parrafo("Fin.")])
+    muestras, ancho, alto, canales, paginas = _renderizar(datos, -1)
+    assert paginas == 4                                                       # portada, índice, cuerpo, contraportada
+    # zona sin texto (franja superior): todos los píxeles claros y cálidos, del naranja 100 al blanco; nunca oscuros
+    for y in range(2, alto // 3, 5):
+        for x in range(2, ancho - 2, 9):
+            r, g, b = muestras[(y * ancho + x) * canales:(y * ancho + x) * canales + 3]
+            assert min(r, g, b) > 190 and r >= b, (x, y, (r, g, b))
+    abajo = [muestras[((alto - 3) * ancho + x) * canales:((alto - 3) * ancho + x) * canales + 3] for x in range(5, ancho - 5, 15)]
+    assert all(r > 240 and 205 <= b <= 235 for r, g, b in abajo), abajo     # al pie, naranja 100 (#FFE8D4)
+
+
+def test_capitulos_numerados_en_naranja_y_sin_titulos_huerfanos():
+    _, t, regla = ib.titulo_seccion("3. Riesgo de mercado")
+    assert f'<font color="{ib.NARANJA}">3.</font> Riesgo de mercado' in t.text and t.keepWithNext and regla.keepWithNext
+
+
+def test_los_ejes_de_los_graficos_pdf_usan_coma_decimal():
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1.5, 2.25, 3.75])
+    ib._ejes_chilenos(ax)
+    fig.canvas.draw()
+    rotulos = [t.get_text() for t in ax.get_yticklabels() if t.get_text()]
+    plt.close(fig)
+    assert rotulos and any("," in r for r in rotulos) and not any(re.search(r"\d\.\d", r) for r in rotulos), rotulos
+
+
+def test_las_flechas_del_pdf_usan_una_fuente_integrada():
+    assert ib.SIMBOLOS and 'name="FRI-Simbolos">↑' in ib.flecha(0.5) and ib.flecha(0) == "—"

@@ -64,7 +64,35 @@ class Minuta:
     piezas: list = field(default_factory=list)
     registro: dict = field(default_factory=dict)
     resumen: list = field(default_factory=list)
+    portada: list = field(default_factory=list)          # Fase H: portada editorial de página completa (texto de identificación)
 
+
+def portada(m: Minuta) -> list:
+    """Piezas de la portada editorial (Fase H): identificación, corte, estado BORRADOR y la independencia institucional."""
+    return ib.portada_editorial(TITULO, f"{TITULO_EN} · edición {m.id}", m.portada)
+
+
+def contraportada(m: Minuta) -> list:
+    return [ib.Spacer(1, 15 * ib.cm), ib.parrafo(f"**{ib.MARCA}**"), ib.parrafo(f"*{ib.FIRMA}*"),
+            ib.parrafo(f"Edición {m.id} · corte {ib.fecha(m.corte)} · **borrador para revisión manual, no aprobado**."),
+            ib.parrafo("Publicación independiente de FRI; no tiene afiliación con el Banco Central de Chile, la CMF ni otra institución. "
+                       "Cada cifra se rastrea en el registro JSON de la edición (series, fuentes, corte y supuestos).", "nota")]
+
+
+def _destacadas(lx: "_Lector") -> list[tuple[str, str, str]]:
+    """Cifras destacadas del resumen (mismas lecturas con corte que las secciones): valor, dirección en 12 meses y fecha."""
+    salida = []
+    for rotulo, x, dec, unidad, var_u in (("TPM", lx.s("tpm"), 2, " %", "pp"), ("IPC, 12 meses", lx.s("ipc12"), 1, " %", "pp"),
+                                          ("Tasa efectiva de fondos federales", lx.s("effr"), 2, " %", "pp"),
+                                          ("Dólar observado", lx.s("usd"), 2, " CLP", "CLP"),
+                                          ("Patrimonio efectivo / APR (sistema)", _cmf(lx, "solvencia"), 2, " %", "pp"),
+                                          ("Morosidad 90 días o más", _cmf(lx, "mora90"), 2, " %", "pp")):
+        if not len(x):
+            continue
+        v, antes = float(x.iloc[-1]), lx.hace(x, 12)
+        var = "" if antes is None else f"{ib.flecha(v - antes, dec)} {ib.num(abs(v - antes), dec)} {var_u} en 12 meses · "
+        salida.append((rotulo, f"{ib.num(v, dec)}<font size=11 color='#000000'>{unidad}</font>", f"{var}{ib.fecha(x.index[-1])}"))
+    return salida
 
 # --- utilidades de lectura (todas con corte) ---------------------------------------------------------------------------
 class _Lector:
@@ -426,9 +454,9 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     elaborada = datetime.now().isoformat(timespec="minutes")
     mid = f"MRF-{corte:%Y-%m-%d}-v{version}"
     piezas, res, limitaciones, registro = [], [], [], {"supuestos": [], "revisiones_conocidas": []}
-    piezas += ib.portada(TITULO, f"{TITULO_EN} · edición {mid} · BORRADOR para revisión manual",
-                         [f"Fecha de corte de los datos: {ib.fecha(corte)}", f"Elaborada: {elaborada.replace('T', ' ')}",
-                          "Publicación independiente de FRI; no tiene afiliación con el Banco Central de Chile, la CMF ni otra institución."])
+    datos_portada = [f"Fecha de corte de los datos: {ib.fecha(corte)}", f"Elaborada: {elaborada.replace('T', ' ')}",
+                     "**BORRADOR para revisión manual**",
+                     "Publicación independiente de FRI; no tiene afiliación con el Banco Central de Chile, la CMF ni otra institución."]
     cuerpo = []
     _internacional(lx, cuerpo, res)
     _nacional(lx, cuerpo, res, registro)
@@ -457,6 +485,9 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     _anexo(lx, cuerpo, registro, limitaciones)
     resumen = res or [SIN_INFO + "."]
     piezas += ib.titulo_seccion("1. Resumen ejecutivo")
+    destacadas = _destacadas(lx)
+    if destacadas:
+        piezas += [ib.cifras_destacadas(destacadas), ib.Spacer(1, 8)]
     piezas += [ib.conclusion(x) for x in resumen]
     piezas.append(_p(f"{INTERP} Resumen de cifras observadas y cálculos de las secciones siguientes; no contiene pronósticos ni recomendaciones."))
     piezas += cuerpo
@@ -467,14 +498,15 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     registro.update({"id": mid, "corte": corte.date().isoformat(), "elaborada": elaborada, "generador": GENERADOR, "estado": "borrador",
                      "series": lx.usadas, "limitaciones": limitaciones, "metodologias": {k_: L.METODOLOGIAS[k_] for k_ in
                                                                                           ("real_ex_post_chile", "real_ex_post_eeuu", "vigentes_al_corte", "variacion_anual")}})
-    return Minuta(mid, corte.date().isoformat(), elaborada, piezas, registro, resumen)
+    return Minuta(mid, corte.date().isoformat(), elaborada, piezas, registro, resumen, datos_portada)
 
 
 def pdf(m: Minuta) -> bytes:
     """PDF de la edición. ReportLab consume las piezas al armar el documento: se arma con una copia para que la edición sea
     reproducible (el mismo objeto produce el mismo PDF las veces que se pida)."""
     import copy
-    return ib.construir_pdf(copy.deepcopy(m.piezas), f"{TITULO} · {m.id} · BORRADOR", f"{TITULO} {m.id}")
+    return ib.construir_pdf(copy.deepcopy(m.piezas), f"{TITULO} · {m.id} · BORRADOR", f"{TITULO} {m.id}",
+                            portada=portada(m), indice=True, contraportada=contraportada(m))
 
 
 # --- archivo local (borrador / aprobada) -----------------------------------------------------------------------------------

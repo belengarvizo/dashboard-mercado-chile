@@ -82,7 +82,9 @@ def test_las_tarjetas_macro_son_las_cifras_del_resumen_con_su_fecha_y_fuente():
         assert cifra(valor, decimales) in html, nombre
         assert f"{fuente} · " in html
     tpm = calcular_cambio_reciente(p.serie_macro(macro, p.NOMBRE_TASA_CHILE))
-    assert f"{cifra(tpm[3] * 100, 0, True)} pb" in html                # cambio de la TPM en puntos base
+    # cambio de la TPM en puntos base. Fase H: flecha vertical y magnitud sin signo; un cero se escribe «— sin cambios»
+    cambio_pb = tpm[3] * 100
+    assert (f"{'↑' if cambio_pb > 0 else '↓'} {cifra(abs(cambio_pb), 0)} pb" in html) if round(cambio_pb) else ("— sin cambios" in html)
     treasury = p.serie_macro(macro, p.NOMBRE_TREASURY_10)
     assert f"FRED (H.15) · {treasury.index[-1].strftime('%d-%m-%Y')}" in html   # fecha real de esa serie, no la de hoy
     assert "Actividad económica de China" in html and "Sin fuente verificada" in html

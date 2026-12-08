@@ -28,6 +28,7 @@ LÍMITES QUE EL INFORME DECLARA
       quien lo lee.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 from dataclasses import dataclass
 
@@ -1341,7 +1342,7 @@ def _tabla_sensibilidad(etfs: pd.DataFrame) -> pd.DataFrame:
     datos = etfs.dropna(subset=["Duración medida (años)"])
     tabla = {"ETF": datos.index, "Sensibilidad empírica (años)": [ib.num(v, 2) for v in datos["Duración medida (años)"]]}
     for cambio in CAMBIOS_DE_SENSIBILIDAD:
-        tabla[f"{cambio:+.1f} pp"] = [ib.pct(-d * cambio, 1, True) for d in datos["Duración medida (años)"]]
+        tabla[f"{fmt_cl(cambio, '+.1f')} pp"] = [ib.pct(-d * cambio, 1, True) for d in datos["Duración medida (años)"]]
     tabla["Margen"] = [f"±{ib.num(2 * e, 2)}" if pd.notna(e) else "—" for e in datos["Error de la duración"]]
     return pd.DataFrame(tabla)
 

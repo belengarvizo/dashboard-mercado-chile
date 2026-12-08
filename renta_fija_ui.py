@@ -33,6 +33,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import html as html_lib
 import re
@@ -558,7 +559,7 @@ def _paso_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         "Plazo": [f"{int(a)} año" + ("s" if a != 1 else "") for a in elegidos["anios"]],
         "Tasa del bono a la par": [_pct(v) for v in elegidos["tasa_par"]],
         "Tasa de un bono sin cupones": [_pct(v) for v in elegidos["tasa_cero"]],
-        "1 peso de ese plazo vale hoy": [f"{v:.4f}" for v in elegidos["factor"]],
+        "1 peso de ese plazo vale hoy": [f"{fmt_cl(v, '.4f')}" for v in elegidos["factor"]],
     }), numericas=("Tasa del bono a la par", "Tasa de un bono sin cupones", "1 peso de ese plazo vale hoy"))
     st.caption(
         f"Curva de bonos del Tesoro de EEUU (H.15, vía FRED) al {_fecha(fecha)}. Las tasas publicadas son de bonos «a la par» "
@@ -1003,7 +1004,7 @@ def _paso_curva(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         e = rf.estadisticas_de_retornos(r)
         fig.add_trace(go.Scatter(x=r.index, y=(1 + r).cumprod() * 100, mode="lines", name=nombre))
         filas.append({
-            "Estrategia": nombre, "Composición": " · ".join(f"{t} {p * 100:.0f}%" for t, p in pesos.items()),
+            "Estrategia": nombre, "Composición": " · ".join(f"{t} {fmt_cl(p * 100, '.0f')}%" for t, p in pesos.items()),
             "Sensibilidad empírica (años)": _fmt(sum(p * d[t] for t, p in pesos.items())),
             "Retorno total (%)": cifra(e["retorno_total"], 2, True, False), "Volatilidad (%)": _fmt(e["volatilidad"]),
             "Caída máxima (%)": _fmt(e["caida_maxima"]),

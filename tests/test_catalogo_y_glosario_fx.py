@@ -114,46 +114,46 @@ def test_la_explicacion_del_par_trae_nombre_descripcion_y_como_se_cotiza():
 
 def test_el_movimiento_dice_hacia_donde_fue_el_par_con_las_palabras_del_catalogo_y_aclara_que_el_color_no_es_bueno_ni_malo():
     sube = g.explicacion_movimiento("USDCLP=X", 1.8, 8.8)
-    assert "+1.8%" in sube and "+8.8%" in sube and c.PARES_FX["USDCLP=X"]["sube"] in sube and "no si fue bueno o malo" in sube
+    assert "+1,8%" in sube and "+8,8%" in sube and c.PARES_FX["USDCLP=X"]["sube"] in sube and "no si fue bueno o malo" in sube
     baja = g.explicacion_movimiento("USDCLP=X", -2.5, 1.0)
-    assert "-2.5%" in baja and c.PARES_FX["USDCLP=X"]["baja"] in baja
+    assert "-2,5%" in baja and c.PARES_FX["USDCLP=X"]["baja"] in baja
     quieto = g.explicacion_movimiento("USDCLP=X", 0.01, 1.0)
     assert "prácticamente no se movió" in quieto
     assert "no disponible" in g.explicacion_movimiento("USDCLP=X", None, None)
 
 
 def test_volatilidad_y_rango_traen_su_numero_y_su_nivel():
-    assert "12.5%" in g.explicacion_volatilidad(12.5) and "alta" in g.explicacion_volatilidad(12.5)
+    assert "12,5%" in g.explicacion_volatilidad(12.5) and "alta" in g.explicacion_volatilidad(12.5)
     assert "moderada" in g.explicacion_volatilidad(8.0) and "baja" in g.explicacion_volatilidad(4.0)
-    assert "16.7%" in g.explicacion_rango(16.7)
+    assert "16,7%" in g.explicacion_rango(16.7)
 
 
 def test_la_correlacion_con_la_referencia_se_lee_con_el_signo_del_par_y_el_indice_dolar_no_se_calcula():
     alto = g.explicacion_correlacion_referencia(0.62, "USD/BRL", "USD/CLP")
-    assert "0.62" in alto and "tiende a subir cuando USD/CLP sube" in alto
+    assert "0,62" in alto and "tiende a subir cuando USD/CLP sube" in alto
     negativo = g.explicacion_correlacion_referencia(-0.62, "EUR/USD", "USD/CLP")
-    assert "-0.62" in negativo and "tiende a bajar cuando USD/CLP sube" in negativo and "Ojo con el signo" in negativo
+    assert "-0,62" in negativo and "tiende a bajar cuando USD/CLP sube" in negativo and "Ojo con el signo" in negativo
     assert "por su cuenta" in g.explicacion_correlacion_referencia(0.1, "USD/CAD", "USD/CLP")
     assert "por su cuenta" in g.explicacion_correlacion_referencia(-0.34, "EUR/USD", "USD/CLP")  # bajo el umbral de ±0.5
     assert "contra sí mismo" in g.explicacion_correlacion_referencia(1.0, "USD/CLP", "USD/CLP")
     dxy = g.explicacion_correlacion_referencia(None, "DXY", "USD/CLP", sin_convencion_comun=True)
-    assert "No se calcula" in dxy and "convención de fecha" in dxy and not re.search(r"\d\.\d", dxy)
+    assert "No se calcula" in dxy and "convención de fecha" in dxy and not re.search(r"\d[.,]\d", dxy)
     assert "no disponible" in g.explicacion_correlacion_referencia(None, "USD/CAD", "USD/CLP")
 
 
 def test_la_moneda_dice_que_tasa_usa_su_valor_y_la_fecha_del_dato():
     t = g.explicacion_moneda("BRL", 13.94, "01-09-2026")
-    assert "Real (BRL)" in t and "13.94%" in t and "01-09-2026" in t and "interbancaria de corto plazo de Brasil" in t
+    assert "Real (BRL)" in t and "13,94%" in t and "01-09-2026" in t and "interbancaria de corto plazo de Brasil" in t
     assert "No hay una tasa vigente" in g.explicacion_moneda("BRL", None, None)
 
 
 def test_el_diferencial_se_explica_como_diferencia_entre_tasas_de_referencia_y_no_como_ganancia():
     # I-6d: antes decía «gana 10.06 puntos» / «lo gana quien compra dólares»: el diferencial no es una ganancia realizable.
     pos = g.explicacion_diferencial("el real", 13.94, 3.88, 10.06)
-    assert "+10.06 pp al año" in pos and "13.94%" in pos and "3.88%" in pos and "a favor del real" in pos
+    assert "+10,06 pp al año" in pos and "13,94%" in pos and "3,88%" in pos and "a favor del real" in pos
     assert "No es una ganancia realizable" in pos
     neg = g.explicacion_diferencial("el yen", 1.04, 3.88, -2.84)
-    assert "-2.84 pp al año" in neg and "a favor del dólar" in neg and "No hace rentable por sí solo la operación inversa" in neg
+    assert "-2,84 pp al año" in neg and "a favor del dólar" in neg and "No hace rentable por sí solo la operación inversa" in neg
     for texto in (pos, neg):
         assert " gana " not in texto and " pierde " not in texto
         assert "tasas efectivas" in texto and "costos" in texto and "tipo de cambio" in texto
@@ -162,7 +162,7 @@ def test_el_diferencial_se_explica_como_diferencia_entre_tasas_de_referencia_y_n
 
 def test_el_spot_el_carry_y_el_total_se_explican_segun_quien_pesa_mas():
     mismo = g.explicacion_spot_y_total("el euro", 3.0, 1.0, 4.0)
-    assert "+4.0%" in mismo and "+3.0%" in mismo and "+1.0%" in mismo and "mismo sentido" in mismo
+    assert "+4,0%" in mismo and "+3,0%" in mismo and "+1,0%" in mismo and "mismo sentido" in mismo
     gana_cambio = g.explicacion_spot_y_total("el real", -9.5, 8.1, -1.4)
     assert "decidió el resultado" in gana_cambio
     gana_carry = g.explicacion_spot_y_total("el real", -2.0, 8.1, 6.1)
@@ -173,7 +173,7 @@ def test_el_spot_el_carry_y_el_total_se_explican_segun_quien_pesa_mas():
 def test_el_riesgo_del_carry_trae_la_volatilidad_la_caida_y_el_carry_sobre_riesgo_sin_juicios():
     # I-6d: sin el umbral 0.5 ni «paga razonablemente» / «se cobra poco»: es una relación descriptiva.
     t = g.explicacion_riesgo_carry(14.2, -7.7, 0.71)
-    assert "14.2%" in t and "7.7%" in t and "0.71" in t and "Es descriptivo" in t
+    assert "14,2%" in t and "7,7%" in t and "0,71" in t and "Es descriptivo" in t
     for valor in (0.1, 0.71, -0.6):
         texto = g.explicacion_riesgo_carry(10.0, -5.0, valor)
         assert "razonablemente" not in texto and "poco por el riesgo" not in texto
@@ -187,8 +187,8 @@ def test_la_explicacion_de_la_estrategia_dice_el_lado_de_hoy_y_los_numeros_del_p
     e = {"dias": 1250, "anualizado": 9.7, "volatilidad": 9.9, "caida_maxima": -14.5, "peor_mes": -9.8,
          "fecha_peor_mes": pd.Timestamp("2024-08-06"), "meses_ganadores": 65.0}
     larga = g.explicacion_estrategia("el yen", "larga", e)
-    assert "larga" in larga and "+9.7%" in larga and "9.9%" in larga
-    assert "14.5%" in larga and "-9.8%" in larga
+    assert "larga" in larga and "+9,7%" in larga and "9,9%" in larga
+    assert "14,5%" in larga and "-9,8%" in larga
     assert "06-08-2024" in larga and "65%" in larga and "1250 ruedas" in larga
     assert "corta" in g.explicacion_estrategia("el yen", "corta", e)
     cartera = g.explicacion_estrategia("la cartera de monedas", None, e)

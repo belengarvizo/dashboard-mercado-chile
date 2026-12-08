@@ -59,6 +59,7 @@ ALFA DE JENSEN
     (semanal) o × 252 (diaria): convención SIMPLE, sin capitalizar. No usa el Ke de largo plazo.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 from dataclasses import dataclass
@@ -132,7 +133,7 @@ DAMODARAN = PrimaDamodaran(
 # Contraste regulatorio (NO combinable con Damodaran: otra base, otra fecha, Rf real en UF).
 CNE_CONTRASTE = {
     "texto": ("CNE, Informe Técnico Definitivo de la tasa de costo de capital 2026-2029 (febrero de 2026, datos a junio "
-              "de 2025): PRM de Chile 6.75%, sobre una tasa libre de riesgo REAL en UF (BTU-10, 2.55%) y una prima de "
+              "de 2025): PRM de Chile 6,75%, sobre una tasa libre de riesgo REAL en UF (BTU-10, 2,55%) y una prima de "
               "EE. UU. de 5.5% (Kroll). Es un contraste regulatorio con otra base y otra fecha: no se combina ni se "
               "promedia con la prima de Damodaran."),
     "url": ("https://www.cne.cl/wp-content/uploads/2026/02/Informe-Tecnico-Definitivo-que-fija-la-Tasa-de-Costo-de-"
@@ -391,15 +392,15 @@ def texto_beta(reg: Regresion | None, esp: Especificacion = PRINCIPAL) -> str:
     if reg is None:
         return (f"<b>Beta no disponible</b>: menos de {esp.minimo_de_intervalos} semanas con precio válido de la acción, "
                 "del ETF proxy en pesos y PDBC.")
-    return (f"<b>Beta MCO = {reg.beta:.2f}</b> (EE {reg.ee_beta:.2f}; IC 95 % {reg.ic_beta[0]:.2f} a "
-            f"{reg.ic_beta[1]:.2f}; R² {reg.r2:.2f}; n = {reg.n} semanas). Blume: {reg.beta_blume:.2f}.")
+    return (f"<b>Beta MCO = {fmt_cl(reg.beta, '.2f')}</b> (EE {fmt_cl(reg.ee_beta, '.2f')}; IC 95 % {fmt_cl(reg.ic_beta[0], '.2f')} a "
+            f"{fmt_cl(reg.ic_beta[1], '.2f')}; R² {fmt_cl(reg.r2, '.2f')}; n = {reg.n} semanas). Blume: {fmt_cl(reg.beta_blume, '.2f')}.")
 
 
 def texto_ke(ke_pct: float | None, rf_clp: float | None, beta: float | None, prima: PrimaDamodaran = DAMODARAN) -> str:
     if ke_pct is None or rf_clp is None or beta is None:
         return "<b>Ke no disponible</b>: falta la beta o la tasa libre de riesgo en pesos."
-    b = f"({beta:.2f})" if beta < 0 else f"{beta:.2f}"
-    return (f"<b>Ke CAPM = {ke_pct:.2f}%</b> = {rf_clp:.2f}% + {b} × {prima.erp_chile:.2f}%. Rf en pesos aproximada + "
+    b = f"({fmt_cl(beta, '.2f')})" if beta < 0 else f"{fmt_cl(beta, '.2f')}"
+    return (f"<b>Ke CAPM = {fmt_cl(ke_pct, '.2f')}%</b> = {fmt_cl(rf_clp, '.2f')}% + {b} × {fmt_cl(prima.erp_chile, '.2f')}%. Rf en pesos aproximada + "
             "β × prima de Chile (Damodaran, julio 2026; el riesgo país ya está dentro).")
 
 
@@ -408,7 +409,7 @@ def texto_alfa(alfa: tuple[float, float] | None) -> str:
         return "<b>Alfa no disponible</b>: falta la regresión de excesos de retorno."
     valor, ee = alfa
     significativa = abs(valor) > 1.96 * ee
-    return (f"<b>Alfa de Jensen = {valor:+.2f}% anual</b> (EE {ee:.2f})<br>Intercepto de la regresión de excesos de "
+    return (f"<b>Alfa de Jensen = {fmt_cl(valor, '+.2f')}% anual</b> (EE {fmt_cl(ee, '.2f')})<br>Intercepto de la regresión de excesos de "
             "retorno realizados en las mismas semanas, × 52 (sin capitalizar). "
             + ("Es distinto de cero al 95 %." if significativa else "No es distinto de cero al 95 %: puede ser ruido.")
             + " Describe el pasado; no predice.")
@@ -418,7 +419,7 @@ def texto_treynor(valor: float | None, motivo: str) -> str:
     if valor is None:
         return (f"<b>Treynor no interpretable</b> ({motivo}): con una beta así, dividir el exceso de retorno por la beta "
                 "no mide desempeño.")
-    return (f"<b>Treynor = {valor:+.2f}%</b><br>Exceso de retorno anual medio (mismas semanas, en pesos y con la PDBC de "
+    return (f"<b>Treynor = {fmt_cl(valor, '+.2f')}%</b><br>Exceso de retorno anual medio (mismas semanas, en pesos y con la PDBC de "
             "cada semana que la beta) por unidad de riesgo no diversificable.")
 
 
@@ -442,20 +443,20 @@ def atribucion_damodaran(prima: PrimaDamodaran = DAMODARAN) -> str:
 
 def nota_metodologica(insumos: dict, prima: PrimaDamodaran = DAMODARAN) -> str:
     t = insumos.get("tasa_libre_clp")
-    rf = (f"BCP 10 años = {t['bcp10']:.2f}% ({t['fecha']:%d-%m-%Y}) − spread soberano {t['spread']:.2f} pp = "
-          f"**{t['rf_clp']:.2f}%**" if t else "no disponible (falta el BCP 10 años)")
+    rf = (f"BCP 10 años = {fmt_cl(t['bcp10'], '.2f')}% ({t['fecha']:%d-%m-%Y}) − spread soberano {fmt_cl(t['spread'], '.2f')} pp = "
+          f"**{fmt_cl(t['rf_clp'], '.2f')}%**" if t else "no disponible (falta el BCP 10 años)")
     h = insumos.get("historica")
     historica = (f"Rentabilidad histórica realizada del ETF proxy en pesos entre el {h[1]:%d-%m-%Y} y el {h[2]:%d-%m-%Y}: "
-                 f"{h[0]:.2f}% anual. Es lo que pasó, no la prima esperada: no entra al Ke."
+                 f"{fmt_cl(h[0], '.2f')}% anual. Es lo que pasó, no la prima esperada: no entra al Ke."
                  if h else "Rentabilidad histórica del ETF proxy: no disponible.")
     return (
         "**Nota metodológica — CAPM en pesos (H3-B).** "
         "**Ke = Rf_CLP + β × ERP_Chile.** "
         f"**Rf_CLP** (estimación aproximada, no una corrección exacta): {rf}. El spread es el ESTIMADO POR "
         "CLASIFICACIÓN de Damodaran para A2, no un spread de mercado de Chile observado diariamente. "
-        f"**ERP_Chile** = prima madura {prima.erp_madura:.2f}% + riesgo país (CRP) {prima.crp:.2f}% = "
-        f"**{prima.erp_chile:.2f}%** ({prima.version}; Chile {prima.calificacion}; spread soberano por clasificación "
-        f"{prima.spread_soberano:.2f} pp × volatilidad relativa {prima.multiplicador:.2f}; datos al "
+        f"**ERP_Chile** = prima madura {fmt_cl(prima.erp_madura, '.2f')}% + riesgo país (CRP) {fmt_cl(prima.crp, '.2f')}% = "
+        f"**{fmt_cl(prima.erp_chile, '.2f')}%** ({prima.version}; Chile {prima.calificacion}; spread soberano por clasificación "
+        f"{fmt_cl(prima.spread_soberano, '.2f')} pp × volatilidad relativa {fmt_cl(prima.multiplicador, '.2f')}; datos al "
         f"{prima.fecha_datos:%d-%m-%Y}, spreads corregidos el {prima.fecha_correccion:%d-%m-%Y}). El riesgo país se "
         "cuenta una sola vez, dentro de la prima. BCP10 − UST10 ya no se usa como prima de riesgo país: mezcla "
         "monedas, inflación esperada y riesgo. "

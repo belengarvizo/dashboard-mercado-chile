@@ -65,7 +65,7 @@ def mostrar(cargadores: dict) -> None:
         c.cifra_serie("Tasa efectiva de fondos federales", s["fed"], "%", 2),
         c.cifra_serie("Treasury a 10 años", ust10, "%", 2),
         c.cifra_serie("SOFR", sofr, "%", 2),
-        (c.cifra("S&P 500", c.n(sp.iloc[-1], 0), "", f"{c.n(_pct(sp, 365), 1, True)} % en 12 meses" if _pct(sp, 365) is not None else "",
+        (c.cifra("S&P 500", c.n(sp.iloc[-1], 0), "", c.variacion(_pct(sp, 365), 1, "%", "12 meses"),
                  meta=f"Dato de {sp.index[-1]:%d-%m-%Y} · Yahoo Finance") if len(sp) else
          c.cifra("S&P 500", "No disponible", na=True, meta="Requiere precios autorizados; FRED exige permiso para reproducirlo")),
         c.cifra_serie("Dólar global (índice amplio)", dolar, "", 1, var_unidad="pts"),
@@ -125,7 +125,7 @@ def _usd(s: pd.Series) -> str:
     if s.empty:
         return c.cifra("Dólar observado", "No disponible", na=True)
     v = _pct(s, 365)
-    return c.cifra("Dólar observado", c.n(s.iloc[-1], 2), "$", "" if v is None else f"{c.n(v, 1, True)} % en 12 meses", negativa=False,
+    return c.cifra("Dólar observado", c.n(s.iloc[-1], 2), "$", c.variacion(v, 1, "%", "12 meses"), negativa=False,
                    meta=f"Dato de {s.index[-1]:%d-%m-%Y} · publicado por el BCCh (operaciones del día hábil anterior)")
 
 

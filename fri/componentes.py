@@ -1,5 +1,6 @@
 """FRI — piezas de interfaz en HTML/SVG (iconos, decoraciones, formato). Sin dependencias nuevas ni recursos externos."""
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 import os
@@ -23,12 +24,13 @@ def num(valor, decimales: int = 2, con_signo: bool = False) -> str:
 def chip(valor: float, unidad: str = "%", decimales: int = 2, invertir_color: bool = False) -> str:
     """Variación con signo y flecha. El color no es el único código (flecha y signo) y, en tasas o desempleo, la
     variación positiva no se pinta como «buena» (ver FRI_DESIGN_SYSTEM §2)."""
-    texto = num(valor, decimales, True)
-    if texto.lstrip("+-") == num(0, decimales):
-        return f'<span class="chip chip-neu">→ {texto} {unidad}</span>'
+    texto = num(abs(valor), decimales)
+    if texto == num(0, decimales):
+        return f'<span class="chip chip-neu">— sin cambios</span>'
     sube = valor > 0
     clase = ("chip-neg" if sube else "chip-pos") if invertir_color else ("chip-pos" if sube else "chip-neg")
-    return f'<span class="chip {clase}">{"▲" if sube else "▼"} {texto} {unidad}</span>'
+    # Fase H: flecha vertical negra y magnitud sin signo (la flecha da la dirección); la clase solo queda por compatibilidad
+    return f'<span class="chip {clase}">{"↑" if sube else "↓"} {texto} {unidad}</span>'
 
 
 # ---------------------------------------------------------------------------
@@ -103,7 +105,8 @@ def minigrafico(valores, color: str, ancho: int = 260, alto: int = 44) -> str:
 
 
 def kpi(nombre: str, valor: str, variacion_html: str, etiqueta_var: str, serie, color: str, fecha: str = "", unidad: str = "") -> str:
-    return (f'<div class="fri-kpi"><div class="fila"><div><div class="nombre">{nombre}</div>'
+    na = " na" if str(valor).strip().lower().startswith("no disponible") else ""
+    return (f'<div class="fri-kpi{na}"><div class="fila"><div><div class="nombre">{nombre}</div>'
             f'<div class="valor">{valor}{f" <small>{unidad}</small>" if unidad else ""}</div></div>'
             f'<div class="var">{variacion_html}<br>{etiqueta_var}</div></div>{minigrafico(serie, color)}'
             f'{f"<div class=fecha>{fecha}</div>" if fecha else ""}</div>')

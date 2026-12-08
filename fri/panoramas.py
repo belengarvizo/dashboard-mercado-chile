@@ -114,7 +114,7 @@ def tarjeta(nombre: str, serie: pd.Series, fuente: str, *, decimales: int = 2, s
 
 
 def no_disponible(nombre: str, motivo: str) -> str:
-    return (f'<div class="fri-kpi"><div class="nombre">{nombre}</div><div class="valor" style="font-size:20px;color:{T["texto_3"]}">No disponible</div>'
+    return (f'<div class="fri-kpi na"><div class="nombre">{nombre}</div><div class="valor" style="font-size:20px;color:{T["texto_3"]}">No disponible</div>'
             f'<p style="color:{T["texto_2"]};font-size:13px;margin:6px 0 10px 0">{motivo}</p></div>')
 
 

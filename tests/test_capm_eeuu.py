@@ -108,7 +108,7 @@ def test_textos():
     pi, vol, spy, effr = _simular(-0.45, semilla=8)
     reg = u.estimar(pi, vol, spy, effr)
     assert "Beta negativa: se muestra tal cual" in u.texto_beta(reg)
-    assert "+ (-0.45) ×" in u.texto_ke(2.21, 4.10, -0.45)
+    assert "+ (-0,45) ×" in u.texto_ke(2.21, 4.10, -0.45)
     assert "no interpretable" in u.texto_treynor(None, "beta negativa o cero").lower()
     nota = u.nota_metodologica({"dgs10": 4.10, "fecha": pd.Timestamp("2026-11-25")}, None)
     assert "sin restar spread soberano" in nota and "ex post" in nota and "Base ACT/360: SUPUESTO explícito" in nota

@@ -9,6 +9,7 @@ QUÉ SE PRUEBA
       clave original de la base, que no cambia (ni NOMBRE_TPM_EEUU, NOMBRE_TASA_EEUU ni la clave interna «TPM EEUU»).
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import os
 import sys
@@ -69,8 +70,8 @@ def test_el_rotulo_en_ingles_es_la_tasa_efectiva():
 @pytest.mark.parametrize("modulo", [grf, grv, gcm])
 def test_el_sharpe_la_presenta_como_referencia_aproximada_y_no_cambia_su_cifra(modulo):
     texto = modulo.explicacion_sharpe(0.42, 3.88)
-    assert "(la tasa efectiva de fondos federales de EE. UU., 3.88%, usada como referencia aproximada)" in texto
-    assert "Sharpe = 0.42" in texto
+    assert "(la tasa efectiva de fondos federales de EE. UU., 3,88%, usada como referencia aproximada)" in texto
+    assert "Sharpe = 0,42" in texto
     assert rf.razon_de_sharpe(5.0, 3.88, 4.0) == pytest.approx((5.0 - 3.88) / 4.0)   # la fórmula no cambia
 
 
@@ -79,7 +80,7 @@ def test_la_ayuda_distingue_la_tasa_efectiva_del_rango_objetivo():
     at.run()
     assert not at.exception, at.exception
     metrica = next(m for m in at.metric if m.label == ALIAS)
-    assert metrica.value == "3.90%"
+    assert metrica.value == "3,90%"
     ayuda = metrica.proto.help
     assert "rango objetivo" in ayuda and "no es el rango" in ayuda and "FOMC" in ayuda and "DFF" in ayuda
     assert all(not m.proto.help for m in at.metric if m.label == "TPM de Chile")          # la aclaración va una sola vez
@@ -101,7 +102,7 @@ def test_el_selector_muestra_el_alias_y_conserva_la_clave_y_los_datos(tmp_path):
     assert ALIAS in selector.options and CLAVE_EN_LA_BASE not in selector.options     # lo que se ve
     assert selector.value == CLAVE_EN_LA_BASE                                          # lo que se usa
     serie = df[df["nombre"] == CLAVE_EN_LA_BASE].sort_values("fecha")
-    assert at.metric[0].value == f"{serie['valor'].iloc[-1]:,.2f}"
+    assert at.metric[0].value == f"{fmt_cl(serie['valor'].iloc[-1], ',.2f')}"
     assert at.metric[1].value == str(serie["fecha"].iloc[-1])
     import plotly.io as pio
     figura = pio.from_json(at.get("plotly_chart")[0].proto.spec)

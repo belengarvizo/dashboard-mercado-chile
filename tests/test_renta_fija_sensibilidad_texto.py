@@ -114,4 +114,4 @@ def test_la_duracion_teorica_sigue_siendo_la_de_un_bono_a_la_par_y_no_se_renombr
         "Error de la duración": [0.1], "R² con la tasa": [0.95]}, index=["IEF"]), None)
     assert set(filas[0]) == {"ETF", "Grupo", "Ref. Tesoro", "Sensibilidad empírica (años)", "Margen (±2 err.)", "R²",
                              "Duración teórica"}
-    assert filas[0]["Sensibilidad empírica (años)"] == "6.40" and filas[0]["Margen (±2 err.)"] == "±0.20"
+    assert filas[0]["Sensibilidad empírica (años)"] == "6,40" and filas[0]["Margen (±2 err.)"] == "±0,20"

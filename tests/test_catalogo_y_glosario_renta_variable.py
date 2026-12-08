@@ -86,32 +86,32 @@ def test_las_explicaciones_sin_dato_lo_dicen_en_vez_de_inventar():
         g.explicacion_retorno(None, None),
     ):
         assert "no disponible" in texto
-        assert not re.search(r"\d\.\d", texto), texto  # ningún número inventado
+        assert not re.search(r"\d[.,]\d", texto), texto  # ningún número inventado
 
 
 def test_retorno_volatilidad_y_caida_traen_su_numero_y_su_nivel():
     r = g.explicacion_retorno(1.2, -3.4)
-    assert "+1.2%" in r and "-3.4%" in r and "dividendos" in r
-    assert "35.0%" in g.explicacion_volatilidad(35.0) and "alta" in g.explicacion_volatilidad(35.0)
+    assert "+1,2%" in r and "-3,4%" in r and "dividendos" in r
+    assert "35,0%" in g.explicacion_volatilidad(35.0) and "alta" in g.explicacion_volatilidad(35.0)
     assert "moderada" in g.explicacion_volatilidad(22.0) and "baja" in g.explicacion_volatilidad(12.0)
-    assert "-16.1%" in g.explicacion_caida_maxima(-16.1) and "16.1%" in g.explicacion_caida_maxima(-16.1)
+    assert "-16,1%" in g.explicacion_caida_maxima(-16.1) and "16,1%" in g.explicacion_caida_maxima(-16.1)
 
 
 def test_la_lectura_del_beta_cambia_segun_su_nivel_y_siempre_dice_el_numero():
-    assert "1.78" in g.explicacion_beta(1.78) and "amplifica" in g.explicacion_beta(1.78)
+    assert "1,78" in g.explicacion_beta(1.78) and "amplifica" in g.explicacion_beta(1.78)
     assert "se mueve casi igual" in g.explicacion_beta(1.0)
     assert "amortigua" in g.explicacion_beta(0.7)
     # H4: bajo 0.5 se distingue el signo (antes una beta negativa decía «casi no depende de la bolsa»).
     assert "sensibilidad baja" in g.explicacion_beta(0.11) and "dirección contraria" in g.explicacion_beta(-0.42)
     assert "cercana a cero" in g.explicacion_beta(0.003) and "no depende" not in g.explicacion_beta(-0.42)
-    assert "-0.42" in g.explicacion_beta(-0.42)
+    assert "-0,42" in g.explicacion_beta(-0.42)
     # los límites: 0.9 y 1.1 ya son «casi igual», 0.5 ya amortigua
     assert "se mueve casi igual" in g.explicacion_beta(0.9) and "se mueve casi igual" in g.explicacion_beta(1.1)
     assert "amortigua" in g.explicacion_beta(0.5) and "amplifica" in g.explicacion_beta(1.11)
 
 
 def test_la_lectura_de_la_correlacion_cambia_segun_su_nivel():
-    assert "diversifica poco" in g.explicacion_correlacion(0.92) and "0.92" in g.explicacion_correlacion(0.92)
+    assert "diversifica poco" in g.explicacion_correlacion(0.92) and "0,92" in g.explicacion_correlacion(0.92)
     assert "misma dirección" in g.explicacion_correlacion(0.6)
     assert "aporta diversificación" in g.explicacion_correlacion(0.3)
     assert "por su cuenta" in g.explicacion_correlacion(0.09) and "por su cuenta" in g.explicacion_correlacion(-0.1)
@@ -120,19 +120,19 @@ def test_la_lectura_de_la_correlacion_cambia_segun_su_nivel():
 
 def test_el_retorno_relativo_dice_mas_o_menos_con_la_cifra_en_puntos():
     mas = g.explicacion_relativo(13.54, 27.2)
-    assert "+13.5 pp" in mas and "13.5 puntos porcentuales MÁS" in mas and "+27.2% propio" in mas
+    assert "+13,5 pp" in mas and "13,5 puntos porcentuales MÁS" in mas and "+27,2% propio" in mas
     menos = g.explicacion_relativo(-16.65, -3.0)
-    assert "-16.6 pp" in menos or "-16.7 pp" in menos
-    assert "16.6 puntos porcentuales MENOS" in menos or "16.7 puntos porcentuales MENOS" in menos
+    assert "-16,6 pp" in menos or "-16,7 pp" in menos
+    assert "16,6 puntos porcentuales MENOS" in menos or "16,7 puntos porcentuales MENOS" in menos
     assert "prácticamente lo mismo" in g.explicacion_relativo(0.0, 13.6)
     assert "Es solo un año" in mas  # no vende un año como prueba
 
 
 def test_sharpe_trae_su_numero_la_tasa_libre_y_la_lectura():
     s = g.explicacion_sharpe(-0.44, 3.88)
-    assert "-0.44" in s and "3.88%" in s and "mala" in s
+    assert "-0,44" in s and "3,88%" in s and "mala" in s
     assert "buena" in g.explicacion_sharpe(1.5, 3.88) and "moderada" in g.explicacion_sharpe(0.3, 3.88)
-    assert "3.88" not in g.explicacion_sharpe(0.3, None)  # sin tasa libre no se inventa una
+    assert "3,88" not in g.explicacion_sharpe(0.3, None)  # sin tasa libre no se inventa una
 
 
 def test_ningun_texto_lleva_signo_de_dolar_que_streamlit_toma_como_formula():

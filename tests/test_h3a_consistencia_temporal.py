@@ -15,6 +15,7 @@ QUÉ SE PRUEBA
 Las pruebas son sintéticas: verifican la lógica, no validan datos reales de producción.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import os
 import pickle
@@ -31,6 +32,7 @@ from streamlit.testing.v1 import AppTest
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.append(RAIZ)
 
+from formato_numerico import leer  # noqa: E402  (Fase H: cifras en formato chileno)
 import fx_carry as fx  # noqa: E402
 import fx_carry_ui as fxui  # noqa: E402
 import glosario_fx as gl  # noqa: E402
@@ -154,9 +156,9 @@ def test_la_curva_invertida_sigue_al_signo_sin_redondear(dos, invertida):
 
 
 @pytest.mark.parametrize("spread, esperado", [
-    (-0.004, "0.00 pp (slightly negative: the 10-year yield is just below the 2-year)"),
-    (0.004, "0.00 pp (slightly positive: the 10-year yield is just above the 2-year)"),
-    (0.0, "0.00 pp"), (-0.006, "-0.01 pp"), (1.85, "+1.85 pp"),
+    (-0.004, "0,00 pp (slightly negative: the 10-year yield is just below the 2-year)"),
+    (0.004, "0,00 pp (slightly positive: the 10-year yield is just above the 2-year)"),
+    (0.0, "0,00 pp"), (-0.006, "-0,01 pp"), (1.85, "+1,85 pp"),
 ])
 def test_un_spread_que_se_lee_cero_aclara_su_signo(spread, esperado):
     assert tdash._definiciones_del_dashboard()["_texto_cifra_2s10s"](spread) == esperado
@@ -217,7 +219,7 @@ def test_la_tabla_de_carry_muestra_las_tasas_usadas_y_no_las_ultimas_de_cada_ser
     for _codigo, fila in tabla.iterrows():
         assert fila["Tasa local (%)"] - fila["tasa_usd"] == pytest.approx(fila["Diferencial (pp)"], abs=1e-9)
     html = fxui._tabla_de_carry_html(tabla, macro)
-    assert "4.75% para el peso chileno" in html and "4.50%" not in html
+    assert "4,75% para el peso chileno" in html and "4,50%" not in html
     assert f"vigentes al {rfui._fecha(fechas[-2])}" in html
 
 
@@ -227,19 +229,19 @@ def test_el_tooltip_del_diferencial_es_coherente_con_el_redondeo():
         m, u = rng.uniform(-1, 15, 2).round(rng.integers(2, 6))
         d = m - u
         texto = gl.explicacion_diferencial("el yen", float(m), float(u), float(d))
-        mostrado_m, mostrado_u = (float(x) for x in re.findall(r"(-?\d+\.\d{2})% para", texto + "% para")[:1] +
-                                  re.findall(r"y (-?\d+\.\d{2})% para el dólar", texto))
-        cabecera = float(re.search(r"= ([+-]?\d+\.\d{2}) pp", texto).group(1))
+        mostrado_m, mostrado_u = (leer(x) for x in re.findall(r"(-?\d+,\d{2})% para", texto + "% para")[:1] +
+                                  re.findall(r"y (-?\d+,\d{2})% para el dólar", texto))
+        cabecera = leer(re.search(r"= ([+-]?\d+,\d{2}) pp", texto).group(1))
         resta = round(mostrado_m - mostrado_u, 2)
         assert abs(resta - cabecera) <= 0.0100001
-        assert ("difiere en 0.01 por redondeo" in texto) == (abs(resta - cabecera) > 1e-9)
+        assert ("difiere en 0,01 por redondeo" in texto) == (abs(resta - cabecera) > 1e-9)
 
 
 def test_el_tooltip_solo_aclara_la_fecha_de_una_tasa_si_es_de_otro_dia():
     texto = gl.explicacion_diferencial("el yen", 0.75, 3.88, -3.13, "17-11-2026", "01-11-2026", "17-11-2026")
-    assert "vigentes al 17-11-2026" in texto and "0.75% para el yen (dato del 01-11-2026)" in texto
-    assert "3.88% para el dólar;" in texto
-    assert "Diferencial de tasas = 0.00 pp" in gl.explicacion_diferencial("el yen", 4.0, 4.0, 0.0)
+    assert "vigentes al 17-11-2026" in texto and "0,75% para el yen (dato del 01-11-2026)" in texto
+    assert "3,88% para el dólar;" in texto
+    assert "Diferencial de tasas = 0,00 pp" in gl.explicacion_diferencial("el yen", 4.0, 4.0, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -273,8 +275,8 @@ def test_la_pantalla_y_el_pdf_muestran_el_mismo_diferencial_tpm_fed_con_su_fecha
     at.run()
     assert not at.exception
     metrica = next(m for m in at.metric if m.label.startswith("Diferencial TPM"))
-    assert metrica.value == "0.87 pp"                               # 4.75 − 3.88 al 17-11, no 4.50 − 3.88
-    assert any(c.value.startswith("Al 17-11-2026: TPM 4.75% − tasa efectiva de fondos federales 3.88%") for c in at.caption)
+    assert metrica.value == "0,87 pp"                               # 4.75 − 3.88 al 17-11, no 4.50 − 3.88
+    assert any(c.value.startswith("Al 17-11-2026: TPM 4,75% − tasa efectiva de fondos federales 3,88%") for c in at.caption)
     chile = inf._chile(macro)
     assert chile["diferencial"] == pytest.approx(0.87) and chile["fecha_diferencial"] == pd.Timestamp("2026-11-17")
     assert (chile["tpm"], chile["fed"]) == (4.75, 3.88)
@@ -295,7 +297,7 @@ def test_la_tarjeta_del_tesoro_a_10_anios_usa_el_h15():
     at.run()
     assert not at.exception
     metrica = next(m for m in at.metric if m.label == "Tesoro de EEUU a 10 años")
-    assert metrica.value == "4.10%"                                 # DGS10, no el 4.17% de Yahoo
+    assert metrica.value == "4,10%"                                 # DGS10, no el 4.17% de Yahoo
     assert "Al 17-11-2026 · Reserva Federal (H.15, vía FRED)" in [c.value for c in at.caption]
 
 
@@ -382,10 +384,10 @@ def test_el_resumen_y_el_brief_usan_el_2s10s_del_h15(tmp_path, sin_comun):
         assert ns["TEXTO_2S10S_NO_DISPONIBLE"] in brief
     else:
         diez = np.linspace(4.0, 4.3, 39)[-2]                         # la última fecha común es la del 2 años (16-11)
-        esperado = f"{diez - 3.6:+.2f}"
+        esperado = f"{fmt_cl(diez - 3.6, '+.2f')}"
         texto = (at.success or at.error)[0].value
         assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp" in texto and "as of 2026-11-16" in texto
-        assert f"(10Y {diez:.2f}% − 2Y 3.60%)" in texto and "9.00" not in texto
+        assert f"(10Y {fmt_cl(diez, '.2f')}% − 2Y 3,60%)" in texto and "9,00" not in texto
         assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp as of 2026-11-16" in brief
     assert any("Yahoo Finance (^TNX" in c.value for c in at.caption)
 

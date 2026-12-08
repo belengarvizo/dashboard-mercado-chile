@@ -8,6 +8,7 @@ QUÉ SE PRUEBA
     - El cálculo no cambia: solo el texto.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import inspect
 import os
@@ -24,25 +25,25 @@ PROHIBIDAS = ("normal", "leve", "levemente", "viene de", "se debe a", "se explic
 
 def test_caso_observado_en_produccion_27_5_contra_11_2():
     texto = ui.comparacion_con_yahoo(0.2750, 0.1120)
-    assert "Diferencia: 16.3 puntos porcentuales (27.5% − 11.2%" in texto
+    assert "Diferencia: 16,3 puntos porcentuales (27,5% − 11,2%" in texto
     assert "por sobre la del proveedor" in texto
 
 
 @pytest.mark.parametrize("propia, yahoo, esperado", [
-    (0.27504, 0.11196, "16.3"),     # se resta lo que se muestra (27.5 − 11.2), no los valores sin redondear (16.308)
-    (0.27449, 0.11151, "16.2"),     # 27.4 − 11.2 = 16.2, aunque sin redondear daría 16.298 → 16.3
-    (0.162, 0.150, "1.2"),
-    (0.150, 0.162, "1.2"),
+    (0.27504, 0.11196, "16,3"),     # se resta lo que se muestra (27.5 − 11.2), no los valores sin redondear (16.308)
+    (0.27449, 0.11151, "16,2"),     # 27.4 − 11.2 = 16.2, aunque sin redondear daría 16.298 → 16.3
+    (0.162, 0.150, "1,2"),
+    (0.150, 0.162, "1,2"),
 ])
 def test_la_diferencia_coincide_con_las_cifras_mostradas(propia, yahoo, esperado):
     texto = ui.comparacion_con_yahoo(propia, yahoo)
     a, b = round(propia * 100, 1), round(yahoo * 100, 1)
-    assert f"{esperado} puntos porcentuales ({a:.1f}% − {b:.1f}%" in texto
+    assert f"{esperado} puntos porcentuales ({fmt_cl(a, '.1f')}% − {fmt_cl(b, '.1f')}%" in texto
 
 
 def test_por_debajo_y_diferencia_cero():
     assert "por debajo de la del proveedor" in ui.comparacion_con_yahoo(0.150, 0.162)
-    assert "Diferencia: 0.0 puntos porcentuales." in ui.comparacion_con_yahoo(0.15001, 0.14999)
+    assert "Diferencia: 0,0 puntos porcentuales." in ui.comparacion_con_yahoo(0.15001, 0.14999)
 
 
 @pytest.mark.parametrize("propia, yahoo", [(0.275, 0.112), (0.150, 0.162), (0.15, 0.15), (3.0, 0.01)])

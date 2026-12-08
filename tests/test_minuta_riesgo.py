@@ -55,13 +55,15 @@ def _macro():
 
 
 def _texto(piezas) -> str:
-    """Texto de todos los párrafos, también los que van dentro de bloques agrupados (KeepTogether)."""
+    """Texto de todos los párrafos, también los que van dentro de bloques agrupados (KeepTogether), sin las etiquetas de
+    formato (Fase H: el número de capítulo va en <font color> naranja)."""
+    import re
     salida = []
     for p in piezas:
         if hasattr(p, "_content"):
             salida.append(_texto(p._content))
         elif hasattr(p, "text"):
-            salida.append(p.text)
+            salida.append(re.sub(r"<[^>]+>", "", p.text))
     return " ".join(salida)
 
 
@@ -71,14 +73,14 @@ def minuta():
 
 
 def test_estructura_completa_y_borrador_rotulado(minuta):
-    texto = _texto(minuta.piezas)
+    texto = _texto(mr.portada(minuta) + minuta.piezas)          # Fase H: la identificación va en la portada editorial
     for n in range(1, 13):
         assert f"{n}. " in texto.upper() or f"{n}. " in texto, n
     assert "BORRADOR" in texto and "no tiene afiliación" in texto and minuta.id == "MRF-2026-11-30-v1"
     assert mr.OBS in texto and mr.CALC in texto and mr.ESC in texto
     paginas = __import__("informe_semanal").paginas(mr.pdf(minuta))
-    assert 6 <= paginas <= 14
-    assert _texto(minuta.piezas) == texto and __import__("informe_semanal").paginas(mr.pdf(minuta)) == paginas   # el PDF no consume la edición
+    assert 9 <= paginas <= 17   # Fase H: + portada, índice y contraportada
+    assert _texto(mr.portada(minuta) + minuta.piezas) == texto and __import__("informe_semanal").paginas(mr.pdf(minuta)) == paginas   # el PDF no consume la edición
 
 
 def test_un_dato_posterior_al_corte_no_cambia_la_edicion(minuta):

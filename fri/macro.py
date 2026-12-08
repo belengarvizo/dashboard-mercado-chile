@@ -13,6 +13,7 @@ describen una vía de transmisión, no una causa demostrada por estos datos ni u
 Un indicador que la base no tiene (PIB, componentes del IPC, balanza comercial, actividad de China…) se declara; no se inventa.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import html
 from dataclasses import dataclass
@@ -143,7 +144,7 @@ def explicacion(f: Fila) -> str:
     pc = percentil(s)
     if pc is not None:
         lugar = "en la parte alta" if pc >= 80 else "en la parte baja" if pc <= 20 else "en la zona media"
-        partes.append(f"Percentil {pc:.0f} de los últimos 5 años: {lugar} de su rango reciente.")
+        partes.append(f"Percentil {fmt_cl(pc, '.0f')} de los últimos 5 años: {lugar} de su rango reciente.")
     partes.append(f"<i>Fuente: {html.escape(f.fuente)} · frecuencia {f.frecuencia}.</i>")
     return "<br><br>".join(partes)
 
@@ -166,7 +167,7 @@ def tabla(filas: list[Fila]) -> None:
             datos[nombre] = {"Último": f"{_n(f.serie.iloc[-1])} {f.unidad}",
                              "Dato de": p._fecha(f.serie.index[-1], f.frecuencia == "mensual"),
                              "Cambio 12 meses": _cambio_anual(f), "Rango 5 años": f"{_n(v5.min())} a {_n(v5.max())}",
-                             "Percentil 5 años": "—" if pc is None else f"{pc:.0f}", "Frecuencia": f.frecuencia, "Fuente": f.fuente}
+                             "Percentil 5 años": "—" if pc is None else f"{fmt_cl(pc, '.0f')}", "Frecuencia": f.frecuencia, "Fuente": f.fuente}
         st.markdown(tabla_con_tooltips(pd.DataFrame(datos).T, [], [], {}, lambda n, _: explicacion(con_datos[n]),
                                        titulo_primera_columna="Indicador"), unsafe_allow_html=True)
         st.caption("Pasa el cursor sobre el nombre de un indicador para ver su explicación con los datos actuales. "
@@ -470,7 +471,7 @@ def externo(m, px) -> None:
         fuerza = "débil" if abs(v) < .2 else "moderada" if abs(v) < .5 else "alta"
         signo = ("El signo negativo es coherente con «cobre al alza, dólar a la baja»." if v < -.05 else
                  "En esta ventana no aparece la relación inversa que suele esperarse.")
-        textos.append(f"La correlación reciente entre los cambios del dólar y del cobre es **{v:.2f}** ({fuerza}). {signo} Cambia en el tiempo, "
+        textos.append(f"La correlación reciente entre los cambios del dólar y del cobre es **{fmt_cl(v, '.2f')}** ({fuerza}). {signo} Cambia en el tiempo, "
                       "no prueba causalidad y puede estar atenuada porque las dos series no se miden a la misma hora.")
     lectura(textos, [
         "**Tipo de cambio → forwards y CCS.** El spot es un insumo directo de ambos; sus sensibilidades miden el riesgo cambiario (relación **matemática**).",
@@ -548,7 +549,7 @@ def condiciones(m, px) -> None:
     if len(nfci):
         textos.append(f"El NFCI está en {_n(nfci.iloc[-1], 2, True)}: condiciones {'más restrictivas' if nfci.iloc[-1] > 0 else 'más holgadas'} que su promedio histórico.")
     if percentil(baa) is not None:
-        textos.append(f"El spread Baa ({_n(baa.iloc[-1])} pp) está en el percentil {percentil(baa):.0f} de los últimos 5 años.")
+        textos.append(f"El spread Baa ({_n(baa.iloc[-1])} pp) está en el percentil {fmt_cl(percentil(baa), '.0f')} de los últimos 5 años.")
     lectura(textos, [
         "**Tasas largas → duración.** Un alza de tasas baja el precio de los bonos ya emitidos, en proporción aproximada a su duración (relación **matemática**).",
         "**Spreads → financiamiento.** Un spread mayor encarece emitir deuda y puede reflejar más percepción de riesgo.",

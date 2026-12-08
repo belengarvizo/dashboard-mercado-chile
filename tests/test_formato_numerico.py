@@ -13,6 +13,7 @@ QUÉ SE PRUEBA
     - El PDF escribe el diferencial TPM − fondos federales en puntos porcentuales (pp).
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 import os
@@ -34,13 +35,18 @@ import renta_fija_ui as rfui  # noqa: E402
 import renta_variable_ui as rvui  # noqa: E402
 from formato_numerico import cifra  # noqa: E402
 
-CERO_CON_SIGNO = re.compile(r"(?<![\d.,])[+\-]0(?:\.0+)?(?![\d.,])")
+CERO_CON_SIGNO = re.compile(r"(?<![\d.,])[+\-]0(?:[.,]0+)?(?![\d.,])")   # Fase H: coma decimal
 BARRIDO = list(np.round(np.linspace(-0.03, 0.03, 601), 6)) + [-0.0, 0.0, 0.049, -0.051, 0.5, -0.5, 1234.5678, -98765.4321]
 
 
+def _cl(texto: str) -> str:
+    """Fase H: formato chileno (coma decimal, punto de miles). Mismas cifras y signos; solo cambian los separadores."""
+    return texto.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
 def _antes(valor, decimales, con_signo, miles):
-    """El formato que se usaba en cada lugar antes de H2."""
-    return f"{valor:{'+' if con_signo else ''}{',' if miles else ''}.{decimales}f}"
+    """El formato de Python que se usaba en cada lugar antes de H2, con los separadores chilenos de la Fase H."""
+    return _cl(f"{valor:{'+' if con_signo else ''}{',' if miles else ''}.{decimales}f}")
 
 
 # ---------------------------------------------------------------------------
@@ -53,7 +59,7 @@ def test_cifra_solo_cambia_lo_que_se_lee_como_cero(decimales, con_signo, miles):
     for valor in BARRIDO:
         antes, ahora = _antes(valor, decimales, con_signo, miles), cifra(valor, decimales, con_signo, miles)
         if float(f"{abs(valor):.{decimales}f}") == 0:
-            assert ahora == f"{0.0:.{decimales}f}", (valor, ahora)            # «0», «0.0», «0.00»: sin signo
+            assert ahora == _cl(f"{0.0:.{decimales}f}"), (valor, ahora)            # «0», «0.0», «0.00»: sin signo
         else:
             assert ahora == antes, (valor, antes, ahora)                     # todo lo demás, idéntico
 
@@ -61,7 +67,7 @@ def test_cifra_solo_cambia_lo_que_se_lee_como_cero(decimales, con_signo, miles):
 def test_cifra_con_nan_e_infinito_escribe_lo_mismo_que_antes():
     for valor in (math.nan, math.inf, -math.inf):
         assert cifra(valor, 2, True) == _antes(valor, 2, True, True)
-    assert cifra(np.float64(-0.004), 2, True) == "0.00" and cifra(np.float32(1.5), 1) == "1.5"
+    assert cifra(np.float64(-0.004), 2, True) == "0,00" and cifra(np.float32(1.5), 1) == "1,5"
 
 
 def test_informe_base_num_es_la_misma_regla_y_conserva_el_guion_de_los_faltantes():
@@ -70,16 +76,16 @@ def test_informe_base_num_es_la_misma_regla_y_conserva_el_guion_de_los_faltantes
             for con_signo in (False, True):
                 assert ib.num(valor, decimales, con_signo) == cifra(valor, decimales, con_signo)
     assert ib.num(None) == "—" and ib.num(float("nan")) == "—" and ib.pct(None) == "—"
-    assert ib.pct(-0.004, 2, True) == "0.00%" and ib.pct(1.25, 2, True) == "+1.25%"
+    assert ib.pct(-0.004, 2, True) == "0,00%" and ib.pct(1.25, 2, True) == "+1,25%"
 
 
 def test_fmt_de_renta_fija_solo_cambia_los_ceros():
     for valor in BARRIDO:
         for decimales in (0, 1, 2):
-            antes = f"{valor:,.{decimales}f}"
-            esperado = f"{0.0:,.{decimales}f}" if float(f"{abs(valor):.{decimales}f}") == 0 else antes
+            antes = _cl(f"{valor:,.{decimales}f}")
+            esperado = _cl(f"{0.0:,.{decimales}f}") if float(f"{abs(valor):.{decimales}f}") == 0 else antes
             assert rfui._fmt(valor, decimales) == esperado
-    assert rfui._fmt(-0.001) + " pp" == "0.00 pp" and rfui._fmt(12345.678) == "12,345.68"
+    assert rfui._fmt(-0.001) + " pp" == "0,00 pp" and rfui._fmt(12345.678) == "12.345,68"
 
 
 # ---------------------------------------------------------------------------
@@ -102,28 +108,28 @@ def test_los_tooltips_no_muestran_ceros_con_signo(valor):
 
 
 def test_los_tooltips_conservan_las_cifras_distintas_de_cero():
-    assert "en el último mes +1.2% y en lo que va del año -3.4%" in grf.explicacion_retorno(1.234, -3.4)
-    assert "Resultado del último año = +6.1%" in gfx.explicacion_spot_y_total("el real", -2.0, 8.1, 6.1)
-    assert "Contra el S&amp;P 500 = -2.5 pp" in grv.explicacion_relativo(-2.5, 10.0)
-    assert "(+10.0% propio)" in grv.explicacion_relativo(-2.5, 10.0)
-    assert "Carry sobre riesgo = 0.71" in gfx.explicacion_riesgo_carry(14.2, -7.7, 0.71)
+    assert "en el último mes +1,2% y en lo que va del año -3,4%" in grf.explicacion_retorno(1.234, -3.4)
+    assert "Resultado del último año = +6,1%" in gfx.explicacion_spot_y_total("el real", -2.0, 8.1, 6.1)
+    assert "Contra el S&amp;P 500 = -2,5 pp" in grv.explicacion_relativo(-2.5, 10.0)
+    assert "(+10,0% propio)" in grv.explicacion_relativo(-2.5, 10.0)
+    assert "Carry sobre riesgo = 0,71" in gfx.explicacion_riesgo_carry(14.2, -7.7, 0.71)
 
 
 def test_mejor_y_peor_de_renta_variable_sin_ceros_con_signo():
     resumen = pd.DataFrame({"Retorno 1 año (%)": [0.04, -0.03, 5.2]}, index=["A", "B", "C"])
     texto = rvui._mejor_y_peor(resumen, "Retorno 1 año (%)", "En el último año")
-    assert "**C** (+5.2%)" in texto and "**B** (0.0%)" in texto
+    assert "**C** (+5,2%)" in texto and "**B** (0,0%)" in texto
 
 
 # ---------------------------------------------------------------------------
 # Beta (H4)
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("modulo,sujeto", [(grf, "este ETF"), (grv, "este ETF"), (gcm, "este commodity")])
-@pytest.mark.parametrize("beta,magnitud,mismo,contrario", [(1.2, "1.20", "mayor", "menor"), (0.35, "0.35", "mayor", "menor"),
-                                                           (-0.42, "0.42", "menor", "mayor"), (-1.5, "1.50", "menor", "mayor")])
+@pytest.mark.parametrize("beta,magnitud,mismo,contrario", [(1.2, "1,20", "mayor", "menor"), (0.35, "0,35", "mayor", "menor"),
+                                                           (-0.42, "0,42", "menor", "mayor"), (-1.5, "1,50", "menor", "mayor")])
 def test_la_beta_se_explica_como_sensibilidad_lineal_con_su_signo(modulo, sujeto, beta, magnitud, mismo, contrario):
     texto = modulo.explicacion_beta(beta)
-    assert f"Beta vs S&amp;P 500 = {beta:.2f}" in texto
+    assert f"Beta vs S&amp;P 500 = {fmt_cl(beta, '.2f')}" in texto
     assert "sensibilidad histórica estimada con una relación lineal; no tiene unidades" in texto
     assert (f"un rendimiento del S&amp;P 500 1 punto porcentual (pp) mayor se asocia con un rendimiento de {sujeto} unos "
             f"{magnitud} pp {mismo}; uno 1 pp menor, con un rendimiento unos {magnitud} pp {contrario}") in texto
@@ -148,7 +154,7 @@ def test_una_beta_negativa_nunca_se_lee_como_ausencia_de_relacion(modulo, beta):
 @pytest.mark.parametrize("beta", [0.0, 0.003, -0.004])
 def test_una_beta_cercana_a_cero_se_dice_asi_sin_signo_y_sin_sugerir_independencia(modulo, beta):
     texto = modulo.explicacion_beta(beta)
-    assert "Beta vs S&amp;P 500 = 0.00" in texto and "Aquí es cercana a cero" in texto
+    assert "Beta vs S&amp;P 500 = 0,00" in texto and "Aquí es cercana a cero" in texto
     assert "no implica bajo riesgo ni independencia" in texto and "no depende" not in texto
     assert not CERO_CON_SIGNO.search(_sin_html(texto))
 
@@ -175,5 +181,5 @@ def test_el_pdf_escribe_el_diferencial_de_tasas_cortas_en_pp():
     import informe_renta_fija as inf
     macro, precios = tc._mundo(tc.CHILE)
     texto = tc._texto_pdf(inf.generar(macro, precios, "Último mes"))
-    assert "un diferencial de +0.85 puntos porcentuales (pp) entre las tasas de corto plazo" in texto
-    assert "+0.85 puntos entre" not in texto
+    assert "un diferencial de +0,85 puntos porcentuales (pp) entre las tasas de corto plazo" in texto
+    assert "+0,85 puntos entre" not in texto

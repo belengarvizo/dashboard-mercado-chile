@@ -35,6 +35,7 @@ REGLAS COMUNES CON EL CAPM CHILENO (capm_chile.py): precios congelados fuera y e
     intervalos y solo si β > 0 y su IC 95 % excluye el cero. Las betas negativas NO se eliminan: se muestran.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import numpy as np
 import pandas as pd
@@ -125,15 +126,15 @@ def texto_beta(reg: base.Regresion | None) -> str:
     if reg is None:
         return "<b>Beta no disponible</b>: menos de 52 semanas con precio válido de la acción, de SPY y EFFR."
     signo = " Beta negativa: se muestra tal cual (puede ser económicamente válida)." if reg.beta < 0 else ""
-    return (f"<b>Beta MCO = {reg.beta:.2f}</b> (EE {reg.ee_beta:.2f}; IC 95 % {reg.ic_beta[0]:.2f} a {reg.ic_beta[1]:.2f}; "
-            f"R² {reg.r2:.2f}; n = {reg.n} semanas). Blume: {reg.beta_blume:.2f}.{signo}")
+    return (f"<b>Beta MCO = {fmt_cl(reg.beta, '.2f')}</b> (EE {fmt_cl(reg.ee_beta, '.2f')}; IC 95 % {fmt_cl(reg.ic_beta[0], '.2f')} a {fmt_cl(reg.ic_beta[1], '.2f')}; "
+            f"R² {fmt_cl(reg.r2, '.2f')}; n = {reg.n} semanas). Blume: {fmt_cl(reg.beta_blume, '.2f')}.{signo}")
 
 
 def texto_ke(ke_pct: float | None, dgs10: float | None, beta: float | None) -> str:
     if ke_pct is None or dgs10 is None or beta is None:
         return "<b>Ke no disponible</b>: falta la beta o el DGS10."
-    b = f"({beta:.2f})" if beta < 0 else f"{beta:.2f}"
-    return (f"<b>Ke CAPM USD = {ke_pct:.2f}%</b> = {dgs10:.2f}% + {b} × {ERP_MADURA:.2f}% (DGS10 del H.15 + β × prima "
+    b = f"({fmt_cl(beta, '.2f')})" if beta < 0 else f"{fmt_cl(beta, '.2f')}"
+    return (f"<b>Ke CAPM USD = {fmt_cl(ke_pct, '.2f')}%</b> = {fmt_cl(dgs10, '.2f')}% + {b} × {fmt_cl(ERP_MADURA, '.2f')}% (DGS10 del H.15 + β × prima "
             "madura de Damodaran, julio 2026).")
 
 
@@ -141,18 +142,18 @@ def texto_treynor(valor: float | None, motivo: str) -> str:
     if valor is None:
         return (f"<b>Treynor no interpretable</b> ({motivo}): con una beta así, dividir el exceso de retorno por la beta "
                 "no mide desempeño.")
-    return (f"<b>Treynor = {valor:+.2f}%</b><br>Exceso de retorno anual medio (mismas semanas que la beta, en USD, con "
+    return (f"<b>Treynor = {fmt_cl(valor, '+.2f')}%</b><br>Exceso de retorno anual medio (mismas semanas que la beta, en USD, con "
             "la EFFR realizada de cada semana) por unidad de riesgo no diversificable.")
 
 
 def nota_metodologica(tasa: dict | None, historica: tuple | None) -> str:
-    rf = (f"DGS10 (H.15) = **{tasa['dgs10']:.2f}%** al {tasa['fecha']:%d-%m-%Y} (fecha de observación; el H.15 lo publica "
+    rf = (f"DGS10 (H.15) = **{fmt_cl(tasa['dgs10'], '.2f')}%** al {tasa['fecha']:%d-%m-%Y} (fecha de observación; el H.15 lo publica "
           "el día hábil siguiente)" if tasa else "DGS10 no disponible")
     hist = (f"Rentabilidad histórica realizada de SPY entre el {historica[1]:%d-%m-%Y} y el {historica[2]:%d-%m-%Y}: "
-            f"{historica[0]:.2f}% anual. Es lo que pasó, no la prima esperada: no entra al Ke." if historica else "")
+            f"{fmt_cl(historica[0], '.2f')}% anual. Es lo que pasó, no la prima esperada: no entra al Ke." if historica else "")
     return (
         "**Nota metodológica — CAPM en dólares (H3-B2).** **Ke_USD = DGS10 + β × ERP madura.** "
-        f"{rf}, sin restar spread soberano. **ERP madura** = {ERP_MADURA:.2f}% ({base.DAMODARAN.version}). "
+        f"{rf}, sin restar spread soberano. **ERP madura** = {fmt_cl(ERP_MADURA, '.2f')}% ({base.DAMODARAN.version}). "
         "**β**: MCO de excesos de retorno semanales (2 años, mínimo 52 semanas) de la acción sobre **SPY** (proxy "
         "explícito del mercado de EE. UU., no el Dow Jones), ambos en USD; precios congelados excluidos, sin rellenar; "
         "las betas negativas se muestran. **Excesos**: EFFR REALIZADA de cada día corrido del intervalo, capitalizada; "
@@ -161,7 +162,7 @@ def nota_metodologica(tasa: dict | None, historica: tuple | None) -> str:
         "SUPUESTO explícito; la documentación de la Fed de Nueva York la describe para los promedios e índice SOFR, "
         "no como metodología oficial de capitalización de la EFFR. Es un cálculo ex post, no la tasa que se conocía "
         "al inicio. Errores estándar convencionales de MCO (no robustos). "
-        f"**Alternativa documentada, no usada**: (DGS10 − {SPREAD_EEUU_ALTERNATIVA:.2f}) + β × {ERP_EEUU_ALTERNATIVA:.2f}% "
+        f"**Alternativa documentada, no usada**: (DGS10 − {fmt_cl(SPREAD_EEUU_ALTERNATIVA, '.2f')}) + β × {fmt_cl(ERP_EEUU_ALTERNATIVA, '.2f')}% "
         "(tasa ajustada por el spread de EE. UU. y su prima propia, de la misma versión); difiere en β × 0,22 − 0,22 pp. "
         f"{hist} Sharpe no cambia (EFFR vigente). " + base.atribucion_damodaran()
     )

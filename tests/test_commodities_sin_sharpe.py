@@ -77,4 +77,4 @@ def test_el_tooltip_trae_las_demas_explicaciones():
 
 
 def test_la_funcion_del_glosario_se_conserva():
-    assert "Sharpe = 0.50" in gcm.explicacion_sharpe(0.5, 4.0)
+    assert "Sharpe = 0,50" in gcm.explicacion_sharpe(0.5, 4.0)

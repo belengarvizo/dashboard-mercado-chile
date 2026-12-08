@@ -75,23 +75,23 @@ def test_las_explicaciones_sin_dato_lo_dicen_en_vez_de_inventar():
         g.explicacion_correlacion(None), g.explicacion_sharpe(None, 4.0), g.explicacion_retorno(None, None),
     ):
         assert "no disponible" in texto
-        assert not re.search(r"\d\.\d", texto), texto  # ningún número inventado
+        assert not re.search(r"\d[.,]\d", texto), texto  # ningún número inventado
 
 
 def test_el_retorno_aclara_que_un_futuro_no_tiene_dividendos():
     t = g.explicacion_retorno(2.5, -10.0)
-    assert "+2.5%" in t and "-10.0%" in t
+    assert "+2,5%" in t and "-10,0%" in t
     assert "no hay dividendos" in t.lower()
 
 
 def test_volatilidad_y_caida_traen_su_numero_y_su_nivel():
-    assert "40.0%" in g.explicacion_volatilidad(40.0) and "alta" in g.explicacion_volatilidad(40.0)
+    assert "40,0%" in g.explicacion_volatilidad(40.0) and "alta" in g.explicacion_volatilidad(40.0)
     assert "moderada" in g.explicacion_volatilidad(25.0) and "baja" in g.explicacion_volatilidad(10.0)
-    assert "-18.3%" in g.explicacion_caida_maxima(-18.3) and "18.3%" in g.explicacion_caida_maxima(-18.3)
+    assert "-18,3%" in g.explicacion_caida_maxima(-18.3) and "18,3%" in g.explicacion_caida_maxima(-18.3)
 
 
 def test_la_lectura_del_beta_cambia_segun_su_nivel():
-    assert "0.69" in g.explicacion_beta(0.69) and "junto con la bolsa" in g.explicacion_beta(0.69)
+    assert "0,69" in g.explicacion_beta(0.69) and "junto con la bolsa" in g.explicacion_beta(0.69)
     assert "baja o cercana a cero" in g.explicacion_beta(0.0)                         # H4: sin «casi no depende»
     assert "dirección contraria a la bolsa" in g.explicacion_beta(-0.48) and "no lo garantiza" in g.explicacion_beta(-0.48)
 
@@ -105,9 +105,9 @@ def test_la_correlacion_cambia_de_lectura_segun_su_nivel():
 
 def test_sharpe_trae_su_numero_la_tasa_libre_y_la_lectura():
     s = g.explicacion_sharpe(1.19, 3.88)
-    assert "1.19" in s and "3.88%" in s and "buena" in s
+    assert "1,19" in s and "3,88%" in s and "buena" in s
     assert "moderada" in g.explicacion_sharpe(0.3, 3.88) and "mala" in g.explicacion_sharpe(-0.2, 3.88)
-    assert "3.88" not in g.explicacion_sharpe(0.3, None)
+    assert "3,88" not in g.explicacion_sharpe(0.3, None)
 
 
 def test_ningun_texto_lleva_signo_de_dolar_que_streamlit_toma_como_formula():

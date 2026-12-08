@@ -8,6 +8,7 @@ son futuros, no ETFs, así que no hay dividendos que sumar al retorno ni "compos
 Las funciones devuelven HTML corto (<b>, <br>); glosario.tooltip_html los pone dentro del tooltip. Si falta el dato,
 el texto lo dice en vez de inventar.
 """
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 from catalogo_commodities import COMMODITIES, nombre_de
 from formato_numerico import cifra
 from glosario_renta_fija import lectura_de_beta
@@ -45,7 +46,7 @@ def explicacion_volatilidad(volatilidad: float | None) -> str:
     else:
         nivel = "baja"
     return (
-        f"<b>Volatilidad = {volatilidad:.1f}%</b><br>"
+        f"<b>Volatilidad = {fmt_cl(volatilidad, '.1f')}%</b><br>"
         f"Cuánto saltó el precio en el último año (anualizado): aquí es {nivel}. Los agrícolas y el gas natural suelen moverse más que "
         "los metales preciosos, porque dependen del clima de una cosecha o de una temporada."
     )
@@ -55,9 +56,9 @@ def explicacion_caida_maxima(caida: float | None) -> str:
     if caida is None:
         return "Caída máxima no disponible todavía."
     return (
-        f"<b>Caída máxima = {caida:.1f}%</b><br>"
+        f"<b>Caída máxima = {fmt_cl(caida, '.1f')}%</b><br>"
         f"La peor baja desde un máximo previo dentro del último año: quien hubiera comprado en el punto más alto y visto el punto "
-        f"más bajo habría tenido una pérdida de {abs(caida):.1f}%."
+        f"más bajo habría tenido una pérdida de {fmt_cl(abs(caida), '.1f')}%."
     )
 
 
@@ -89,7 +90,7 @@ def explicacion_correlacion(correlacion: float | None) -> str:
     else:
         lectura = "tiende a moverse al revés de la bolsa"
     return (
-        f"<b>Correlación con el S&amp;P 500 = {correlacion:.2f}</b><br>"
+        f"<b>Correlación con el S&amp;P 500 = {fmt_cl(correlacion, '.2f')}</b><br>"
         f"Va de -1 (siempre al revés) a +1 (siempre igual). Aquí {lectura}."
     )
 
@@ -104,9 +105,9 @@ def explicacion_sharpe(sharpe: float | None, tasa_libre_de_riesgo: float | None)
     else:
         lectura = "mala: no compensó el riesgo, rindió menos que la tasa libre de riesgo"
     # H1: la tasa efectiva de fondos federales de EE. UU. es una referencia aproximada de tasa libre de riesgo, no una universal.
-    base = (f" (la tasa efectiva de fondos federales de EE. UU., {tasa_libre_de_riesgo:.2f}%, usada como referencia aproximada)"
+    base = (f" (la tasa efectiva de fondos federales de EE. UU., {fmt_cl(tasa_libre_de_riesgo, '.2f')}%, usada como referencia aproximada)"
             if tasa_libre_de_riesgo is not None else "")
     return (
-        f"<b>Sharpe = {sharpe:.2f}</b><br>"
+        f"<b>Sharpe = {fmt_cl(sharpe, '.2f')}</b><br>"
         f"Retorno extra del último año sobre la tasa libre de riesgo{base}, por cada unidad de volatilidad. Aquí la relación es {lectura}."
     )

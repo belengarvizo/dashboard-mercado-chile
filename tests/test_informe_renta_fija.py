@@ -182,7 +182,7 @@ def test_la_frase_del_cupon_solo_aparece_cuando_los_datos_la_sostienen():
     creible = etfs.copy()
     creible["Resto (%)"] = 4.0
     frase = inf._frase_del_resto(creible, 365)
-    assert frase is not None and "4.00%" in frase and "cupón" in frase
+    assert frase is not None and "4,00%" in frase and "cupón" in frase
 
 
 # ---------------------------------------------------------------------------
@@ -264,7 +264,7 @@ def test_el_informe_trae_sus_seis_secciones_y_la_explicacion_de_cada_una(datos_r
     texto = _texto(inf.generar(macro, precios, "Último año"))
     secciones = ["RESUMEN", "1. QUÉ PASÓ", "2. SENSIBILIDAD A TASAS Y ATRIBUCIÓN DE RETORNOS", "3. EL OTRO MOTOR: EL RIESGO DE CRÉDITO",
                  "4. CHILE: PESOS, UF Y POLÍTICA MONETARIA", "5. QUÉ PASARÍA SI LAS TASAS SE MUEVEN", "6. QUÉ NO DICE ESTE INFORME"]
-    posiciones = [texto.find(s) for s in secciones]
+    posiciones = [texto.upper().find(s) for s in secciones]   # Fase H: títulos en tipo oración
     assert all(p >= 0 for p in posiciones), [s for s, p in zip(secciones, posiciones) if p < 0]
     assert posiciones == sorted(posiciones), "las secciones no van en orden"
     # el molde didáctico: cada error frecuente nombrado y corregido
@@ -287,9 +287,9 @@ def test_la_sensibilidad_es_simetrica_y_proporcional_a_la_duracion(datos_reales)
     etfs = inf.calcular(macro, precios, 365, "Último año")["etfs"]
     tabla = inf._tabla_sensibilidad(etfs).set_index("ETF")
     for ticker in tabla.index:
-        sube = float(tabla.loc[ticker, "+1.0 pp"].rstrip("%"))
-        baja = float(tabla.loc[ticker, "-1.0 pp"].rstrip("%"))
-        media = float(tabla.loc[ticker, "+0.5 pp"].rstrip("%"))
+        sube = float(tabla.loc[ticker, "+1,0 pp"].rstrip("%"))
+        baja = float(tabla.loc[ticker, "-1,0 pp"].rstrip("%"))
+        media = float(tabla.loc[ticker, "+0,5 pp"].rstrip("%"))
         assert sube == pytest.approx(-baja, abs=0.05), ticker
         assert sube == pytest.approx(2 * media, abs=0.16), ticker  # las cifras del cuadro van redondeadas a un decimal
         # cota exacta del redondeo: el cambio va a 1 decimal (±0.05) y la sensibilidad a 2 (±0.005)
@@ -303,7 +303,7 @@ def test_sin_datos_el_informe_lo_dice_en_vez_de_mostrar_cifras_de_ejemplo():
     assert pdf.startswith(b"%PDF")
     texto = _texto(pdf)
     assert "No se muestran cifras de ejemplo" in texto
-    assert not re.search(r"\d+\.\d+%", texto), "apareció un porcentaje sin datos en la base"
+    assert not re.search(r"\d+[.,]\d+%", texto), "apareció un porcentaje sin datos en la base"
 
 
 # ---------------------------------------------------------------------------
@@ -320,8 +320,8 @@ def test_el_markdown_del_pdf_convierte_negrita_cursiva_y_escapa_el_html():
 def test_los_numeros_sin_dato_salen_como_guion_y_nunca_como_cero():
     for vacio in (None, np.nan, pd.NA):
         assert ib.num(vacio) == "—" and ib.pct(vacio) == "—" and ib.fecha(vacio) == "—"
-    assert ib.num(0) == "0.00" and ib.pct(0) == "0.00%"
-    assert ib.num(1234.5, 1) == "1,234.5" and ib.pct(-2.5, 1, True) == "-2.5%" and ib.pct(2.5, 1, True) == "+2.5%"
+    assert ib.num(0) == "0,00" and ib.pct(0) == "0,00%"
+    assert ib.num(1234.5, 1) == "1.234,5" and ib.pct(-2.5, 1, True) == "-2,5%" and ib.pct(2.5, 1, True) == "+2,5%"
 
 
 def test_una_nota_no_se_parte_entre_paginas_pero_no_se_anida_dentro_de_otro_bloque():

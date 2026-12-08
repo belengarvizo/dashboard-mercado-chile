@@ -14,6 +14,7 @@ CARTERAS. Solo acciones y ETF de una misma moneda: los índices no se compran, y
 no tienen un retorno de inversión comparable (decisión H1-b1 sobre commodities).
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import numpy as np
 import pandas as pd
@@ -195,7 +196,7 @@ def panorama(cargadores: dict) -> None:
     else:
         a_corr, b_corr = r, rb
     corr = rv.correlacion_contra(a_corr, b_corr)
-    pct = f"{confianza * 100:.0f} %"
+    pct = f"{fmt_cl(confianza * 100, '.0f')} %"
     vol_movil = (r.rolling(60).std() * np.sqrt(252) * 100).dropna()
     var_movil = (-r.rolling(250).quantile(1 - confianza) * 100).dropna()
     ventana = 26 if con_divisa else 60
@@ -240,7 +241,7 @@ def _lecturas(a: dict, a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, b: dic
     t1, t2 = st.columns(2, gap="medium")
     with t1, st.container(border=True):
         p._titulo_panel("Riesgo de mercado")
-        st.markdown(f"En un día «malo» de los que ocurren con probabilidad cercana a {100 - confianza * 100:.0f} %, la pérdida del período fue de **{_n(vh)} % o más** "
+        st.markdown(f"En un día «malo» de los que ocurren con probabilidad cercana a {fmt_cl(100 - confianza * 100, '.0f')} %, la pérdida del período fue de **{_n(vh)} % o más** "
                     f"({excesos} de {len(r)} días). El VaR **no** dice cuánto se pierde más allá de ese umbral.")
         st.markdown(f"El VaR paramétrico, que supone normalidad, da {_n(vp)} %: "
                     + ("**menor** que el histórico, señal de que la normal se queda corta en este umbral." if vp < vh - .05 else
@@ -273,7 +274,7 @@ def _lecturas(a: dict, a_corr, b_corr, r, e, vh, vp, dd, corr, confianza, b: dic
                     + ("en su máximo del período." if actual > -.05 else f"{_n(abs(actual), 1)} % bajo su máximo del período."))
         if len(vol_movil) > 1:
             pc = float((vol_movil <= vol_movil.iloc[-1]).mean() * 100)
-            st.markdown(f"La volatilidad reciente está en el percentil {pc:.0f} del período: "
+            st.markdown(f"La volatilidad reciente está en el percentil {fmt_cl(pc, '.0f')} del período: "
                         + ("riesgo elevado frente a su propia historia." if pc >= 80 else "riesgo contenido frente a su propia historia." if pc <= 20 else "en un rango habitual."))
     with st.expander("Metodología y limitaciones"):
         st.markdown("- **Volatilidad**: desviación estándar de los retornos diarios × √252.\n- **VaR histórico**: percentil de los retornos observados; "
@@ -412,7 +413,7 @@ def _bloque_cartera(cargadores: dict, cat: dict, usables: list[str], inicio, fin
     tasa = d.number_input(f"Tasa libre de riesgo (% anual, {moneda})", value=round(float(serie_tasa.iloc[-1]), 2), step=0.05, key=f"fri_cart_tasa_{moneda}") / 100
     d.caption(f"Predeterminada: {rotulo}, {p._fecha(serie_tasa.index[-1])}.")
     if limite is not None and limite * r.shape[1] < 1 - 1e-9:
-        st.error(f"Con un máximo de {limite * 100:.0f} % por activo y {r.shape[1]} activos no se puede llegar a 100 %. Sube el límite o agrega activos.")
+        st.error(f"Con un máximo de {fmt_cl(limite * 100, '.0f')} % por activo y {r.shape[1]} activos no se puede llegar a 100 %. Sube el límite o agrega activos.")
         return
     res = _frontera(r, tasa, corta, limite, ingenua)
     if res is None:

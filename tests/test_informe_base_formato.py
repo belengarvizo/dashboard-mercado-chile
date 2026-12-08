@@ -15,6 +15,11 @@ sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 import informe_base as ib  # noqa: E402
 
 
+def _cl(texto: str) -> str:
+    """Fase H: formato chileno (coma decimal, punto de miles). Mismas cifras, mismos signos; solo cambian los separadores."""
+    return texto.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
 @pytest.mark.parametrize("valor,decimales,con_signo,esperado", [
     # ceros a la precisión mostrada: sin signo, nunca «-0.00» ni «+0.00»
     (-0.0009, 2, True, "0.00"), (-0.0009, 2, False, "0.00"), (0.0004, 2, True, "0.00"),
@@ -26,7 +31,7 @@ import informe_base as ib  # noqa: E402
     (2.4315, 2, False, "2.43"), (-1.555, 1, True, "-1.6"), (12345.678, 2, True, "+12,345.68"), (-3.0, 2, False, "-3.00"),
 ])
 def test_num(valor, decimales, con_signo, esperado):
-    assert ib.num(valor, decimales, con_signo) == esperado
+    assert ib.num(valor, decimales, con_signo) == _cl(esperado)
 
 
 @pytest.mark.parametrize("valor", [None, float("nan"), np.nan, pd.NA])
@@ -35,7 +40,7 @@ def test_sin_dato_sigue_siendo_raya(valor):
 
 
 def test_pct_hereda_la_regla_y_agrega_el_simbolo():
-    assert ib.pct(-0.0009, 2, True) == "0.00%" and ib.pct(-0.012, 2, True) == "-0.01%" and ib.pct(4.0, 1) == "4.0%"
+    assert ib.pct(-0.0009, 2, True) == "0,00%" and ib.pct(-0.012, 2, True) == "-0,01%" and ib.pct(4.0, 1) == "4,0%"
 
 
 @pytest.mark.parametrize("valor", np.linspace(-0.02, 0.02, 401))
@@ -44,9 +49,9 @@ def test_la_regla_coincide_con_lo_que_se_ve(valor):
     sin_regla = f"{valor:+,.2f}"
     texto = ib.num(valor, 2, True)
     if float(sin_regla) == 0:
-        assert texto == "0.00"
+        assert texto == "0,00"
     else:
-        assert texto == sin_regla
+        assert texto == _cl(sin_regla)
 
 
 def test_el_valor_no_se_modifica():

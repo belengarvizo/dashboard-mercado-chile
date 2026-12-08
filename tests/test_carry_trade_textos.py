@@ -12,6 +12,7 @@ QUÉ SE PRUEBA
       una relación descriptiva, sin umbrales ni juicios.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import base64
 import os
@@ -66,8 +67,8 @@ def test_renta_fija_rotula_la_tasa_efectiva_y_conserva_el_diferencial():
     at = AppTest.from_function(_app_renta_fija, args=(_macro_renta_fija(4.75, 3.90, FECHAS[-3]),), default_timeout=60)
     at.run()
     assert not at.exception, at.exception
-    assert _metrica(at, "Tasa efectiva de fondos federales de EE. UU.").value == "3.90%"   # H1: rótulo
-    assert _metrica(at, "Diferencial TPM Chile − fondos federales (pp)").value == f"{4.75 - 3.90:,.2f} pp"
+    assert _metrica(at, "Tasa efectiva de fondos federales de EE. UU.").value == "3,90%"   # H1: rótulo
+    assert _metrica(at, "Diferencial TPM Chile − fondos federales (pp)").value == f"{fmt_cl(4.75 - 3.90, ',.2f')} pp"
     etiquetas = [m.label for m in at.metric]
     assert "Tasa de política de EEUU (Fed funds)" not in etiquetas
     assert "Diferencial de política monetaria (Chile − EEUU)" not in etiquetas
@@ -122,7 +123,7 @@ def _abrir_fx(paso, **tasas) -> AppTest:
 def test_fx_la_nota_del_grafico_no_presenta_el_diferencial_como_ganancia_y_el_grafico_no_cambia():
     at = _abrir_fx(fxui.PASOS[3])
     nota = next(x.value for x in at.caption if x.value.startswith("Hoy la TPM de Chile"))
-    assert "(4.75%) está 0.75 puntos porcentuales sobre la tasa efectiva de fondos federales (4.00%)" in nota
+    assert "(4,75%) está 0,75 puntos porcentuales sobre la tasa efectiva de fondos federales (4,00%)" in nota
     for idea in ("tasas de referencia, no una ganancia", "tasas de mercado", "paga costos", "asume el tipo de cambio"):
         assert idea in nota, idea
     for expresion in GANANCIAS_AUTOMATICAS:
@@ -155,13 +156,13 @@ def test_fx_la_introduccion_distingue_el_mecanismo_de_la_rentabilidad_y_explica_
 # ---------------------------------------------------------------------------
 # Glosario de FX
 # ---------------------------------------------------------------------------
-@pytest.mark.parametrize("tasa,diferencial,cifra", [(13.94, 10.06, "+10.06"), (1.04, -2.84, "-2.84"), (3.88, 0.0, "0.00"),
-                                                    (3.88, -0.001, "0.00")])
+@pytest.mark.parametrize("tasa,diferencial,cifra", [(13.94, 10.06, "+10,06"), (1.04, -2.84, "-2,84"), (3.88, 0.0, "0,00"),
+                                                    (3.88, -0.001, "0,00")])
 def test_el_diferencial_del_glosario_nunca_es_una_ganancia_automatica(tasa, diferencial, cifra):
     texto = gl.explicacion_diferencial("el euro", tasa, 3.88, diferencial)
     assert f"Diferencial de tasas = {cifra} pp al año" in texto and "Tasas de referencia" in texto
     assert not re.search(r"\b(gana|pierde)\b", texto)
-    if cifra == "0.00":
+    if cifra == "0,00":
         assert "prácticamente no hay diferencial" in texto and "a favor" not in texto
     else:
         # positivo y negativo: no es una ganancia, porque intervienen las tasas efectivas, los costos y el tipo de cambio
@@ -176,9 +177,9 @@ def test_el_diferencial_del_glosario_nunca_es_una_ganancia_automatica(tasa, dife
 @pytest.mark.parametrize("valor", [0.1, 0.49, 0.5, 0.71, 2.3, -0.6])
 def test_el_carry_sobre_riesgo_se_explica_igual_sin_importar_su_valor(valor):
     texto = gl.explicacion_riesgo_carry(10.0, -5.0, valor)
-    assert f"Carry sobre riesgo = {valor:.2f}" in texto
-    explicacion = texto.split(f"Carry sobre riesgo = {valor:.2f}</b>")[1]
-    assert explicacion == gl.explicacion_riesgo_carry(10.0, -5.0, 1.0).split("Carry sobre riesgo = 1.00</b>")[1]  # sin umbrales
+    assert f"Carry sobre riesgo = {fmt_cl(valor, '.2f')}" in texto
+    explicacion = texto.split(f"Carry sobre riesgo = {fmt_cl(valor, '.2f')}</b>")[1]
+    assert explicacion == gl.explicacion_riesgo_carry(10.0, -5.0, 1.0).split("Carry sobre riesgo = 1,00</b>")[1]  # sin umbrales
     for idea in ("diferencial de tasas de referencia dividido por la volatilidad anualizada", "Es descriptivo",
                  "no es una rentabilidad ajustada por riesgo", "recomendación de inversión"):
         assert idea in texto, idea

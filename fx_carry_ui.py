@@ -27,6 +27,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import numpy as np
 import pandas as pd
@@ -207,7 +208,7 @@ def _paso_mercado(precios: pd.DataFrame) -> None:
         "**Lo que esta tabla no muestra, a propósito:** la correlación de una divisa con la bolsa o con el índice dólar. Las barras diarias de "
         "divisas de Yahoo llevan otra convención de fecha que las acciones y el índice (en 50% a 90% de ellas el cierre es idéntico a la "
         "apertura del mismo día, y cada fila corresponde a la rueda anterior de las otras series): al compararlas el mismo día, EUR/USD contra "
-        "el índice dólar da -0.09 y, con un día de desfase, -0.88. Correlacionarlas sin corregir saldría cerca de cero y se leería "
+        "el índice dólar da -0,09 y, con un día de desfase, -0,88. Correlacionarlas sin corregir saldría cerca de cero y se leería "
         "como «no tienen relación», lo que es falso; y corregirlas desplazando una serie sería suponer. Entre divisas sí se compara: "
         "todas tienen la misma fuente y la misma convención."
     )
@@ -445,7 +446,7 @@ def _paso_estrategia(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if cartera and cartera.get("peor_mes") is not None:
         st.markdown(
             f"El peor mes de la **cartera** fue **{cifra(cartera['peor_mes'], 1, True, False)}%** (21 ruedas terminadas el {rfui._fecha(cartera['fecha_peor_mes'])}), "
-            f"y su peor caída desde un máximo fue de **{abs(cartera['caida_maxima']):.1f}%**."
+            f"y su peor caída desde un máximo fue de **{fmt_cl(abs(cartera['caida_maxima']), '.1f')}%**."
         )
 
     st.subheader("Cómo creció cada estrategia")
@@ -501,7 +502,7 @@ def _paso_chile(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     c2.metric("Cobre (USD por libra)", f"{rfui._fmt(cobre.iloc[-1], 2)}")
     c2.caption(f"Al {rfui._fecha(cobre.index[-1])} · Banco Central")
     if len(movil):
-        c3.metric("Correlación dólar-cobre, último año", f"{movil.iloc[-1]:.2f}")
+        c3.metric("Correlación dólar-cobre, último año", f"{fmt_cl(movil.iloc[-1], '.2f')}")
         c3.caption("De los retornos diarios, ventana de 250 ruedas")
     conjunto = rfui._recortar_ventana(pd.concat([dolar, cobre], axis=1, join="inner", keys=["dolar", "cobre"]).dropna(), dias)
     if len(conjunto) >= 2:
@@ -521,7 +522,7 @@ def _paso_chile(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         fuerza = "débil" if abs(actual) < 0.2 else "moderada" if abs(actual) < 0.5 else "fuerte"
         sentido = "negativa (cuando el cobre sube, el dólar tiende a bajar)" if actual < 0 else "positiva (cuando el cobre sube, el dólar tiende a subir)"
         st.caption(
-            f"La correlación del último año es **{actual:.2f}**: una relación **{fuerza}** y {sentido} en los retornos diarios. "
+            f"La correlación del último año es **{fmt_cl(actual, '.2f')}**: una relación **{fuerza}** y {sentido} en los retornos diarios. "
             "Una correlación diaria baja no descarta que los dos se muevan juntos en tendencias más largas, y no prueba que uno cause al otro; "
             "cambia con el momento del mercado."
         )
@@ -544,9 +545,9 @@ def _paso_chile(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         if len(diferencial.dropna()):
             actual = diferencial.dropna().iloc[-1]
             posicion = ("igual a" if round(actual, 2) == 0 else
-                        f"{abs(actual):.2f} puntos porcentuales {'sobre' if actual > 0 else 'bajo'}")
+                        f"{fmt_cl(abs(actual), '.2f')} puntos porcentuales {'sobre' if actual > 0 else 'bajo'}")
             st.caption(
-                f"Hoy la TPM de Chile ({tpm.iloc[-1]:.2f}%) está {posicion} la tasa efectiva de fondos federales ({fed.iloc[-1]:.2f}%). "
+                f"Hoy la TPM de Chile ({fmt_cl(tpm.iloc[-1], '.2f')}%) está {posicion} la tasa efectiva de fondos federales ({fmt_cl(fed.iloc[-1], '.2f')}%). "
                 "Es un diferencial entre tasas de referencia, no una ganancia: quien compra pesos financiándose en dólares opera a tasas "
                 "de mercado, paga costos y asume el tipo de cambio, que puede compensar o superar ese diferencial."
             )
@@ -558,8 +559,8 @@ def _paso_chile(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
             ultima = comun[-1]
             diferencia = (yahoo.loc[ultima] / dolar.loc[ultima] - 1) * 100
             st.caption(
-                f"Comprobación de datos: el último día en común ({rfui._fecha(ultima)}), el USD/CLP de Yahoo ({yahoo.loc[ultima]:,.2f}) y el dólar "
-                f"observado del Banco Central ({dolar.loc[ultima]:,.2f}) difieren {cifra(diferencia, 2, True, False)}%. No son iguales porque son datos distintos: "
+                f"Comprobación de datos: el último día en común ({rfui._fecha(ultima)}), el USD/CLP de Yahoo ({fmt_cl(yahoo.loc[ultima], ',.2f')}) y el dólar "
+                f"observado del Banco Central ({fmt_cl(dolar.loc[ultima], ',.2f')}) difieren {cifra(diferencia, 2, True, False)}%. No son iguales porque son datos distintos: "
                 "el observado es un promedio del día en Chile y el de Yahoo trae su propia convención de fecha (ver el aviso del paso 1)."
             )
 

@@ -9,6 +9,7 @@ clasificación estadística formal.
 Las funciones devuelven HTML corto (<b>, <br>); glosario.tooltip_html los pone dentro del tooltip. Si falta el dato, el
 texto lo dice en vez de inventar.
 """
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 from catalogo_fx import MONEDAS_CARRY, PARES_FX
 import formato_numerico
 from formato_numerico import cifra
@@ -51,7 +52,7 @@ def explicacion_volatilidad(volatilidad: float | None) -> str:
     else:
         nivel = "baja"
     return (
-        f"<b>Volatilidad = {volatilidad:.1f}%</b><br>"
+        f"<b>Volatilidad = {fmt_cl(volatilidad, '.1f')}%</b><br>"
         f"Cuánto saltó el tipo de cambio en el último año (anualizado): aquí es {nivel}. No dice si va a subir o bajar, "
         "solo cuánto puede moverse."
     )
@@ -61,8 +62,8 @@ def explicacion_rango(rango: float | None) -> str:
     if rango is None:
         return "Rango del año no disponible todavía."
     return (
-        f"<b>Rango del año = {rango:.1f}%</b><br>"
-        f"Entre el precio más bajo y el más alto del último año hubo una diferencia de {rango:.1f}%. "
+        f"<b>Rango del año = {fmt_cl(rango, '.1f')}%</b><br>"
+        f"Entre el precio más bajo y el más alto del último año hubo una diferencia de {fmt_cl(rango, '.1f')}%. "
         "Sirve para ver cuánto se ha movido el tipo de cambio sin importar hacia qué lado."
     )
 
@@ -77,7 +78,7 @@ def explicacion_correlacion_referencia(correlacion: float | None, etiqueta: str,
     if correlacion is None:
         return "Correlación no disponible todavía."
     if etiqueta == etiqueta_referencia:
-        return f"<b>Correlación = {correlacion:.2f}</b><br>Es el par contra sí mismo: por definición vale 1."
+        return f"<b>Correlación = {fmt_cl(correlacion, '.2f')}</b><br>Es el par contra sí mismo: por definición vale 1."
     if correlacion >= 0.5:
         lectura = f"tiende a subir cuando {etiqueta_referencia} sube (y a bajar cuando baja)"
     elif correlacion <= -0.5:
@@ -85,7 +86,7 @@ def explicacion_correlacion_referencia(correlacion: float | None, etiqueta: str,
     else:
         lectura = f"se mueve bastante por su cuenta respecto de {etiqueta_referencia}"
     return (
-        f"<b>Correlación con {etiqueta_referencia} = {correlacion:.2f}</b><br>"
+        f"<b>Correlación con {etiqueta_referencia} = {fmt_cl(correlacion, '.2f')}</b><br>"
         f"Va de -1 (siempre al revés) a +1 (siempre igual), con los retornos diarios del último año. {etiqueta} {lectura}. "
         "Ojo con el signo: los pares que empiezan con USD y los que terminan en USD se mueven en sentido contrario cuando es el dólar el que cambia."
     )
@@ -102,7 +103,7 @@ def explicacion_moneda(codigo: str, tasa: float | None, fecha: str | None) -> st
         return f"<b>{datos['nombre']}</b><br>No hay una tasa vigente en la base para esta moneda."
     return (
         f"<b>{datos['nombre']} ({codigo})</b><br>"
-        f"La tasa que se usa es la {datos['tasa']}: {tasa:.2f}%" + (f" (dato de {fecha})" if fecha else "") + "."
+        f"La tasa que se usa es la {datos['tasa']}: {fmt_cl(tasa, '.2f')}%" + (f" (dato de {fecha})" if fecha else "") + "."
     )
 
 
@@ -119,23 +120,23 @@ def explicacion_diferencial(nombre: str, tasa_moneda: float | None, tasa_usd: fl
     # Breve: la explicación completa (tasas accesibles, cobertura con forwards) está en la introducción del paso.
     # H3-06: las dos tasas son las del diferencial, vigentes en la fecha de referencia; si una observación es de otro día, se dice.
     vigentes = f" vigentes al {fecha_referencia}" if fecha_referencia else ""
-    tasas = (f"Tasas de referencia{vigentes}: {tasa_moneda:.2f}% para {nombre}{_dato_del(fecha_moneda, fecha_referencia)} "
-             f"y {tasa_usd:.2f}% para el dólar{_dato_del(fecha_usd, fecha_referencia)}")
+    tasas = (f"Tasas de referencia{vigentes}: {fmt_cl(tasa_moneda, '.2f')}% para {nombre}{_dato_del(fecha_moneda, fecha_referencia)} "
+             f"y {fmt_cl(tasa_usd, '.2f')}% para el dólar{_dato_del(fecha_usd, fecha_referencia)}")
     # Las tasas se muestran redondeadas: si su resta no da exactamente el diferencial mostrado, se aclara.
-    resta_visible = float(f"{tasa_moneda:.2f}") - float(f"{tasa_usd:.2f}")
-    redondeo = (" (la resta de las tasas redondeadas difiere en 0.01 por redondeo)"
+    resta_visible = float(f"{tasa_moneda:.2f}") - float(f"{tasa_usd:.2f}")   # cálculo (no presentación): formato de Python
+    redondeo = (" (la resta de las tasas redondeadas difiere en 0,01 por redondeo)"
                 if formato_numerico.cifra(resta_visible, 2) != formato_numerico.cifra(diferencial, 2) else "")
     tasas += redondeo
     a_favor_de = f"del {nombre[3:]}" if nombre.startswith("el ") else f"de {nombre}"
     depende = "el resultado depende de las tasas efectivas, los costos y el tipo de cambio."
     if round(diferencial, 2) == 0:
-        cifra = "0.00"
+        cifra = "0,00"
         lectura = f"{tasas}; prácticamente no hay diferencial."
     elif diferencial > 0:
-        cifra = f"{diferencial:+.2f}"
+        cifra = f"{fmt_cl(diferencial, '+.2f')}"
         lectura = f"{tasas}; a favor {a_favor_de}. No es una ganancia realizable: {depende}"
     else:
-        cifra = f"{diferencial:+.2f}"
+        cifra = f"{fmt_cl(diferencial, '+.2f')}"
         lectura = f"{tasas}; a favor del dólar. No hace rentable por sí solo la operación inversa: {depende}"
     return f"<b>Diferencial de tasas = {cifra} pp al año</b><br>{lectura}"
 
@@ -161,8 +162,8 @@ def explicacion_riesgo_carry(volatilidad_spot: float | None, caida_maxima: float
     if volatilidad_spot is None or caida_maxima is None:
         return "Riesgo del carry no disponible todavía."
     texto = (
-        f"<b>Riesgo</b><br>El tipo de cambio de esta moneda tuvo una volatilidad de {volatilidad_spot:.1f}% en el último año. "
-        f"La peor caída de la posición desde un máximo previo fue de {abs(caida_maxima):.1f}%."
+        f"<b>Riesgo</b><br>El tipo de cambio de esta moneda tuvo una volatilidad de {fmt_cl(volatilidad_spot, '.1f')}% en el último año. "
+        f"La peor caída de la posición desde un máximo previo fue de {fmt_cl(abs(caida_maxima), '.1f')}%."
     )
     if carry_sobre_riesgo is not None:
         # I-6d: relación descriptiva, sin umbrales ni juicios («paga razonablemente», «se cobra poco»).
@@ -185,11 +186,11 @@ def explicacion_estrategia(nombre: str, lado_hoy: str | None, estadisticas: dict
         texto += "Hoy la estrategia está corta en esta moneda: su tasa es menor que la de EEUU, así que se financia en ella y compra dólares.<br>"
     texto += (
         f"En el período ({estadisticas['dias']} ruedas) ganó {cifra(estadisticas['anualizado'], 1, True, False)}% al año con una volatilidad de "
-        f"{estadisticas['volatilidad']:.1f}%. Su peor caída desde un máximo fue de {abs(estadisticas['caida_maxima']):.1f}%."
+        f"{fmt_cl(estadisticas['volatilidad'], '.1f')}%. Su peor caída desde un máximo fue de {fmt_cl(abs(estadisticas['caida_maxima']), '.1f')}%."
     )
     if estadisticas.get("peor_mes") is not None and estadisticas.get("fecha_peor_mes") is not None:
         texto += (
             f"<br><b>Peor mes:</b> {cifra(estadisticas['peor_mes'], 1, True, False)}% (21 ruedas terminadas el {estadisticas['fecha_peor_mes']:%d-%m-%Y}). "
-            f"En {estadisticas['meses_ganadores']:.0f}% de los meses calendario ganó."
+            f"En {fmt_cl(estadisticas['meses_ganadores'], '.0f')}% de los meses calendario ganó."
         )
     return texto

@@ -5,6 +5,7 @@ APIs directamente) para que cargue rápido sin importar quién lo abra.
 Correr localmente con: streamlit run app/dashboard.py
 """
 
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 import io
 import json
 import math
@@ -396,7 +397,7 @@ def _texto_cifra_2s10s(spread: float) -> str:
     """El 2s10s en pp con 2 decimales. Si se lee 0.00 pero no es cero, se aclara su signo: la marca de curva invertida
     sigue al signo sin redondear, y la cifra no debe contradecirla (H3-A)."""
     texto = f"{formato_numerico.cifra(spread, 2, True)} pp"
-    if spread != 0 and formato_numerico.cifra(spread, 2) == "0.00":
+    if spread != 0 and formato_numerico.cifra(spread, 2) == "0,00":
         if spread < 0:
             texto += " (slightly negative: the 10-year yield is just below the 2-year)"
         else:
@@ -537,7 +538,7 @@ def _mostrar_banner_apagon(df_precios: pd.DataFrame, tickers: list, nombre_unive
     aproximado = apagon.get("aproximado", False)
     st.error(
         f"⚠️ **{'Posible apagón de datos' if aproximado else 'Apagón de datos detectado'}**: el "
-        f"{apagon['pct_afectado'] * 100:.0f}% de "
+        f"{fmt_cl(apagon['pct_afectado'] * 100, '.0f')}% de "
         f"{nombre_universo} no ha recibido precios nuevos de Yahoo Finance desde el "
         f"{apagon['fecha_apagon'].strftime('%Y-%m-%d')}. Esto afecta a un tramo amplio "
         "del mercado en esta fuente, no a acciones específicas — los cálculos de esta "
@@ -1468,7 +1469,7 @@ def render_laboratorio_financiero():
             col_cov1, col_cov2, col_cov3, col_cov4 = st.columns(4)
             col_cov1.metric("Sesiones teóricas (vía S&P 500)", f"{sesiones_teoricas:,}")
             col_cov2.metric("Observaciones comunes usadas", f"{datos_lab['n_observaciones']:,}")
-            col_cov3.metric("Cobertura", f"{cobertura_pct:.1f}%" if cobertura_pct is not None else "—")
+            col_cov3.metric("Cobertura", f"{fmt_cl(cobertura_pct, '.1f')}%" if cobertura_pct is not None else "—")
             col_cov4.metric("Fechas perdidas", f"{n_perdidas:,}")
 
             with st.expander("¿Por qué se perdieron observaciones?"):
@@ -1558,7 +1559,7 @@ def render_laboratorio_financiero():
                 fecha_rf_real = serie_hasta_fin.index[-1]
                 fuente_rf_texto = f"Federal Reserve / H.15 (FRED, serie DGS1), observada el {fecha_rf_real.strftime('%d-%m-%Y')}"
 
-            st.info(f"**Rf utilizado: {rf_lab * 100:.2f}% anual** — Fuente: {fuente_rf_texto}.")
+            st.info(f"**Rf utilizado: {fmt_cl(rf_lab * 100, '.2f')}% anual** — Fuente: {fuente_rf_texto}.")
             if rf_modo == "Modo experimental (Rf manual)":
                 st.caption(
                     "📌 **LMC/Sharpe/Treynor/x\\*** usan el Rf manual puntual de arriba; **CAPM** usa esa misma "
@@ -1586,14 +1587,14 @@ def render_laboratorio_financiero():
                 )
                 nota_capm_rf = (
                     f"En modo experimental, el CAPM usa una Rf diaria **constante** derivada de la Rf manual "
-                    f"({rf_lab*100:.2f}% anual ÷ 252 cada día) — no la serie real de Treasury 1Y."
+                    f"({fmt_cl(rf_lab*100, '.2f')}% anual ÷ 252 cada día) — no la serie real de Treasury 1Y."
                 )
             else:
                 rf_serie_para_capm = rf_treasury_serie
                 nota_capm_rf = (
                     "El CAPM usa la **serie diaria** de Treasury 1Y (FRED, DGS1) alineada a cada fecha de la "
                     "regresión — no su promedio. Las medidas estáticas (M, LMC, Sharpe, Treynor, x*) usan en "
-                    f"cambio el valor **puntual** del 31-07-2026 ({rf_lab*100:.2f}%) mostrado arriba: es el "
+                    f"cambio el valor **puntual** del 31-07-2026 ({fmt_cl(rf_lab*100, '.2f')}%) mostrado arriba: es el "
                     "mismo instrumento y la misma serie (Treasury 1Y), con distinto **uso temporal** — "
                     "valor puntual de una fecha vs. serie diaria — no dos tasas distintas. La serie diaria "
                     "evita perder la variación de la tasa dentro de la regresión, y el valor puntual es "
@@ -1716,20 +1717,20 @@ def render_laboratorio_financiero():
                 st.plotly_chart(fig_actual, use_container_width=True)
 
                 col_g1, col_g2, col_g3, col_g4 = st.columns(4)
-                col_g1.metric("GMV — retorno", f"{resultado_actual['ret_minvar']*100:.2f}%")
-                col_g2.metric("GMV — volatilidad", f"{resultado_actual['vol_minvar']*100:.2f}%")
+                col_g1.metric("GMV — retorno", f"{fmt_cl(resultado_actual['ret_minvar']*100, '.2f')}%")
+                col_g2.metric("GMV — volatilidad", f"{fmt_cl(resultado_actual['vol_minvar']*100, '.2f')}%")
                 n_efectivo = 1 / float((resultado_actual["w_minvar"] ** 2).sum())
-                col_g3.metric("N efectivo de posiciones (GMV)", f"{n_efectivo:.1f}")
-                col_g4.metric("Σwi (GMV, validación)", f"{resultado_actual['w_minvar'].sum()*100:.2f}%")
+                col_g3.metric("N efectivo de posiciones (GMV)", f"{fmt_cl(n_efectivo, '.1f')}")
+                col_g4.metric("Σwi (GMV, validación)", f"{fmt_cl(resultado_actual['w_minvar'].sum()*100, '.2f')}%")
 
                 if usar_limite_lab:
-                    st.caption(f"Concentración máxima observada: {resultado_actual['w_minvar'].abs().max()*100:.1f}% (límite: {limite_abs_lab*100:.0f}%).")
+                    st.caption(f"Concentración máxima observada: {fmt_cl(resultado_actual['w_minvar'].abs().max()*100, '.1f')}% (límite: {fmt_cl(limite_abs_lab*100, '.0f')}%).")
                 if not permitir_short_lab:
-                    st.caption(f"Peso mínimo/máximo en GMV: {resultado_actual['w_minvar'].min()*100:.2f}% / {resultado_actual['w_minvar'].max()*100:.2f}% (sin venta corta: no debería haber negativos).")
+                    st.caption(f"Peso mínimo/máximo en GMV: {fmt_cl(resultado_actual['w_minvar'].min()*100, '.2f')}% / {fmt_cl(resultado_actual['w_minvar'].max()*100, '.2f')}% (sin venta corta: no debería haber negativos).")
                 if usar_sector_lab and restriccion_sectorial_lab is not None:
                     peso_sector_actual = resultado_actual["w_minvar"][list(restriccion_sectorial_lab[0])].sum()
                     cumple = "✅" if peso_sector_actual >= restriccion_sectorial_lab[1] - 1e-6 else "⚠️"
-                    st.caption(f"{cumple} Peso conjunto de {', '.join(sectores_elegidos_lab)} en GMV: {peso_sector_actual*100:.2f}% (mínimo exigido: {restriccion_sectorial_lab[1]*100:.0f}%).")
+                    st.caption(f"{cumple} Peso conjunto de {', '.join(sectores_elegidos_lab)} en GMV: {fmt_cl(peso_sector_actual*100, '.2f')}% (mínimo exigido: {fmt_cl(restriccion_sectorial_lab[1]*100, '.0f')}%).")
 
                 # --- "¿Qué estoy viendo?" — explicación basada en los resultados reales ---
                 with st.expander("¿Qué estoy viendo?", expanded=False):
@@ -1740,8 +1741,8 @@ def render_laboratorio_financiero():
                             diff_vol = (resultado_actual["vol_minvar"] - frontera_base_cmp["vol_minvar"]) * 100
                             texto_explicacion.append(
                                 f"Al **ignorar las covarianzas** (Ω_diag) para optimizar, la volatilidad real del GMV "
-                                f"sube en **{diff_vol:+.2f} puntos porcentuales** respecto a la frontera correcta "
-                                f"({resultado_actual['vol_minvar']*100:.2f}% vs. {frontera_base_cmp['vol_minvar']*100:.2f}%). "
+                                f"sube en **{fmt_cl(diff_vol, '+.2f')} puntos porcentuales** respecto a la frontera correcta "
+                                f"({fmt_cl(resultado_actual['vol_minvar']*100, '.2f')}% vs. {fmt_cl(frontera_base_cmp['vol_minvar']*100, '.2f')}%). "
                                 "Esto pasa porque la matriz diagonal no \"ve\" que ciertos activos se mueven juntos "
                                 "(correlación positiva) o se compensan (correlación negativa) — el optimizador no puede "
                                 "aprovechar esa información para diversificar de verdad, así que el resultado, evaluado "
@@ -1749,9 +1750,9 @@ def render_laboratorio_financiero():
                             )
                     elif usar_limite_lab:
                         texto_explicacion.append(
-                            f"El límite de ±{limite_abs_lab*100:.0f}% por acción reduce el conjunto factible: ya no se "
+                            f"El límite de ±{fmt_cl(limite_abs_lab*100, '.0f')}% por acción reduce el conjunto factible: ya no se "
                             "puede concentrar el portafolio en pocas posiciones grandes (largas o cortas). El GMV con "
-                            f"límite tiene {n_efectivo:.1f} posiciones efectivas — compara con la frontera base (sin "
+                            f"límite tiene {fmt_cl(n_efectivo, '.1f')} posiciones efectivas — compara con la frontera base (sin "
                             "límite) en la sección de comparación de abajo para ver cuánto cambia."
                         )
                     elif not permitir_short_lab and usar_sector_lab:
@@ -1795,14 +1796,14 @@ def render_laboratorio_financiero():
                     sharpe_punto = (ret_punto - rf_lab) / vol_punto if vol_punto > 0 else None
 
                     col_p1, col_p2, col_p3 = st.columns(3)
-                    col_p1.metric("Retorno del punto más cercano", f"{ret_punto*100:.2f}%")
-                    col_p2.metric("Volatilidad", f"{vol_punto*100:.2f}%")
-                    col_p3.metric("Sharpe", f"{sharpe_punto:.2f}" if sharpe_punto is not None else "—")
+                    col_p1.metric("Retorno del punto más cercano", f"{fmt_cl(ret_punto*100, '.2f')}%")
+                    col_p2.metric("Volatilidad", f"{fmt_cl(vol_punto*100, '.2f')}%")
+                    col_p3.metric("Sharpe", f"{fmt_cl(sharpe_punto, '.2f')}" if sharpe_punto is not None else "—")
 
                     resumen_sect_punto = lab.resumen_sectorial(pesos_punto, SECTOR_POR_TICKER_LABORATORIO)
                     st.caption(
                         "Exposición sectorial de este punto: " +
-                        ", ".join(f"{s}: {v*100:.1f}%" for s, v in resumen_sect_punto.sort_values(ascending=False).items())
+                        ", ".join(f"{s}: {fmt_cl(v*100, '.1f')}%" for s, v in resumen_sect_punto.sort_values(ascending=False).items())
                     )
                     with st.expander("Pesos de este punto de la frontera"):
                         st.dataframe(
@@ -1886,9 +1887,9 @@ def render_laboratorio_financiero():
                 n_no_cero = int((w_M.abs() > 1e-4).sum())
 
                 col_m1, col_m2, col_m3, col_m4 = st.columns(4)
-                col_m1.metric("Retorno esperado anual", f"{frontera_base_1b['ret_tangencia']*100:.2f}%")
-                col_m2.metric("Volatilidad anual", f"{frontera_base_1b['vol_tangencia']*100:.2f}%")
-                col_m3.metric("Sharpe", f"{frontera_base_1b['sharpe_tangencia']:.2f}")
+                col_m1.metric("Retorno esperado anual", f"{fmt_cl(frontera_base_1b['ret_tangencia']*100, '.2f')}%")
+                col_m2.metric("Volatilidad anual", f"{fmt_cl(frontera_base_1b['vol_tangencia']*100, '.2f')}%")
+                col_m3.metric("Sharpe", f"{fmt_cl(frontera_base_1b['sharpe_tangencia'], '.2f')}")
                 col_m4.metric("Activos con peso ≠ 0", n_no_cero)
 
                 st.warning(
@@ -1922,9 +1923,9 @@ def render_laboratorio_financiero():
                 fig_pesos_M.update_yaxes(tickformat=".0%")
                 st.plotly_chart(fig_pesos_M, use_container_width=True)
                 st.caption(
-                    f"Suma pesos positivos: {tabla_pesos_M[tabla_pesos_M['Peso']>0]['Peso'].sum()*100:+.1f}% — "
-                    f"Suma pesos negativos: {tabla_pesos_M[tabla_pesos_M['Peso']<0]['Peso'].sum()*100:+.1f}% — "
-                    f"Suma total: {tabla_pesos_M['Peso'].sum()*100:.2f}% (validación: debe ser 100%)."
+                    f"Suma pesos positivos: {fmt_cl(tabla_pesos_M[tabla_pesos_M['Peso']>0]['Peso'].sum()*100, '+.1f')}% — "
+                    f"Suma pesos negativos: {fmt_cl(tabla_pesos_M[tabla_pesos_M['Peso']<0]['Peso'].sum()*100, '+.1f')}% — "
+                    f"Suma total: {fmt_cl(tabla_pesos_M['Peso'].sum()*100, '.2f')}% (validación: debe ser 100%)."
                 )
 
                 # ============================================================
@@ -1956,10 +1957,10 @@ def render_laboratorio_financiero():
                 interseccion_ok = abs(ys_lmc[0] - rf_lab) < 1e-9
                 pasa_por_M = abs((rf_lab + pendiente_lmc * frontera_base_1b["vol_tangencia"]) - frontera_base_1b["ret_tangencia"]) < 1e-6
                 col_l1, col_l2, col_l3 = st.columns(3)
-                col_l1.metric("Pendiente LMC (= Sharpe de M)", f"{pendiente_lmc:.2f}")
+                col_l1.metric("Pendiente LMC (= Sharpe de M)", f"{fmt_cl(pendiente_lmc, '.2f')}")
                 col_l2.metric("Intercepta en Rf (σ=0)", "✅" if interseccion_ok else "⚠️")
                 col_l3.metric("Pasa exactamente por M", "✅" if pasa_por_M else "⚠️")
-                st.caption(f"E(Rc) = Rf + [(E(RM) − Rf)/σM] × σc = {rf_lab*100:.2f}% + {pendiente_lmc:.2f} × σc")
+                st.caption(f"E(Rc) = Rf + [(E(RM) − Rf)/σM] × σc = {fmt_cl(rf_lab*100, '.2f')}% + {fmt_cl(pendiente_lmc, '.2f')} × σc")
 
                 # ============================================================
                 # 14-15. CAPM y test t de Jensen
@@ -1993,23 +1994,23 @@ def render_laboratorio_financiero():
                     st.caption(f"ℹ️ {nota_capm_rf}")
 
                     col_c1, col_c2 = st.columns(2)
-                    col_c1.metric("Alfa diario", f"{reg_M['alfa']*100:+.4f}%")
-                    col_c2.metric("Alfa anualizado", f"{reg_M['alfa']*252*100:+.2f}%")
+                    col_c1.metric("Alfa diario", f"{fmt_cl(reg_M['alfa']*100, '+.4f')}%")
+                    col_c2.metric("Alfa anualizado", f"{fmt_cl(reg_M['alfa']*252*100, '+.2f')}%")
                     col_c3, col_c4 = st.columns(2)
-                    col_c3.metric("Beta", f"{reg_M['beta']:.3f}")
-                    col_c4.metric("R²", f"{reg_M['r2']:.3f}" if reg_M["r2"] is not None else "—")
+                    col_c3.metric("Beta", f"{fmt_cl(reg_M['beta'], '.3f')}")
+                    col_c4.metric("R²", f"{fmt_cl(reg_M['r2'], '.3f')}" if reg_M["r2"] is not None else "—")
                     col_c5, col_c6 = st.columns(2)
-                    col_c5.metric("Error estándar de alfa (anual)", f"{reg_M['se_alfa']*252*100:.2f}%")
-                    col_c6.metric("IC 95% de alfa (anual)", f"[{reg_M['ic_95'][0]*252*100:+.2f}%, {reg_M['ic_95'][1]*252*100:+.2f}%]")
+                    col_c5.metric("Error estándar de alfa (anual)", f"{fmt_cl(reg_M['se_alfa']*252*100, '.2f')}%")
+                    col_c6.metric("IC 95% de alfa (anual)", f"[{fmt_cl(reg_M['ic_95'][0]*252*100, '+.2f')}%, {fmt_cl(reg_M['ic_95'][1]*252*100, '+.2f')}%]")
 
                     st.caption(
-                        f"Validación interna — β(S&P 500 vs. sí mismo) = {reg_auto_lab['beta']:.4f} (≈1) — "
-                        f"α = {reg_auto_lab['alfa']*252*100:+.4f}% (≈0)."
+                        f"Validación interna — β(S&P 500 vs. sí mismo) = {fmt_cl(reg_auto_lab['beta'], '.4f')} (≈1) — "
+                        f"α = {fmt_cl(reg_auto_lab['alfa']*252*100, '+.4f')}% (≈0)."
                     )
 
                     st.subheader("11. Test t de Jensen: H0: α = 0 vs. H1: α ≠ 0")
                     col_t1, col_t2, col_t3 = st.columns(3)
-                    col_t1.metric("t = α̂ / SE(α̂)", f"{reg_M['t_alfa']:.2f}")
+                    col_t1.metric("t = α̂ / SE(α̂)", f"{fmt_cl(reg_M['t_alfa'], '.2f')}")
                     col_t2.metric("Grados de libertad", f"{reg_M['gl']:,}")
                     col_t3.metric("p-value", f"{reg_M['p_valor']:.4g}")
 
@@ -2027,9 +2028,9 @@ def render_laboratorio_financiero():
                     st.subheader("12. ¿Es esto consistente con eficiencia de mercado?")
                     alfa_anual_M = reg_M["alfa"] * 252
                     st.markdown(
-                        f"El alfa de Jensen anualizado de M es **{alfa_anual_M*100:+.2f}%** "
-                        f"(p = {reg_M['p_valor']:.4g}), con β = {reg_M['beta']:.2f} y R² = "
-                        f"{reg_M['r2']:.2f} respecto al S&P 500 — un R² bajo significa que la mayor "
+                        f"El alfa de Jensen anualizado de M es **{fmt_cl(alfa_anual_M*100, '+.2f')}%** "
+                        f"(p = {reg_M['p_valor']:.4g}), con β = {fmt_cl(reg_M['beta'], '.2f')} y R² = "
+                        f"{fmt_cl(reg_M['r2'], '.2f')} respecto al S&P 500 — un R² bajo significa que la mayor "
                         "parte de la varianza de M no la explica el mercado (consistente con un "
                         "portafolio con posiciones largas y cortas grandes, poco parecido al índice)."
                     )
@@ -2039,7 +2040,7 @@ def render_laboratorio_financiero():
                         "misma ventana) se utilizan después para evaluar α, Sharpe y Treynor. Esto "
                         "puede generar *data snooping* / *overfitting* y sobreestimar el desempeño "
                         "que M habría tenido fuera de muestra — "
-                        f"{'especialmente relevante acá, dado que un alfa anualizado de ' + f'{alfa_anual_M*100:+.1f}%' if abs(alfa_anual_M) > 0.15 else 'aunque en este caso el alfa no es extremo'} "
+                        f"{'especialmente relevante acá, dado que un alfa anualizado de ' + f'{fmt_cl(alfa_anual_M*100, '+.1f')}%' if abs(alfa_anual_M) > 0.15 else 'aunque en este caso el alfa no es extremo'} "
                         "es exactamente el tipo de resultado que la optimización in-sample tiende a "
                         "inflar."
                     )
@@ -2063,7 +2064,7 @@ def render_laboratorio_financiero():
 
                     sharpe_M_lab, treynor_M_lab = lab.sharpe_treynor(ret_anual_M, vol_anual_M, rf_anual_muestra, reg_M["beta"])
                     sharpe_mkt_lab, treynor_mkt_lab = lab.sharpe_treynor(ret_anual_mkt, vol_anual_mkt, rf_anual_muestra, reg_auto_lab["beta"])
-                    st.caption(f"Rf utilizada para Sharpe y Treynor: **{rf_anual_muestra*100:.2f}%** (valor puntual, no el promedio de la serie diaria del CAPM).")
+                    st.caption(f"Rf utilizada para Sharpe y Treynor: **{fmt_cl(rf_anual_muestra*100, '.2f')}%** (valor puntual, no el promedio de la serie diaria del CAPM).")
 
                     df_desempeno = pd.DataFrame([
                         {"Portafolio": "M", "Retorno": ret_anual_M, "Volatilidad": vol_anual_M, "Beta": reg_M["beta"],
@@ -2082,9 +2083,9 @@ def render_laboratorio_financiero():
                     ganador_treynor_lab = "M" if treynor_M_lab > treynor_mkt_lab else "el S&P 500"
                     st.markdown(
                         f"**Sharpe** penaliza por **riesgo total (σ)**: {ganador_sharpe_lab} tiene mayor Sharpe "
-                        f"(M: {sharpe_M_lab:.2f} vs. S&P 500: {sharpe_mkt_lab:.2f}). **Treynor** penaliza solo por "
+                        f"(M: {fmt_cl(sharpe_M_lab, '.2f')} vs. S&P 500: {fmt_cl(sharpe_mkt_lab, '.2f')}). **Treynor** penaliza solo por "
                         f"**riesgo sistemático (β)**: {ganador_treynor_lab} tiene mayor Treynor "
-                        f"(M: {treynor_M_lab:+.2%} vs. S&P 500: {treynor_mkt_lab:+.2%}). Si el ranking difiere entre "
+                        f"(M: {fmt_cl(treynor_M_lab, '+.2%')} vs. S&P 500: {fmt_cl(treynor_mkt_lab, '+.2%')}). Si el ranking difiere entre "
                         "ambos, la diferencia viene del riesgo idiosincrático (diversificable) que Treynor ignora "
                         "y Sharpe sí penaliza."
                     )
@@ -2099,17 +2100,17 @@ def render_laboratorio_financiero():
                     for col, c_val in zip(cols_c, (2, 5, 10)):
                         x_c = lab.asignacion_optima(frontera_base_1b["ret_tangencia"], rf_lab, frontera_base_1b["vol_tangencia"], c_val)
                         with col:
-                            st.metric(f"c = {c_val}", f"x* = {x_c*100:.1f}% en M" if x_c is not None else "—")
+                            st.metric(f"c = {c_val}", f"x* = {fmt_cl(x_c*100, '.1f')}% en M" if x_c is not None else "—")
                             if x_c is not None:
-                                st.caption(f"{(1-x_c)*100:.1f}% en Rf")
+                                st.caption(f"{fmt_cl((1-x_c)*100, '.1f')}% en Rf")
 
                     c_slider = st.slider("Aversión al riesgo c", 1.0, 20.0, value=5.0, step=0.5, key="lab_c_aversion")
                     x_slider = lab.asignacion_optima(frontera_base_1b["ret_tangencia"], rf_lab, frontera_base_1b["vol_tangencia"], c_slider)
 
                     if x_slider is not None:
                         col_x1, col_x2 = st.columns(2)
-                        col_x1.metric("% invertido en M", f"{x_slider*100:.1f}%")
-                        col_x2.metric("% invertido en Rf", f"{(1-x_slider)*100:.1f}%")
+                        col_x1.metric("% invertido en M", f"{fmt_cl(x_slider*100, '.1f')}%")
+                        col_x2.metric("% invertido en Rf", f"{fmt_cl((1-x_slider)*100, '.1f')}%")
 
                         if x_slider < 0:
                             interpretacion_x = (
@@ -2156,7 +2157,7 @@ def render_laboratorio_financiero():
                         ret_slider_pt = rf_lab + x_slider * (frontera_base_1b["ret_tangencia"] - rf_lab)
                         fig_alloc.add_trace(go.Scatter(
                             x=[vol_slider_pt], y=[ret_slider_pt], mode="markers",
-                            marker=dict(size=14, color="black", symbol="x"), name=f"c={c_slider:.1f} (slider)",
+                            marker=dict(size=14, color="black", symbol="x"), name=f"c={fmt_cl(c_slider, '.1f')} (slider)",
                         ))
                         st.plotly_chart(fig_alloc, use_container_width=True)
 
@@ -2296,8 +2297,8 @@ def render_laboratorio_financiero():
                         )
                         st.plotly_chart(fig_curva, use_container_width=True)
                         st.caption(
-                            f"RMSE Nelson-Siegel: **{fila_elegida['RMSE Nelson-Siegel']:.4f} pp** — "
-                            f"RMSE Svensson: **{fila_elegida['RMSE Svensson']:.4f} pp**."
+                            f"RMSE Nelson-Siegel: **{fmt_cl(fila_elegida['RMSE Nelson-Siegel'], '.4f')} pp** — "
+                            f"RMSE Svensson: **{fmt_cl(fila_elegida['RMSE Svensson'], '.4f')} pp**."
                         )
 
                         st.subheader("2. Comparación de ajuste entre modelos (RMSE)")
@@ -2316,8 +2317,8 @@ def render_laboratorio_financiero():
                         fila_peor = tabla_rmse.loc[tabla_rmse["Mejora Svensson (%)"].idxmin()]
                         st.caption(
                             f"Svensson mejora MÁS el ajuste en **{int(fila_mejor['Año'])}** "
-                            f"({fila_mejor['Mejora Svensson (%)']:+.1f}%) y MENOS en "
-                            f"**{int(fila_peor['Año'])}** ({fila_peor['Mejora Svensson (%)']:+.1f}%). "
+                            f"({fmt_cl(fila_mejor['Mejora Svensson (%)'], '+.1f')}%) y MENOS en "
+                            f"**{int(fila_peor['Año'])}** ({fmt_cl(fila_peor['Mejora Svensson (%)'], '+.1f')}%). "
                             "En general, el término extra de Svensson (un segundo parámetro de "
                             "curvatura con su propio τ) ayuda más cuando la curva tiene una forma "
                             "compleja — invertida o con más de una \"joroba\" — y menos cuando la "
@@ -2573,14 +2574,16 @@ def _md_a_reportlab(texto: str) -> str:
 # separada del resto del dashboard (que usa otra paleta) porque un PDF impreso/
 # descargado se juzga con otros códigos visuales (formal, quieto) que un dashboard
 # interactivo en pantalla.
-_PDF_NAVY = "#1c2b45"
-_PDF_GOLD = "#a8823c"
-_PDF_INK = "#2b2b2b"
-_PDF_MUTED = "#6d6d6d"
-_PDF_RULE = "#d9d5cb"
-_PDF_ROW_ALT = "#f7f6f2"
-_PDF_POSITIVO = "#2f6f4f"
-_PDF_NEGATIVO = "#a13c3c"
+# Fase H: el Brief usa la identidad común de los PDF (informe_base): títulos en negro, acento naranja, grises de la paleta.
+import informe_base as _ib_pdf  # noqa: E402
+_PDF_NAVY = _ib_pdf.NEGRO
+_PDF_GOLD = _ib_pdf.NARANJA
+_PDF_INK = _ib_pdf.NEGRO
+_PDF_MUTED = _ib_pdf.MUTED
+_PDF_RULE = _ib_pdf.G200
+_PDF_ROW_ALT = _ib_pdf.ROW_ALT
+_PDF_POSITIVO = _ib_pdf.NEGRO   # Fase H: sin verde ni rojo; la dirección la da la flecha vertical
+_PDF_NEGATIVO = _ib_pdf.NEGRO
 
 
 @st.cache_data(ttl=3600)
@@ -2614,7 +2617,7 @@ def generar_pdf_brief_premercado() -> bytes:
     c_rule = colors.HexColor(_PDF_RULE)
 
     estilo_titulo = ParagraphStyle(
-        "titulo", fontName="Times-Bold", fontSize=21, leading=25, textColor=c_navy, spaceAfter=1,
+        "titulo", fontName=_ib_pdf.SERIF, fontSize=23, leading=27, textColor=c_navy, spaceAfter=1,
     )
     estilo_fecha = ParagraphStyle(
         "fecha", fontName="Helvetica", fontSize=10.5, leading=13, textColor=c_muted,
@@ -2623,7 +2626,7 @@ def generar_pdf_brief_premercado() -> bytes:
         "tagline", fontName="Helvetica-Oblique", fontSize=8.5, leading=11, textColor=c_muted, spaceBefore=5,
     )
     estilo_seccion = ParagraphStyle(
-        "seccion", fontName="Times-Bold", fontSize=13, leading=16, textColor=c_navy, spaceBefore=16, spaceAfter=2,
+        "seccion", fontName=_ib_pdf.SERIF, fontSize=15, leading=18, textColor=c_navy, spaceBefore=16, spaceAfter=2,
     )
     estilo_subseccion = ParagraphStyle(
         "subseccion", fontName="Times-Bold", fontSize=10.5, leading=13, textColor=c_navy, spaceBefore=8, spaceAfter=3,
@@ -2638,8 +2641,11 @@ def generar_pdf_brief_premercado() -> bytes:
     def _agregar_titulo_seccion(story, texto):
         """Encabezado de sección + regla dorada debajo — separa secciones por
         estructura visual (línea), no solo por salto de línea/tamaño de fuente."""
-        story.append(Paragraph(texto.upper(), estilo_seccion))
-        story.append(HRFlowable(width="100%", thickness=0.9, color=c_gold, spaceBefore=1, spaceAfter=7))
+        # Fase H: el título nunca queda solo al pie (salto condicional y unido a su regla y a lo que sigue)
+        titulo = Paragraph(texto.upper(), estilo_seccion)
+        regla = HRFlowable(width="100%", thickness=0.9, color=c_gold, spaceBefore=1, spaceAfter=7)
+        titulo.keepWithNext = regla.keepWithNext = 1
+        story.extend([_ib_pdf.CondPageBreak(3.2 * cm), titulo, regla])
 
     def _pie_pagina(canvas, doc):
         canvas.saveState()
@@ -2648,7 +2654,7 @@ def generar_pdf_brief_premercado() -> bytes:
         canvas.line(1.8 * cm, 1.5 * cm, letter[0] - 1.8 * cm, 1.5 * cm)
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(c_muted)
-        canvas.drawString(1.8 * cm, 1.1 * cm, f"Generated {reloj.ahora_santiago().strftime('%Y-%m-%d %H:%M')} (Santiago time) — Mercado Económico Chileno")
+        canvas.drawString(1.8 * cm, 1.1 * cm, f"Generated {reloj.ahora_santiago().strftime('%Y-%m-%d %H:%M')} (Santiago time) — {_ib_pdf.MARCA}")
         canvas.drawRightString(letter[0] - 1.8 * cm, 1.1 * cm, f"Page {doc.page}")
         canvas.restoreState()
 
@@ -2663,7 +2669,7 @@ def generar_pdf_brief_premercado() -> bytes:
         Paragraph(f"As of {hoy.strftime('%d/%m/%Y')}", estilo_fecha),
         HRFlowable(width="100%", thickness=1.5, color=c_gold, spaceBefore=7, spaceAfter=4),
         Paragraph(
-            "Prepared before the Santiago Stock Exchange opens — Mercado Económico Chileno",
+            f"Prepared before the Santiago Stock Exchange opens — {_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
             estilo_tagline,
         ),
         Spacer(1, 10),
@@ -2683,16 +2689,17 @@ def generar_pdf_brief_premercado() -> bytes:
             if ind["resultado"]:
                 valor, cambio_pct, fecha, cambio_absoluto = ind["resultado"]
                 unidad_en = ind["unidad"].replace("barril", "barrel")
-                valor_texto = f"{valor:,.2f}" + (f" {unidad_en}" if unidad_en else "")
+                valor_texto = _ib_pdf.num(valor, 2) + (f" {unidad_en}" if unidad_en else "")
                 fecha_texto = _texto_fecha_indicador(ind)
                 if ind["badge_visible"]:
                     delta_num = cambio_absoluto if ind["unidad"] == "%" else cambio_pct
                     sufijo_delta = " pp" if ind["unidad"] == "%" else "%"
                     if ind["delta_sin_direccion"]:
-                        delta_texto = f"0.00{sufijo_delta}"          # sin signo
+                        delta_texto = f"— {_ib_pdf.num(0, 2)}{sufijo_delta}"          # sin signo
                         color_delta = _PDF_MUTED                     # gris, no verde/rojo
                     else:
-                        delta_texto = f"{delta_num:+.2f}{sufijo_delta}"
+                        # celda de texto simple: la flecha va con la fuente integrada FRI-Simbolos (abajo, en la columna 2)
+                        delta_texto = f"{_ib_pdf.direccion(delta_num) if _ib_pdf.SIMBOLOS else ('+' if delta_num > 0 else '−')} {_ib_pdf.num(abs(delta_num), 2)}{sufijo_delta}"
                         # menor_es_mejor (desempleo, VIX): un delta positivo es
                         # el empeoramiento -> rojo; negativo -> verde. Invertido
                         # respecto al resto (ver INDICADORES_PREMERCADO).
@@ -2708,14 +2715,14 @@ def generar_pdf_brief_premercado() -> bytes:
                 filas.append([etiqueta_en, "—", "—", "—"])
 
         comandos_tabla = [
-            ("BACKGROUND", (0, 0), (-1, 0), c_navy),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(_ib_pdf.O100)),
+            ("TEXTCOLOR", (0, 0), (-1, 0), c_navy),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
             ("FONTSIZE", (0, 0), (-1, -1), 8.5),
             ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
             ("ALIGN", (0, 0), (0, -1), "LEFT"),
-            ("LINEBELOW", (0, 0), (-1, 0), 1.1, c_navy),
+            ("LINEBELOW", (0, 0), (-1, 0), 1.1, c_gold),
             ("LINEBELOW", (0, 1), (-1, -2), 0.4, c_rule),
             ("LINEBELOW", (0, -1), (-1, -1), 0.4, c_rule),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor(_PDF_ROW_ALT)]),
@@ -2727,7 +2734,7 @@ def generar_pdf_brief_premercado() -> bytes:
         ]
         for fila_idx, color_hex in colores_delta:
             comandos_tabla.append(("TEXTCOLOR", (2, fila_idx), (2, fila_idx), colors.HexColor(color_hex)))
-            comandos_tabla.append(("FONTNAME", (2, fila_idx), (2, fila_idx), "Helvetica-Bold"))
+            comandos_tabla.append(("FONTNAME", (2, fila_idx), (2, fila_idx), "FRI-Simbolos" if _ib_pdf.SIMBOLOS else "Helvetica-Bold"))
 
         tabla = Table(filas, hAlign="LEFT", colWidths=[6.5 * cm, 3.2 * cm, 2.5 * cm, 2.8 * cm])
         tabla.setStyle(TableStyle(comandos_tabla))
@@ -3049,7 +3056,7 @@ if _seccion == "Brief Premercado":
                     unidad_en = ind["unidad"].replace("barril", "barrel")
                     if ind["resultado"]:
                         valor, cambio_pct, fecha, cambio_absoluto = ind["resultado"]
-                        valor_texto = f"{valor:,.2f}" + (f" {unidad_en}" if unidad_en else "")
+                        valor_texto = f"{fmt_cl(valor, ',.2f')}" + (f" {unidad_en}" if unidad_en else "")
                         nota_sin_cambio = False
                         if ind["badge_visible"] and not ind["delta_sin_direccion"]:
                             # Si el indicador ya es una tasa/porcentaje (ej. TPM,
@@ -3062,7 +3069,7 @@ if _seccion == "Brief Premercado":
                             # noticia: "inverse" hace que suba salga en rojo y
                             # baje en verde (al revés que S&P, cobre, IPSA...).
                             color_delta = "inverse" if ind["menor_es_mejor"] else "normal"
-                            st.metric(etiqueta_en, valor_texto, f"{valor_delta:+.2f}{sufijo_delta}", delta_color=color_delta)
+                            st.metric(etiqueta_en, valor_texto, f"{fmt_cl(valor_delta, '+.2f')}{sufijo_delta}", delta_color=color_delta)
                         else:
                             # Sin argumento delta: sin flecha ni color. Cubre
                             # dos casos -> serie diaria atrasada (el badge sería
@@ -3084,7 +3091,7 @@ if _seccion == "Brief Premercado":
             fecha_spread = pd.Timestamp(spread_2s10s["fecha"]).strftime("%Y-%m-%d")
             texto_spread = (
                 f"2s10s spread (10-year − 2-year Treasury, H.15): {_texto_cifra_2s10s(spread_2s10s['spread'])} "
-                f"(10Y {spread_2s10s['ust10']:.2f}% − 2Y {spread_2s10s['ust2']:.2f}%) as of {fecha_spread}."
+                f"(10Y {fmt_cl(spread_2s10s['ust10'], '.2f')}% − 2Y {fmt_cl(spread_2s10s['ust2'], '.2f')}%) as of {fecha_spread}."
             )
             if spread_2s10s["invertida"]:
                 st.error(f"🔻 **Inverted curve.** {texto_spread}")
@@ -3274,7 +3281,7 @@ if _seccion == "Brief Premercado":
                                 if resultado:
                                     _, cambio_pct, _, _ = resultado
                                     flecha = "🔺" if cambio_pct >= 0 else "🔻"
-                                    linea += f" {flecha} **{ticker}** {cambio_pct:+.2f}%"
+                                    linea += f" {flecha} **{ticker}** {fmt_cl(cambio_pct, '+.2f')}%"
                             lineas_dia.append(linea)
                         st.markdown("\n".join(lineas_dia))
 
@@ -3366,7 +3373,7 @@ if _seccion == "Indicadores macro":
 
         col1, col2 = st.columns(2)
         with col1:
-            st.metric("Último valor", f"{df_filtrado['valor'].iloc[-1]:,.2f}")
+            st.metric("Último valor", f"{fmt_cl(df_filtrado['valor'].iloc[-1], ',.2f')}")
         with col2:
             st.metric("Fecha", str(df_filtrado["fecha"].iloc[-1]))
 
@@ -3492,7 +3499,7 @@ if _seccion == "Acciones IPSA":
                     "Hasta": reg.fin.strftime("%d-%m-%Y") if reg else "No disponible",
                     "Beta MCO": round(reg.beta, 3) if reg else None,
                     "EE beta": round(reg.ee_beta, 3) if reg else None,
-                    "IC 95 % beta": f"{reg.ic_beta[0]:.2f} a {reg.ic_beta[1]:.2f}" if reg else "No disponible",
+                    "IC 95 % beta": f"{fmt_cl(reg.ic_beta[0], '.2f')} a {fmt_cl(reg.ic_beta[1], '.2f')}" if reg else "No disponible",
                     "R²": round(reg.r2, 3) if reg else None,
                     "Beta Blume": round(reg.beta_blume, 3) if reg else None,
                     "Alfa anual (%)": round(alfa[0], 2) if alfa else None,
@@ -3561,9 +3568,9 @@ if _seccion == "Atribución IPSA":
             fecha_hoy = df_atribucion.index[-1]
 
             col_m1, col_m2, col_m3 = st.columns(3)
-            col_m1.metric("Retorno real de ECH", f"{fila_hoy['retorno_ech']:+.2%}")
-            col_m2.metric("Retorno predicho (3 factores)", f"{fila_hoy['retorno_predicho']:+.2%}")
-            col_m3.metric("Residual", f"{fila_hoy['residual']:+.2%}")
+            col_m1.metric("Retorno real de ECH", f"{fmt_cl(fila_hoy['retorno_ech'], '+.2%')}")
+            col_m2.metric("Retorno predicho (3 factores)", f"{fmt_cl(fila_hoy['retorno_predicho'], '+.2%')}")
+            col_m3.metric("Residual", f"{fmt_cl(fila_hoy['residual'], '+.2%')}")
             st.caption(f"Última sesión con datos: {fecha_hoy.strftime('%Y-%m-%d')}.")
 
             componentes = {
@@ -3581,7 +3588,7 @@ if _seccion == "Atribución IPSA":
                 ))
             fig_atrib.add_hline(
                 y=fila_hoy["retorno_ech"] * 100, line_dash="dash", line_color="#2b2b2b",
-                annotation_text=f"Retorno real total: {fila_hoy['retorno_ech']:+.2%}",
+                annotation_text=f"Retorno real total: {fmt_cl(fila_hoy['retorno_ech'], '+.2%')}",
             )
             fig_atrib.update_layout(
                 barmode="relative", title="Descomposición del retorno de hoy (%)",
@@ -3597,7 +3604,7 @@ if _seccion == "Atribución IPSA":
             if pd.notna(fila_hoy["z_residual"]) and abs(fila_hoy["z_residual"]) > 2:
                 st.error(
                     "⚠️ **Movimiento local inusual, no explicado por factores globales.** "
-                    f"El residual de hoy tiene z = {fila_hoy['z_residual']:+.2f} contra la "
+                    f"El residual de hoy tiene z = {fmt_cl(fila_hoy['z_residual'], '+.2f')} contra la "
                     "distribución de los últimos 120 días hábiles — algo más allá de cobre, "
                     "S&P 500 o el tipo de cambio está moviendo el mercado chileno hoy."
                 )
@@ -3645,10 +3652,10 @@ if _seccion == "Atribución IPSA":
                 st.warning("No hay suficiente historia para dividir en in-sample / out-of-sample todavía.")
             else:
                 col_v1, col_v2, col_v3, col_v4 = st.columns(4)
-                col_v1.metric("R² (out-of-sample)", f"{validacion['r2_oos']:.3f}" if validacion["r2_oos"] is not None else "—")
+                col_v1.metric("R² (out-of-sample)", f"{fmt_cl(validacion['r2_oos'], '.3f')}" if validacion["r2_oos"] is not None else "—")
                 col_v2.metric(
                     "Correlación predicho vs. real",
-                    f"{validacion['correlacion_oos']:.3f}" if validacion["correlacion_oos"] is not None else "—",
+                    f"{fmt_cl(validacion['correlacion_oos'], '.3f')}" if validacion["correlacion_oos"] is not None else "—",
                 )
                 col_v3.metric("Días in-sample", f"{validacion['n_in_sample']:,}")
                 col_v4.metric("Días out-of-sample", f"{validacion['n_out_of_sample']:,}")
@@ -3794,7 +3801,7 @@ if _seccion == "Acciones Dow Jones":
                     "Hasta": reg.fin.strftime("%d-%m-%Y") if reg else "No disponible",
                     "Beta MCO": round(reg.beta, 3) if reg else None,
                     "EE beta": round(reg.ee_beta, 3) if reg else None,
-                    "IC 95 % beta": f"{reg.ic_beta[0]:.2f} a {reg.ic_beta[1]:.2f}" if reg else "No disponible",
+                    "IC 95 % beta": f"{fmt_cl(reg.ic_beta[0], '.2f')} a {fmt_cl(reg.ic_beta[1], '.2f')}" if reg else "No disponible",
                     "R²": round(reg.r2, 3) if reg else None,
                     "Beta Blume": round(reg.beta_blume, 3) if reg else None,
                     "Alfa anual (%)": round(alfa[0], 2) if alfa else None,
@@ -3864,7 +3871,7 @@ if _seccion == "Riesgo":
         fig_corr.update_layout(height=750)
         st.plotly_chart(fig_corr, use_container_width=True)
         st.caption(
-            f"Escala de color ajustada al rango real de los datos (±{max_abs_offdiag:.2f}), "
+            f"Escala de color ajustada al rango real de los datos (±{fmt_cl(max_abs_offdiag, '.2f')}), "
             "no al [-1, 1] teórico — así las correlaciones moderadas típicas entre acciones "
             "individuales no se ven aplastadas cerca de cero. La diagonal se deja en blanco "
             "porque es trivialmente 1.0 y no aporta información."
@@ -3904,7 +3911,7 @@ if _seccion == "Riesgo":
                         margin=dict(l=10, r=10, t=30, b=10),
                     )
                     st.plotly_chart(fig_hist, use_container_width=True)
-                    st.caption(f"Skewness: {datos['skewness']:+.2f} | Kurtosis (exceso): {datos['kurtosis']:+.2f}")
+                    st.caption(f"Skewness: {fmt_cl(datos['skewness'], '+.2f')} | Kurtosis (exceso): {fmt_cl(datos['kurtosis'], '+.2f')}")
         else:
             st.info("No hay suficientes datos para calcular las distribuciones.")
 
@@ -3963,10 +3970,10 @@ if _seccion == "Riesgo":
 
         if pd.notna(beta_portafolio_5):
             col_beta_port, col_impacto_port = st.columns(2)
-            col_beta_port.metric("Beta del portafolio (5 principales, equiponderado)", f"{beta_portafolio_5:.2f}")
+            col_beta_port.metric("Beta del portafolio (5 principales, equiponderado)", f"{fmt_cl(beta_portafolio_5, '.2f')}")
             col_impacto_port.metric(
-                f"Impacto estimado del portafolio (shock {shock_mercado:+.0f}%)",
-                f"{beta_portafolio_5 * shock_mercado:+.2f}%",
+                f"Impacto estimado del portafolio (shock {fmt_cl(shock_mercado, '+.0f')}%)",
+                f"{fmt_cl(beta_portafolio_5 * shock_mercado, '+.2f')}%",
             )
 
         df_impacto_stress = betas_todas.to_frame(name="Beta")
@@ -3998,19 +4005,19 @@ if _seccion == "Riesgo":
 
         if resultado_peor["peor_5d"] is not None and resultado_peor["peor_10d"] is not None:
             col_5d, col_10d = st.columns(2)
-            col_5d.metric("Peor retorno acumulado 5 días hábiles (ECH)", f"{resultado_peor['peor_5d'] * 100:+.2f}%")
-            col_10d.metric("Peor retorno acumulado 10 días hábiles (ECH)", f"{resultado_peor['peor_10d'] * 100:+.2f}%")
+            col_5d.metric("Peor retorno acumulado 5 días hábiles (ECH)", f"{fmt_cl(resultado_peor['peor_5d'] * 100, '+.2f')}%")
+            col_10d.metric("Peor retorno acumulado 10 días hábiles (ECH)", f"{fmt_cl(resultado_peor['peor_10d'] * 100, '+.2f')}%")
             st.caption(f"Calculado sobre {resultado_peor['n_obs']} retornos diarios reales del proxy ECH.")
 
             if pd.notna(beta_portafolio_5):
                 col_port_5d, col_port_10d = st.columns(2)
                 col_port_5d.metric(
                     "Impacto estimado en el portafolio (shock 5 días)",
-                    f"{beta_portafolio_5 * resultado_peor['peor_5d'] * 100:+.2f}%",
+                    f"{fmt_cl(beta_portafolio_5 * resultado_peor['peor_5d'] * 100, '+.2f')}%",
                 )
                 col_port_10d.metric(
                     "Impacto estimado en el portafolio (shock 10 días)",
-                    f"{beta_portafolio_5 * resultado_peor['peor_10d'] * 100:+.2f}%",
+                    f"{fmt_cl(beta_portafolio_5 * resultado_peor['peor_10d'] * 100, '+.2f')}%",
                 )
 
             col_tab5, col_tab10 = st.columns(2)
@@ -4296,9 +4303,9 @@ def _trd_estadisticas_proceso(cerradas) -> None:
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Expectativa (R)",
-              "—" if general.expectativa_r is None else f"{general.expectativa_r:.2f}")
+              "—" if general.expectativa_r is None else f"{fmt_cl(general.expectativa_r, '.2f')}")
     m2.metric("Aciertos",
-              "—" if general.aciertos_pct is None else f"{general.aciertos_pct:.0f}%")
+              "—" if general.aciertos_pct is None else f"{fmt_cl(general.aciertos_pct, '.0f')}%")
     m3.metric("Peor racha de pérdidas", general.peor_racha)
     m4.metric("Operaciones cerradas", general.n)
 
@@ -4493,12 +4500,12 @@ def _trd_planes_evento() -> None:
     if valido:
         ve = valor_esperado_pips(filas)
         if ve is not None:
-            st.success(f"Las probabilidades suman {suma:.1f}%. "
-                       f"**Valor esperado: {ve:+.1f} pips.**")
+            st.success(f"Las probabilidades suman {fmt_cl(suma, '.1f')}%. "
+                       f"**Valor esperado: {fmt_cl(ve, '+.1f')} pips.**")
         else:
             sin_mov = [f["escenario"] for f in filas if f.get("movimiento_pips") is None]
             st.warning(
-                f"Las probabilidades suman {suma:.1f}%, pero falta el movimiento "
+                f"Las probabilidades suman {fmt_cl(suma, '.1f')}%, pero falta el movimiento "
                 f"esperado en: {', '.join(sin_mov)}. Sin ese dato no se calcula el "
                 f"valor esperado: completarlo con un cero diría que ese escenario no "
                 f"mueve el precio, que es una afirmación y no un dato faltante."
@@ -4545,10 +4552,10 @@ def _trd_revision_semanal(cerradas) -> None:
     r1, r2, r3, r4 = st.columns(4)
     r1.metric("Operaciones", est.n)
     r2.metric("Expectativa (R)",
-              "—" if est.expectativa_r is None else f"{est.expectativa_r:.2f}")
+              "—" if est.expectativa_r is None else f"{fmt_cl(est.expectativa_r, '.2f')}")
     resultados = de_la_semana["resultado_clp"].dropna().astype(float)
-    r3.metric("Mayor ganadora", f"{resultados.max():,.0f}" if len(resultados) else "—")
-    r4.metric("Mayor perdedora", f"{resultados.min():,.0f}" if len(resultados) else "—")
+    r3.metric("Mayor ganadora", f"{fmt_cl(resultados.max(), ',.0f')}" if len(resultados) else "—")
+    r4.metric("Mayor perdedora", f"{fmt_cl(resultados.min(), ',.0f')}" if len(resultados) else "—")
 
     conteo = de_la_semana["tendencia_diario"].value_counts(dropna=False).to_dict()
     partes = [f"{k if pd.notna(k) else 'sin anotar'}: {v}" for k, v in conteo.items()]
@@ -4613,22 +4620,22 @@ def _trd_bloque_atr(atr, instrumento, riesgo_clp, pip_guardado, cotizaciones,
     c1, c2 = st.columns([1, 2])
     c1.metric(
         f"ATR del rango del día ({PERIODO_ATR})",
-        f"{atr.pips:,.1f} pips" if atr.pips is not None else f"{atr.valor:.6f}",
+        f"{fmt_cl(atr.pips, ',.1f')} pips" if atr.pips is not None else f"{fmt_cl(atr.valor, '.6f')}",
         help="Máximo menos mínimo de cada rueda, suavizado al modo de Wilder. "
              "Medido contra xStation el 12-10-2026 se parece más a su ATR que "
              "la cifra del rango verdadero; eso no es decir que coincida.")
 
-    verdadero = (f"{atr.pips_rango_verdadero:,.1f} pips"
+    verdadero = (f"{fmt_cl(atr.pips_rango_verdadero, ',.1f')} pips"
                  if atr.pips_rango_verdadero is not None
-                 else (f"{atr.valor_rango_verdadero:.6f}"
+                 else (f"{fmt_cl(atr.valor_rango_verdadero, '.6f')}"
                        if atr.valor_rango_verdadero is not None else "—"))
     c2.caption(
         f"**Rango verdadero: {verdadero}** — la misma cuenta contando además "
         f"los saltos entre cierres, con el mismo suavizado de Wilder.  \n"
-        f"En precio: **{atr.valor:.6f}**"
-        + (f" · {atr.valor_rango_verdadero:.6f} con rango verdadero"
+        f"En precio: **{fmt_cl(atr.valor, '.6f')}**"
+        + (f" · {fmt_cl(atr.valor_rango_verdadero, '.6f')} con rango verdadero"
            if atr.valor_rango_verdadero is not None else "")
-        + f"  \nSobre el precio: **{atr.porcentaje:.2f}%** · último dato del par: "
+        + f"  \nSobre el precio: **{fmt_cl(atr.porcentaje, '.2f')}%** · último dato del par: "
           f"**{atr.ultima_fecha:%d-%m-%Y}**"
     )
     st.caption(
@@ -4671,7 +4678,7 @@ def _trd_bloque_atr(atr, instrumento, riesgo_clp, pip_guardado, cotizaciones,
             f"{atr.sospechosos} día(s) con rango mayor a "
             f"{FACTOR_DIA_SOSPECHOSO} veces el mediano, en {atr.ruedas} ruedas. "
             f"Mueven el ATR "
-            + (f"{atr.inflacion_sospechosos:.1f}%"
+            + (f"{fmt_cl(atr.inflacion_sospechosos, '.1f')}%"
                if atr.inflacion_sospechosos is not None else "poco")
             + (", así que cambian poco el tamaño del stop." if perceptible
                else ", así que no cambian el tamaño del stop.")
@@ -4693,13 +4700,13 @@ def _trd_bloque_atr(atr, instrumento, riesgo_clp, pip_guardado, cotizaciones,
     stop_precio, stop_pips = stop_sugerido(atr, Decimal(str(multiplo)))
     if stop_pips is None:
         st.caption(
-            f"Stop sugerido en precio: **±{stop_precio:.6f}** desde la entrada. "
+            f"Stop sugerido en precio: **±{fmt_cl(stop_precio, '.6f')}** desde la entrada. "
             f"En pips no se puede: {atr.aviso_pips}.")
         return
 
     partes = [
-        f"**Stop sugerido: {stop_pips:,.0f} pips** "
-        f"({multiplo:.1f} × ATR, ±{stop_precio:.6f} desde el precio de entrada)."
+        f"**Stop sugerido: {fmt_cl(stop_pips, ',.0f')} pips** "
+        f"({fmt_cl(multiplo, '.1f')} × ATR, ±{fmt_cl(stop_precio, '.6f')} desde el precio de entrada)."
     ]
     # Qué tamaño daría ESE stop con el riesgo elegido. No cambia el campo de
     # arriba: es una cuenta paralela para comparar.
@@ -4707,8 +4714,8 @@ def _trd_bloque_atr(atr, instrumento, riesgo_clp, pip_guardado, cotizaciones,
                                      pip_guardado, cotizaciones, hoy, tasa_manual)
     if con_ese_stop.valor is not None:
         partes.append(
-            f"Con ese stop y tu riesgo de {riesgo_clp:,.0f} CLP serían "
-            f"**{con_ese_stop.valor:.2f} lotes**."
+            f"Con ese stop y tu riesgo de {fmt_cl(riesgo_clp, ',.0f')} CLP serían "
+            f"**{fmt_cl(con_ese_stop.valor, '.2f')} lotes**."
         )
     partes.append(
         "*No cambia el campo \"Distancia al stop\": ese sigue siendo el que "
@@ -4746,13 +4753,13 @@ def _trd_aviso_stop_ruido(instrumento, direccion, entrada, stop, atr,
         en_pips = ""
         if atr.pips is not None and resultado.distancia is not None:
             pips = resultado.distancia / (atr.valor / atr.pips)
-            en_pips = f" · {pips:,.0f} pips"
+            en_pips = f" · {fmt_cl(pips, ',.0f')} pips"
         detalle = (f"**{resultado.texto}.** El stop está a "
-                   f"**{resultado.ratio:.2f} ATR** de la entrada{en_pips}, con un "
-                   f"ATR de {atr.pips:,.1f} pips."
+                   f"**{fmt_cl(resultado.ratio, '.2f')} ATR** de la entrada{en_pips}, con un "
+                   f"ATR de {fmt_cl(atr.pips, ',.1f')} pips."
                    if atr.pips is not None else
                    f"**{resultado.texto}.** El stop está a "
-                   f"**{resultado.ratio:.2f} ATR** de la entrada.")
+                   f"**{fmt_cl(resultado.ratio, '.2f')} ATR** de la entrada.")
         if resultado.tramo == DENTRO:
             st.warning(detalle)
         else:
@@ -4943,7 +4950,7 @@ def _trd_formulario_editar(fila, catalogo, cotizaciones, hoy) -> None:
         tiene_atr = atr_viejo is not None and pd.notna(atr_viejo)
         e_recalcular = st.checkbox(
             f"Recalcular el ATR guardado "
-            + (f"(ahora hay {float(atr_viejo):.6f})" if tiene_atr
+            + (f"(ahora hay {fmt_cl(float(atr_viejo), '.6f')})" if tiene_atr
                else "(esta operación no tiene ATR guardado)"),
             key=f"trd_ed_recalc_{id_op}",
             help="Por defecto se mantiene el ATR del día en que registraste la "
@@ -5087,10 +5094,10 @@ def _trd_tabla_atr(catalogo, rangos, hoy) -> None:
             "Par": fila["nombre_xtb"],
             # En pips si el catálogo tiene el tamaño del pip; si no, en precio.
             # Nunca un número de pips inventado.
-            "ATR del rango del día": (f"{atr.pips:,.1f} pips" if atr.pips is not None
-                                      else f"{atr.valor:.6f} (sin pips)"),
-            "% del precio": f"{atr.porcentaje:.2f}%",
-            f"Stop {multiplo:.1f}× ATR": (f"{stop_pips:,.0f} pips"
+            "ATR del rango del día": (f"{fmt_cl(atr.pips, ',.1f')} pips" if atr.pips is not None
+                                      else f"{fmt_cl(atr.valor, '.6f')} (sin pips)"),
+            "% del precio": f"{fmt_cl(atr.porcentaje, '.2f')}%",
+            f"Stop {fmt_cl(multiplo, '.1f')}× ATR": (f"{fmt_cl(stop_pips, ',.0f')} pips"
                                           if stop_pips is not None else "sin pips"),
             "Último dato": f"{atr.ultima_fecha:%d-%m-%Y}",
             "Marcas": " · ".join(marcas),
@@ -5108,11 +5115,11 @@ def _trd_tabla_atr(catalogo, rangos, hoy) -> None:
         f"Ordenada por el ATR como porcentaje del precio, de mayor a menor: "
         f"arriba están los pares que más se mueven, que son los que piden un "
         f"stop más ancho en pips. El stop usa el múltiplo que tengas puesto "
-        f"arriba ({multiplo:.1f}×). Es para dimensionar el stop: no dice qué "
+        f"arriba ({fmt_cl(multiplo, '.1f')}×). Es para dimensionar el stop: no dice qué "
         f"par operar ni en qué dirección. Los pares sin tamaño de pip en el "
         f"catálogo muestran el ATR en precio. En Marcas solo aparecen los pares "
         f"cuyos días de rango anormal mueven el ATR más de "
-        f"{float(UMBRAL_INFLACION_MATERIAL):.0f}%: tener alguno es normal, lo "
+        f"{fmt_cl(float(UMBRAL_INFLACION_MATERIAL), '.0f')}%: tener alguno es normal, lo "
         f"que importa es que cambie el número."
     )
 
@@ -5145,10 +5152,10 @@ def _trd_stops_cerca_del_atr(abiertas, catalogo, rangos, hoy) -> None:
                                              fila.get("stop"), atr)
         if cerca:
             cercanos.append(
-                f"- **{instrumento}**: el stop está a **{en_atr:.2f} ATR** (rango "
+                f"- **{instrumento}**: el stop está a **{fmt_cl(en_atr, '.2f')} ATR** (rango "
                 f"del día) de la "
-                f"entrada ({abs(Decimal(str(fila['precio_entrada'])) - Decimal(str(fila['stop']))):.6f} "
-                f"contra un ATR de {atr.valor:.6f})"
+                f"entrada ({fmt_cl(abs(Decimal(str(fila['precio_entrada'])) - Decimal(str(fila['stop']))), '.6f')} "
+                f"contra un ATR de {fmt_cl(atr.valor, '.6f')})"
             )
 
     if cercanos:
@@ -5227,10 +5234,10 @@ def _trd_tabla_recuperacion(riesgo_clp, capital_clp) -> None:
               for n, r in tabla_de_rachas(fraccion, capital_clp)]
 
     lineas = [
-        f"Perder **{actual.perdida_clp:,.0f} CLP** te deja en "
-        f"{actual.capital_restante_clp:,.0f}. Para volver a "
-        f"{Decimal(str(capital_clp)):,.0f} tienes que ganar "
-        f"**{actual.ganancia_fraccion * 100:.2f}%** sobre lo que te quede: son los "
+        f"Perder **{fmt_cl(actual.perdida_clp, ',.0f')} CLP** te deja en "
+        f"{fmt_cl(actual.capital_restante_clp, ',.0f')}. Para volver a "
+        f"{fmt_cl(Decimal(str(capital_clp)), ',.0f')} tienes que ganar "
+        f"**{fmt_cl(actual.ganancia_fraccion * 100, '.2f')}%** sobre lo que te quede: son los "
         f"mismos pesos que perdiste, pero pesan más sobre un capital más chico.",
         "",
         "| Escenario | Pierdes | Te queda | Tienes que ganar |",
@@ -5238,9 +5245,9 @@ def _trd_tabla_recuperacion(riesgo_clp, capital_clp) -> None:
     ]
     for etiqueta, r in filas:
         lineas.append(
-            f"| {etiqueta} | {r.perdida_clp:,.0f} CLP "
-            f"({r.perdida_fraccion * 100:.2f}%) | {r.capital_restante_clp:,.0f} CLP | "
-            f"**{r.ganancia_fraccion * 100:.2f}%** |"
+            f"| {etiqueta} | {fmt_cl(r.perdida_clp, ',.0f')} CLP "
+            f"({fmt_cl(r.perdida_fraccion * 100, '.2f')}%) | {fmt_cl(r.capital_restante_clp, ',.0f')} CLP | "
+            f"**{fmt_cl(r.ganancia_fraccion * 100, '.2f')}%** |"
         )
     # Un solo st.markdown: cada llamada a st.* es un mensaje en la cola del
     # WebSocket, y esa cola tiene un tope de 500 por cliente.
@@ -5323,16 +5330,16 @@ def _trd_riesgo_agrupado(abiertas, catalogo, equity_actual, hoy) -> None:
         por_direccion = riesgo_por_direccion(posiciones)
 
         m1, m2, m3 = st.columns(3)
-        m1.metric("Riesgo total abierto", f"{bruto:,.0f} CLP",
+        m1.metric("Riesgo total abierto", f"{fmt_cl(bruto, ',.0f')} CLP",
                   help="La suma de los riesgos, tratando cada posición como "
                        "independiente. Es el mismo número del control de arriba.")
-        m2.metric("Riesgo agrupado estimado", f"{mayor:,.0f} CLP",
+        m2.metric("Riesgo agrupado estimado", f"{fmt_cl(mayor, ',.0f')} CLP",
                   help="El grupo más grande: la apuesta más grande que está "
                        "corriendo en los hechos. Sale de raíz(r' C r), la misma "
                        "fórmula del riesgo de una cartera, con los riesgos "
                        "firmados por la dirección.")
         m3.metric("Compras / ventas",
-                  f"{por_direccion['compra']:,.0f} / {por_direccion['venta']:,.0f}")
+                  f"{fmt_cl(por_direccion['compra'], ',.0f')} / {fmt_cl(por_direccion['venta'], ',.0f')}")
 
         if racimos:
             lineas = [
@@ -5345,8 +5352,8 @@ def _trd_riesgo_agrupado(abiertas, catalogo, equity_actual, hoy) -> None:
                 tickers = ", ".join(sorted({p["instrumento"] for p in g.posiciones}))
                 lineas.append(
                     f"- **{tickers}** → riesgo agrupado estimado "
-                    f"**{g.riesgo_agrupado:,.0f} CLP** "
-                    f"(bruto, sin compensar: {g.riesgo_bruto:,.0f})"
+                    f"**{fmt_cl(g.riesgo_agrupado, ',.0f')} CLP** "
+                    f"(bruto, sin compensar: {fmt_cl(g.riesgo_bruto, ',.0f')})"
                 )
                 lineas.extend(f"    - {d}" for d in g.detalle)
             # La linea en blanco corta la lista: sin ella, Markdown pega esta
@@ -5362,7 +5369,7 @@ def _trd_riesgo_agrupado(abiertas, catalogo, equity_actual, hoy) -> None:
         else:
             st.success(
                 f"Ninguna pareja de posiciones abiertas supera una correlación de "
-                f"{umbral:.2f}. Cada una es, por ahora, una apuesta distinta."
+                f"{fmt_cl(umbral, '.2f')}. Cada una es, por ahora, una apuesta distinta."
             )
 
         alertas = evaluar_limites(grupos, posiciones, tope_grupo, tope_dir)
@@ -5590,7 +5597,7 @@ def render_divisas():
         )
     else:
         desde = estado_cuenta.iloc[0]["momento"]
-        st.caption(f"Último equity registrado: **{equity_actual:,.0f} CLP** ({desde:%d-%m-%Y %H:%M}).")
+        st.caption(f"Último equity registrado: **{fmt_cl(equity_actual, ',.0f')} CLP** ({desde:%d-%m-%Y %H:%M}).")
 
     # ----------------------------------------------------------- calculador
     st.divider()
@@ -5645,9 +5652,9 @@ def render_divisas():
     else:
         pip = valor_pip_clp(instrumento, 1, pip_guardado, cotizaciones, hoy, tasa_manual)
         col_r1, col_r2, col_r3 = st.columns(3)
-        col_r1.metric("Lotes", f"{resultado.valor:.2f}")
-        col_r2.metric("Riesgo", f"{riesgo_clp:,.0f} CLP")
-        col_r3.metric("Valor del pip (1 lote)", f"{pip.valor:,.0f} CLP")
+        col_r1.metric("Lotes", f"{fmt_cl(resultado.valor, '.2f')}")
+        col_r2.metric("Riesgo", f"{fmt_cl(riesgo_clp, ',.0f')} CLP")
+        col_r3.metric("Valor del pip (1 lote)", f"{fmt_cl(pip.valor, ',.0f')} CLP")
 
         margen_001 = fila_cat["margen_001_clp"]
         if pd.notna(margen_001) and margen_001 is not None:
@@ -5656,8 +5663,8 @@ def render_divisas():
             pct_lim = margen_est / limite * 100 if limite > 0 else Decimal(0)
             nivel = "🔴" if pct_lim >= 100 else ("🟡" if pct_lim >= 67 else "🟢")
             st.markdown(
-                f"{nivel} **Margen estimado: {margen_est:,.0f} CLP** "
-                f"({pct_lim:.0f}% del límite de {limite:,.0f} por subyacente). "
+                f"{nivel} **Margen estimado: {fmt_cl(margen_est, ',.0f')} CLP** "
+                f"({fmt_cl(pct_lim, '.0f')}% del límite de {fmt_cl(limite, ',.0f')} por subyacente). "
                 f"Escalado linealmente desde el margen por 0,01 lotes del ticket."
             )
         else:
@@ -5893,9 +5900,9 @@ def render_divisas():
                         pips = distancia / Decimal(str(pip_i))
                         riesgo_guardado = pips * pip_calc.valor * Decimal(str(d_lotes))
                         detalle_riesgo = [
-                            f"distancia al stop: |{d_entrada} - {d_stop}| = {pips:.1f} pips",
-                            f"{pips:.1f} pips x {pip_calc.valor:,.0f} CLP/pip x {d_lotes} "
-                            f"lotes = {riesgo_guardado:,.0f} CLP",
+                            f"distancia al stop: |{d_entrada} - {d_stop}| = {fmt_cl(pips, '.1f')} pips",
+                            f"{fmt_cl(pips, '.1f')} pips x {fmt_cl(pip_calc.valor, ',.0f')} CLP/pip x {d_lotes} "
+                            f"lotes = {fmt_cl(riesgo_guardado, ',.0f')} CLP",
                         ]
 
                 # Validación de los campos de proceso ANTES de tocar la base:
@@ -6121,10 +6128,10 @@ def render_divisas():
         res = cerradas["resultado_clp"].dropna().astype(float)
         ganadoras = (res > 0).sum()
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Resultado neto", f"{res.sum():,.0f} CLP")
-        m2.metric("Tasa de acierto", f"{ganadoras / len(res) * 100:.0f}%")
-        m3.metric("Ganancia media", f"{res[res > 0].mean():,.0f} CLP" if ganadoras else "—")
-        m4.metric("Pérdida media", f"{res[res < 0].mean():,.0f} CLP" if (res < 0).any() else "—")
+        m1.metric("Resultado neto", f"{fmt_cl(res.sum(), ',.0f')} CLP")
+        m2.metric("Tasa de acierto", f"{fmt_cl(ganadoras / len(res) * 100, '.0f')}%")
+        m3.metric("Ganancia media", f"{fmt_cl(res[res > 0].mean(), ',.0f')} CLP" if ganadoras else "—")
+        m4.metric("Pérdida media", f"{fmt_cl(res[res < 0].mean(), ',.0f')} CLP" if (res < 0).any() else "—")
 
     if not estado_cuenta.empty and len(estado_cuenta) > 1:
         st.markdown("#### Curva de equity")
@@ -6374,17 +6381,17 @@ if _seccion == "Modelo de Recesión EEUU":
 
         st.info(
             f"**Comparación justa (fila 2 vs 3, mismo período 1986-2026):** la "
-            f"sensibilidad del modelo original CAE a {m_restringido['sensibilidad']:.1%} "
+            f"sensibilidad del modelo original CAE a {fmt_cl(m_restringido['sensibilidad'], '.1%')} "
             "en este subperíodo — no detecta ninguna de las 12 recesiones-trimestre "
             "de esa ventana usando solo g_lag y p_lag. Las 4 variables de FRED la "
-            f"suben a {m_extendido['sensibilidad']:.1%}. La mejora real atribuible a "
+            f"suben a {fmt_cl(m_extendido['sensibilidad'], '.1%')}. La mejora real atribuible a "
             "las variables nuevas es mucho mayor de lo que sugería comparar "
-            f"directamente 1 vs 3 ({m_original['sensibilidad']:.1%} → "
-            f"{m_extendido['sensibilidad']:.1%}).\n\n"
+            f"directamente 1 vs 3 ({fmt_cl(m_original['sensibilidad'], '.1%')} → "
+            f"{fmt_cl(m_extendido['sensibilidad'], '.1%')}).\n\n"
             f"**Comparación de período (fila 1 vs 2, mismos predictores):** la "
             "sensibilidad del modelo original NO mejora por estar en un subperíodo "
-            f"más fácil — al contrario, cae de {m_original['sensibilidad']:.1%} a "
-            f"{m_restringido['sensibilidad']:.1%}. Esto descarta la hipótesis de que "
+            f"más fácil — al contrario, cae de {fmt_cl(m_original['sensibilidad'], '.1%')} a "
+            f"{fmt_cl(m_restringido['sensibilidad'], '.1%')}. Esto descarta la hipótesis de que "
             "1986-2026 sea un período 'más fácil': las recesiones recientes (2001, "
             "2008-09, 2020) son en realidad más difíciles de anticipar con solo "
             "crecimiento del PIB y pendiente de la curva rezagados que las recesiones "
@@ -6403,8 +6410,8 @@ if _seccion == "Modelo de Recesión EEUU":
             "para 2008-09 (probabilidad máxima 0.32) pero ninguna señal útil para "
             "1990-91, 2001 o 2020. Usando el mismo criterio objetivo de corte óptimo "
             "(maximización de precisión global) aplicado al modelo original completo, "
-            f"el corte resultante para este modelo restringido es {corte_optimo['corte']:.2f} "
-            f"— punto en el cual la sensibilidad es {corte_optimo['sensibilidad']:.0%}. Esto "
+            f"el corte resultante para este modelo restringido es {fmt_cl(corte_optimo['corte'], '.2f')} "
+            f"— punto en el cual la sensibilidad es {fmt_cl(corte_optimo['sensibilidad'], '.0%')}. Esto "
             "confirma que la pérdida de poder predictivo del modelo de dos variables "
             "en el período moderno es real, y no un artefacto de la elección del "
             "punto de corte."
@@ -7468,19 +7475,19 @@ def _dtd_calculadoras(_datos_reales):
         _wacc = (1 - _wd) * _ke + _wd * _kd_post + _sh_wacc
 
         _m1, _m2, _m3, _m4 = st.columns(4)
-        _m1.metric("Costo de equity (CAPM)", f"{_ke:.2f} %")
-        _m2.metric("Costo de deuda (después de imp.)", f"{_kd_post:.2f} %")
-        _m3.metric("WACC ponderado", f"{_wacc:.2f} %")
+        _m1.metric("Costo de equity (CAPM)", f"{fmt_cl(_ke, '.2f')} %")
+        _m2.metric("Costo de deuda (después de imp.)", f"{fmt_cl(_kd_post, '.2f')} %")
+        _m3.metric("WACC ponderado", f"{fmt_cl(_wacc, '.2f')} %")
         _valor = None
         if _wacc <= _g:
             _m4.metric("Valor implícito", "—")
             st.warning(
-                f"WACC ({_wacc:.2f} %) ≤ g ({_g:.2f} %): el modelo de crecimiento perpetuo "
+                f"WACC ({fmt_cl(_wacc, '.2f')} %) ≤ g ({fmt_cl(_g, '.2f')} %): el modelo de crecimiento perpetuo "
                 "no aplica (denominador ≤ 0). Baja el shock o revisa g."
             )
         else:
             _valor = _flujo * (1 + _g / 100) / ((_wacc - _g) / 100)
-            _m4.metric("Valor implícito (crec. perpetuo)", f"{_valor:,.1f}")
+            _m4.metric("Valor implícito (crec. perpetuo)", f"{fmt_cl(_valor, ',.1f')}")
 
         _xs = np.linspace(_g + 0.25, max(_wacc + 4, 20.0), 160)
         _ys = _flujo * (1 + _g / 100) / ((_xs - _g) / 100)
@@ -7503,9 +7510,9 @@ def _dtd_calculadoras(_datos_reales):
         _peg = _pe_emp / _g_eps if _g_eps > 0 else None
         _prima = (_pe_emp / _pe_sec - 1) * 100 if _pe_sec else None
         _pq1, _pq2 = st.columns(2)
-        _pq1.metric("PEG resultante", f"{_peg:.2f}" if _peg is not None else "—")
+        _pq1.metric("PEG resultante", f"{fmt_cl(_peg, '.2f')}" if _peg is not None else "—")
         if _prima is not None:
-            _pq2.metric("Prima de P/E vs. sector", f"{_prima:+.0f} %")
+            _pq2.metric("Prima de P/E vs. sector", f"{fmt_cl(_prima, '+.0f')} %")
         st.caption(
             "PEG < 1 es una **heurística común, no una regla absoluta**, para juzgar si una prima "
             "de valoración está justificada por el crecimiento esperado. Mueve el slider para ver "
@@ -7531,9 +7538,9 @@ def _dtd_calculadoras(_datos_reales):
             _margen_new = _ebit_new / _ventas * 100
             _cambio = (_ebit_new / _ebit0 - 1) * 100 if _ebit0 else 0.0
             _g1, _g2, _g3 = st.columns(3)
-            _g1.metric("Nuevo margen EBIT", f"{_margen_new:.1f} %", f"{_margen_new - _margen0:+.1f} pp")
-            _g2.metric("Nuevo EBIT", f"{_ebit_new:,.1f}", f"{-_delta:+,.1f}")
-            _g3.metric("Cambio en EBIT", f"{_cambio:+.1f} %")
+            _g1.metric("Nuevo margen EBIT", f"{fmt_cl(_margen_new, '.1f')} %", f"{fmt_cl(_margen_new - _margen0, '+.1f')} pp")
+            _g2.metric("Nuevo EBIT", f"{fmt_cl(_ebit_new, ',.1f')}", f"{fmt_cl(-_delta, '+,.1f')}")
+            _g3.metric("Cambio en EBIT", f"{fmt_cl(_cambio, '+.1f')} %")
             _xs3 = np.linspace(0, 30, 61)
             _margen_curve = (_ebit0 - _costos_exp * _xs3 / 100) / _ventas * 100
             _figmg = px.line(x=_xs3, y=_margen_curve, labels={"x": "% de sobrecosto", "y": "Margen EBIT (%)"})
@@ -8091,13 +8098,13 @@ if _seccion == "Simulación Mesa de Dinero":
     diferencia = l_informado - saldo_esperado
 
     col_res1, col_res2, col_res3 = st.columns(3)
-    col_res1.metric("Saldo esperado (calculado)", f"${saldo_esperado:,.0f}".replace(",", "."))
-    col_res2.metric("Saldo informado", f"${l_informado:,.0f}".replace(",", "."))
+    col_res1.metric("Saldo esperado (calculado)", f"${fmt_cl(saldo_esperado, ',.0f')}".replace(",", "."))
+    col_res2.metric("Saldo informado", f"${fmt_cl(l_informado, ',.0f')}".replace(",", "."))
     with col_res3:
         if abs(diferencia) < 1:
             st.success("✅ Cuadra")
         else:
-            st.error(f"⚠️ No cuadra: ${abs(diferencia):,.0f}".replace(",", "."))
+            st.error(f"⚠️ No cuadra: ${fmt_cl(abs(diferencia), ',.0f')}".replace(",", "."))
 
     st.markdown("**Encaje / reserva técnica**")
     col_e1, col_e2, col_e3 = st.columns(3)
@@ -8112,12 +8119,12 @@ if _seccion == "Simulación Mesa de Dinero":
     e_resultado = e_disp - e_requerido
 
     col_e4, col_e5 = st.columns(2)
-    col_e4.metric("Encaje requerido", f"${e_requerido:,.0f}".replace(",", "."))
+    col_e4.metric("Encaje requerido", f"${fmt_cl(e_requerido, ',.0f')}".replace(",", "."))
     with col_e5:
         if e_resultado >= 0:
-            st.success(f"Excedente de ${e_resultado:,.0f}".replace(",", "."))
+            st.success(f"Excedente de ${fmt_cl(e_resultado, ',.0f')}".replace(",", "."))
         else:
-            st.error(f"Déficit de encaje: ${abs(e_resultado):,.0f}".replace(",", "."))
+            st.error(f"Déficit de encaje: ${fmt_cl(abs(e_resultado), ',.0f')}".replace(",", "."))
 
     with st.expander("📟 Funciones Bloomberg de referencia — tasas y mercado monetario"):
         _tabla_bloomberg([
@@ -8177,13 +8184,13 @@ if _seccion == "Simulación Mesa de Dinero":
 
         col_p1, col_p2, col_p3, col_p4 = st.columns(4)
         col_p1.metric(
-            "Peso total", f"{peso_total:.1f}%",
+            "Peso total", f"{fmt_cl(peso_total, '.1f')}%",
             delta=None if abs(peso_total - 100) < 0.01 else "no suma 100%",
             delta_color="inverse",
         )
-        col_p2.metric("Retorno portafolio", f"{retorno_portafolio:.2f}%")
-        col_p3.metric("Volatilidad portafolio", f"{vol_portafolio:.2f}%")
-        col_p4.metric("Sharpe portafolio", f"{sharpe_portafolio:.2f}" if sharpe_portafolio is not None else "—")
+        col_p2.metric("Retorno portafolio", f"{fmt_cl(retorno_portafolio, '.2f')}%")
+        col_p3.metric("Volatilidad portafolio", f"{fmt_cl(vol_portafolio, '.2f')}%")
+        col_p4.metric("Sharpe portafolio", f"{fmt_cl(sharpe_portafolio, '.2f')}" if sharpe_portafolio is not None else "—")
 
     st.caption(
         "La volatilidad del portafolio aquí es un promedio ponderado simple entre "
@@ -8386,7 +8393,7 @@ if _seccion == "Simulación Mesa de Dinero":
     escenario = st.session_state["md_escenario"]
 
     col_esc1, col_esc2 = st.columns(2)
-    col_esc1.metric("Excedente a colocar hoy", f"${escenario['excedente']:,.0f}".replace(",", "."))
+    col_esc1.metric("Excedente a colocar hoy", f"${fmt_cl(escenario['excedente'], ',.0f')}".replace(",", "."))
     col_esc2.metric("No necesitas el efectivo antes de", f"{escenario['horizonte']} día(s)")
 
     df_instrumentos = pd.DataFrame([
@@ -8420,7 +8427,7 @@ if _seccion == "Simulación Mesa de Dinero":
                 f"que vender o rescatar anticipadamente — con riesgo de precio o multa, exactamente lo "
                 f"que la tesorería trata de evitar."
                 + (f" La mejor opción sin ese riesgo hoy era **{mejor_seguro_nombre}** al "
-                   f"{seguros[mejor_seguro_nombre]['tasa']:.2f}%." if mejor_seguro_nombre else "")
+                   f"{fmt_cl(seguros[mejor_seguro_nombre]['tasa'], '.2f')}%." if mejor_seguro_nombre else "")
             )
             eficiencia = 0.0
         elif mejor_seguro_nombre and eleccion != mejor_seguro_nombre:
@@ -8428,14 +8435,14 @@ if _seccion == "Simulación Mesa de Dinero":
             eficiencia = (elegido["tasa"] / seguros[mejor_seguro_nombre]["tasa"]) * 100
             st.warning(
                 f"El plazo calza bien, pero dejaste tasa sobre la mesa: **{mejor_seguro_nombre}** "
-                f"ofrecía {seguros[mejor_seguro_nombre]['tasa']:.2f}% (vs. {elegido['tasa']:.2f}% "
-                f"elegido), {diferencia_tasa:.2f} puntos más, sin asumir más riesgo de liquidez para "
+                f"ofrecía {fmt_cl(seguros[mejor_seguro_nombre]['tasa'], '.2f')}% (vs. {fmt_cl(elegido['tasa'], '.2f')}% "
+                f"elegido), {fmt_cl(diferencia_tasa, '.2f')} puntos más, sin asumir más riesgo de liquidez para "
                 f"este horizonte."
             )
         else:
             eficiencia = 100.0
             st.success(
-                f"✅ Calce óptimo: {eleccion} a {elegido['tasa']:.2f}% era la mejor tasa disponible "
+                f"✅ Calce óptimo: {eleccion} a {fmt_cl(elegido['tasa'], '.2f')}% era la mejor tasa disponible "
                 f"que seguía cubriendo tu necesidad de liquidez en {escenario['horizonte']} día(s)."
             )
 
@@ -8451,7 +8458,7 @@ if _seccion == "Simulación Mesa de Dinero":
         st.markdown("**Tu historial de rondas (esta sesión)**")
         st.dataframe(df_hist_coloc, hide_index=True, use_container_width=True)
         st.caption(
-            f"Eficiencia promedio: {df_hist_coloc['Eficiencia'].mean():.0f}% (100% = elegiste "
+            f"Eficiencia promedio: {fmt_cl(df_hist_coloc['Eficiencia'].mean(), '.0f')}% (100% = elegiste "
             "siempre la mejor tasa disponible sin descalce de liquidez). Se reinicia si recargas "
             "la página — es para practicar en la sesión, no queda guardado en el historial de la BD."
         )
@@ -8633,9 +8640,9 @@ if _seccion == "Simulación Mesa de Dinero":
         hide_index=True, use_container_width=True,
     )
     st.caption(
-        f"**Criterio 1:** PE < 1 / yield AAA = 1 / {RV_SCREENER_YIELD_AAA:.2f} = "
-        f"**{RV_SCREENER_UMBRAL_C1:.0f}**.  ·  **Criterio 2:** PE < "
-        f"{RV_SCREENER_FACTOR_C2:.0%} del PE promedio de los últimos 5 años de esa acción."
+        f"**Criterio 1:** PE < 1 / yield AAA = 1 / {fmt_cl(RV_SCREENER_YIELD_AAA, '.2f')} = "
+        f"**{fmt_cl(RV_SCREENER_UMBRAL_C1, '.0f')}**.  ·  **Criterio 2:** PE < "
+        f"{fmt_cl(RV_SCREENER_FACTOR_C2, '.0%')} del PE promedio de los últimos 5 años de esa acción."
     )
 
     seleccion_a = st.multiselect(
@@ -8705,7 +8712,7 @@ if _seccion == "Simulación Mesa de Dinero":
             "Intento": len(st.session_state["rv_screener_historial"]) + 1,
             "Marcaste": ", ".join(sorted(elegidas_a)) or "(ninguna)",
             "Respuesta": ", ".join(sorted(RV_SCREENER_CORRECTAS)) or "(ninguna)",
-            "Acierto": f"{acierto_a:.0%}",
+            "Acierto": f"{fmt_cl(acierto_a, '.0%')}",
         })
 
     if st.session_state["rv_screener_historial"]:
@@ -8760,8 +8767,8 @@ if _seccion == "Simulación Mesa de Dinero":
         pd.DataFrame([
             {
                 "Acción": l,
-                "Performance año pasado": f"{RV_CONTRARIAN[l]['ly']:+.0%}",
-                "Performance 6 meses después": f"{RV_CONTRARIAN[l]['m6']:+.0%}",
+                "Performance año pasado": f"{fmt_cl(RV_CONTRARIAN[l]['ly'], '+.0%')}",
+                "Performance 6 meses después": f"{fmt_cl(RV_CONTRARIAN[l]['m6'], '+.0%')}",
             }
             for l in orden_b
         ]),
@@ -8810,20 +8817,20 @@ if _seccion == "Simulación Mesa de Dinero":
                 pd.DataFrame([
                     {"Cartera": "Tuya",
                      "Acciones": ", ".join(sorted(elegidas_b)),
-                     "Retorno 6 meses (equal-weight)": f"{ret_usuario:+.2%}"},
+                     "Retorno 6 meses (equal-weight)": f"{fmt_cl(ret_usuario, '+.2%')}"},
                     {"Cartera": "Contrarian (5 peores reales)",
                      "Acciones": ", ".join(sorted(correctas_b)),
-                     "Retorno 6 meses (equal-weight)": f"{RV_CONTRARIAN_RET_PEORES:+.2%}"},
+                     "Retorno 6 meses (equal-weight)": f"{fmt_cl(RV_CONTRARIAN_RET_PEORES, '+.2%')}"},
                     {"Cartera": "Momentum (5 mejores)",
                      "Acciones": ", ".join(sorted(RV_CONTRARIAN_MEJORES)),
-                     "Retorno 6 meses (equal-weight)": f"{RV_CONTRARIAN_RET_MEJORES:+.2%}"},
+                     "Retorno 6 meses (equal-weight)": f"{fmt_cl(RV_CONTRARIAN_RET_MEJORES, '+.2%')}"},
                 ]),
                 hide_index=True, use_container_width=True,
             )
             st.caption(
                 f"En estos datos ganó la cartera **contrarian**: "
-                f"{RV_CONTRARIAN_RET_PEORES:+.1%} vs. {RV_CONTRARIAN_RET_MEJORES:+.1%} de "
-                f"momentum ({(RV_CONTRARIAN_RET_PEORES - RV_CONTRARIAN_RET_MEJORES):+.1%} de "
+                f"{fmt_cl(RV_CONTRARIAN_RET_PEORES, '+.1%')} vs. {fmt_cl(RV_CONTRARIAN_RET_MEJORES, '+.1%')} de "
+                f"momentum ({fmt_cl((RV_CONTRARIAN_RET_PEORES - RV_CONTRARIAN_RET_MEJORES), '+.1%')} de "
                 "diferencia). Las que más cayeron el año pasado (G −20%, M −11%) rebotaron "
                 "(+3% cada una a 6 meses), mientras que las estrellas del año pasado se dieron "
                 "vuelta (J: +14% → −8%; E: +10% → −3%). Es el patrón de **mean reversion**: "
@@ -8835,8 +8842,8 @@ if _seccion == "Simulación Mesa de Dinero":
             st.session_state["rv_contrarian_historial"].append({
                 "Intento": len(st.session_state["rv_contrarian_historial"]) + 1,
                 "Tu cartera": ", ".join(sorted(elegidas_b)),
-                "Tu retorno 6m": f"{ret_usuario:+.2%}",
-                "Acierto vs 5 peores": f"{acierto_b:.0%}",
+                "Tu retorno 6m": f"{fmt_cl(ret_usuario, '+.2%')}",
+                "Acierto vs 5 peores": f"{fmt_cl(acierto_b, '.0%')}",
             })
 
     if st.session_state["rv_contrarian_historial"]:

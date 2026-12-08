@@ -38,6 +38,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 
@@ -337,11 +338,11 @@ def comparacion_con_yahoo(vol_modelo, vol_yahoo) -> str:
     a, b = round(propia * 100, 1), round(yahoo * 100, 1)
     diferencia = round(a - b, 1)
     if diferencia == 0:
-        cifra = "Diferencia: 0.0 puntos porcentuales."
+        cifra = "Diferencia: 0,0 puntos porcentuales."
     else:
-        cifra = (f"Diferencia: {abs(diferencia):.1f} puntos porcentuales ({a:.1f}% − {b:.1f}%; la propia está "
+        cifra = (f"Diferencia: {fmt_cl(abs(diferencia), '.1f')} puntos porcentuales ({fmt_cl(a, '.1f')}% − {fmt_cl(b, '.1f')}%; la propia está "
                  f"{'por sobre' if diferencia > 0 else 'por debajo de'} la del proveedor).")
-    return (f"Referencia del proveedor: Yahoo Finance informa una volatilidad implícita de {b:.1f}% para este contrato, "
+    return (f"Referencia del proveedor: Yahoo Finance informa una volatilidad implícita de {fmt_cl(b, '.1f')}% para este contrato, "
             f"calculada con su propio método; no es un valor verdadero ni sirve para validar el cálculo de esta página. "
             f"{cifra} Las diferencias pueden originarse en {CAUSAS_POSIBLES}; con los datos disponibles no se puede "
             f"determinar cuál explica la de este contrato.")
@@ -418,8 +419,8 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Subyacente (S)", f"{rfui._fmt(spot, 2)}")
     c2.metric("Strike (K)", f"{rfui._fmt(strike, 2)}")
-    c3.metric("Tiempo al vencimiento (T)", tv.texto_de_tiempo(T), help=f"T = {T:.6f} años (ACT/365F).")
-    c4.metric("Tasa libre de riesgo (r)", f"{r * 100:.2f}%")
+    c3.metric("Tiempo al vencimiento (T)", tv.texto_de_tiempo(T), help=f"T = {fmt_cl(T, '.6f')} años (ACT/365F).")
+    c4.metric("Tasa libre de riesgo (r)", f"{fmt_cl(r * 100, '.2f')}%")
     c5.metric("Precio de mercado", f"{rfui._fmt(precio_mercado, 2)}")
     if tasa_recortada:
         st.caption(
@@ -440,7 +441,7 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         precio_con_realizada = bs.precio(spot, strike, T, r, vol_realizada, tipo)
         st.markdown(
             f"**Con la volatilidad REALIZADA** (lo que el precio de {ticker} se movió de verdad en el último año: "
-            f"{vol_realizada * 100:.1f}%), Black-Scholes da un precio teórico de **{rfui._fmt(precio_con_realizada, 2)}**, "
+            f"{fmt_cl(vol_realizada * 100, '.1f')}%), Black-Scholes da un precio teórico de **{rfui._fmt(precio_con_realizada, 2)}**, "
             f"contra un precio de mercado de **{rfui._fmt(precio_mercado, 2)}**."
             + (" El mercado paga más de lo que la volatilidad pasada justificaría."
                if precio_mercado > precio_con_realizada
@@ -453,7 +454,7 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if vol_implicita is not None:
         st.markdown(
             f"**Despejando al revés** — qué volatilidad hace que Black-Scholes dé exactamente el precio de mercado — "
-            f"sale una **volatilidad implícita de {vol_implicita * 100:.1f}%**."
+            f"sale una **volatilidad implícita de {fmt_cl(vol_implicita * 100, '.1f')}%**."
         )
         st.caption(comparacion_con_yahoo(vol_implicita, fila.get("impliedVolatility")))
         if vol_realizada is not None:
@@ -461,7 +462,7 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
             if abs(diferencia) < 0.05:
                 comparacion = "prácticamente igual a la realizada"
             else:
-                comparacion = f"{abs(diferencia):.1f} puntos {'por sobre' if diferencia > 0 else 'por debajo de'} la realizada"
+                comparacion = f"{fmt_cl(abs(diferencia), '.1f')} puntos {'por sobre' if diferencia > 0 else 'por debajo de'} la realizada"
             st.caption(
                 f"La implícita está {comparacion}. Que la implícita sea mayor es lo más común: el mercado suele cobrar "
                 "un premio por la incertidumbre futura, no solo repetir lo que ya pasó. Se conoce como *prima de riesgo "
@@ -480,11 +481,11 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         st.subheader("Las griegas de este contrato")
         st.caption("Calculadas con la volatilidad implícita (la que hace que el modelo calce con el precio de mercado).")
         d1, d2, d3, d4, d5 = st.columns(5)
-        d1.metric("Delta", f"{g.delta:+.3f}", help="Cuánto cambia el precio de la opción por 1 que sube el subyacente.")
-        d2.metric("Gamma", f"{g.gamma:.4f}", help="Cuánto cambia el delta por 1 que sube el subyacente.")
-        d3.metric("Theta (por día)", f"{g.theta:+.3f}", help="Cuánto pierde la opción de valor cada día que pasa, solo por el paso del tiempo.")
-        d4.metric("Vega (por 1 pp de vol.)", f"{g.vega:+.3f}", help="Cuánto cambia el precio si la volatilidad sube 1 punto porcentual.")
-        d5.metric("Rho (por 1 pp de tasa)", f"{g.rho:+.3f}", help="Cuánto cambia el precio si la tasa libre de riesgo sube 1 punto porcentual.")
+        d1.metric("Delta", f"{fmt_cl(g.delta, '+.3f')}", help="Cuánto cambia el precio de la opción por 1 que sube el subyacente.")
+        d2.metric("Gamma", f"{fmt_cl(g.gamma, '.4f')}", help="Cuánto cambia el delta por 1 que sube el subyacente.")
+        d3.metric("Theta (por día)", f"{fmt_cl(g.theta, '+.3f')}", help="Cuánto pierde la opción de valor cada día que pasa, solo por el paso del tiempo.")
+        d4.metric("Vega (por 1 pp de vol.)", f"{fmt_cl(g.vega, '+.3f')}", help="Cuánto cambia el precio si la volatilidad sube 1 punto porcentual.")
+        d5.metric("Rho (por 1 pp de tasa)", f"{fmt_cl(g.rho, '+.3f')}", help="Cuánto cambia el precio si la tasa libre de riesgo sube 1 punto porcentual.")
 
     st.info(
         "**Lo que este paso no hace:** no descuenta dividendos del subyacente, no corrige por ser una opción americana "

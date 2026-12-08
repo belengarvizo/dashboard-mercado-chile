@@ -103,10 +103,10 @@ def test_clasificacion_de_un_cambio_en_los_bordes(cambio, umbral, clase):
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("d2, d5, d10, debe, no_debe", [
     (0.3, 0.0, -0.2, ["prácticamente no se movió", "no cambió (menos de 1 pb)"], ["subió", "bajó", "al alza", "a la baja"]),
-    (3.0, 1.0, -1.0, ["prácticamente no se movió", "+3.0 pb", "-1.0 pb"], ["subió", "bajó"]),
+    (3.0, 1.0, -1.0, ["prácticamente no se movió", "+3,0 pb", "-1,0 pb"], ["subió", "bajó"]),
     # la pendiente cambia exactamente 5 pb (el umbral): es un aplanamiento aunque ningún tramo sea material por sí solo
     (3.0, 1.0, -2.0, ["se aplanó sin que ninguno de los dos tramos se moviera de forma material", "disminuyó 5 pb"], ["subió", "bajó"]),
-    (-30.0, -29.0, -28.0, ["a la baja de forma aproximadamente paralela", "bajó 30 pb (0.30 pp)", "bajó 28 pb (0.28 pp)"], ["torsión"]),
+    (-30.0, -29.0, -28.0, ["a la baja de forma aproximadamente paralela", "bajó 30 pb (0,30 pp)", "bajó 28 pb (0,28 pp)"], ["torsión"]),
     (30.0, 0.0, -30.0, ["torsión", "subió 30 pb", "bajó 30 pb", "disminuyó 60 pb", "aplanamiento"], ["paralela"]),
     (10.0, 22.0, 35.0, ["se empinó en un contexto de alza de tasas, más intensa en el tramo largo", "aumentó 25 pb"], ["torsión"]),
     (-35.0, -22.0, -10.0, ["se empinó en un contexto de baja de tasas, más intensa en el tramo corto"], ["torsión"]),
@@ -114,7 +114,7 @@ def test_clasificacion_de_un_cambio_en_los_bordes(cambio, umbral, clase):
     (-10.0, -22.0, -35.0, ["se aplanó en un contexto de baja de tasas, más intensa en el tramo largo"], ["torsión"]),
     (-27.0, -30.0, -33.0, ["se desplazó a la baja, con un leve aplanamiento", "disminuyó 6 pb"], ["torsión", "se aplanó"]),
     (20.0, 40.0, 20.0, ["al alza de forma aproximadamente paralela", "El tramo de 5 años no acompañó", "+20 pb"], ["torsión"]),
-    (6.0, 1.0, -4.0, ["se aplanó por el alza del tramo corto", "subió 6 pb", "prácticamente no cambió (-4.0 pb)"],
+    (6.0, 1.0, -4.0, ["se aplanó por el alza del tramo corto", "subió 6 pb", "prácticamente no cambió (-4,0 pb)"],
      ["torsión", "contexto de alza"]),
 ])
 def test_forma_de_la_curva(d2, d5, d10, debe, no_debe):
@@ -156,7 +156,7 @@ def test_sin_curva_completa_la_evidencia_es_insuficiente():
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("cambio_pp, debe, no_debe", [
     (0.0, ["no cambió"], ["se amplió", "se comprimió"]),
-    (0.03, ["prácticamente no cambió", "+3.0 pb"], ["se amplió", "se comprimió"]),
+    (0.03, ["prácticamente no cambió", "+3,0 pb"], ["se amplió", "se comprimió"]),
     (0.12, ["se amplió 12 pb", "compensación más alta"], ["se comprimió"]),
     (-0.08, ["se comprimió 8 pb", "compensación más baja"], ["se amplió"]),
 ])
@@ -233,7 +233,7 @@ def test_la_comparacion_usa_la_tasa_de_referencia_de_cada_fondo():
     etfs = _tabla({"SHY": _fila(-2.00, 1.9, 1.10, plazo=2), "TLT": _fila(-15.00, 16.0, 0.95, plazo=20)})
     afirmacion = inf._afirmacion_comparacion(_datos(etfs))
     assert afirmacion.nivel == inf.NIVEL_INTERPRETACION
-    assert "13.11 pp" in afirmacion.texto and "15.51" not in afirmacion.texto
+    assert "13,11 pp" in afirmacion.texto and "15,51" not in afirmacion.texto
     assert "es consistente con sus distintas sensibilidades a tasas" in afirmacion.texto
     assert "aunque no la única" in afirmacion.texto  # el plazo no se presenta como causa exclusiva
 
@@ -405,7 +405,7 @@ def test_el_pdf_trae_la_lectura_la_nota_metodologica_y_los_recuadros_sin_cifras_
     assert "El spread Baa no cambió" in texto  # spread constante: ni «se amplió» ni «se comprimió»
     assert texto.count("Error frecuente") >= 3
     assert texto.count("—") == paginas  # el único «—» del PDF es el del pie de página
-    assert not CAUSAL.search(texto.split("6. QUÉ NO DICE ESTE INFORME")[0].replace("No hay causas macroeconómicas", ""))
+    assert not CAUSAL.search(texto[:texto.upper().find("6. QUÉ NO DICE ESTE INFORME")].replace("No hay causas macroeconómicas", ""))
 
 
 def test_las_secciones_van_en_orden_y_el_titulo_de_la_seccion_2_es_neutral():
@@ -417,7 +417,7 @@ def test_las_secciones_van_en_orden_y_el_titulo_de_la_seccion_2_es_neutral():
     secciones = ["RESUMEN", "1. QUÉ PASÓ", "2. SENSIBILIDAD A TASAS Y ATRIBUCIÓN DE RETORNOS",
                  "3. EL OTRO MOTOR: EL RIESGO DE CRÉDITO", "4. CHILE: PESOS, UF Y POLÍTICA MONETARIA",
                  "5. QUÉ PASARÍA SI LAS TASAS SE MUEVEN", "6. QUÉ NO DICE ESTE INFORME"]
-    posiciones = [texto.find(s) for s in secciones]
+    posiciones = [texto.upper().find(s) for s in secciones]   # Fase H: títulos en tipo oración
     assert all(p >= 0 for p in posiciones), [s for s, p in zip(secciones, posiciones) if p < 0]
     assert posiciones == sorted(posiciones)
     assert "LA DURACIÓN MANDA" not in texto.upper()

@@ -15,6 +15,7 @@ QUÉ NO HACE
     dos últimas observaciones y se arman los textos. Sin dependencias de la base.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import pandas as pd
 
@@ -77,9 +78,9 @@ def mostrar_en_resumen(serie: pd.Series) -> None:
     if obs is None:
         return
     if obs["sin_cambio"]:
-        st.metric(ETIQUETA_RESUMEN, f"{obs['valor']:.2f} pp", help=AYUDA_RESUMEN)
+        st.metric(ETIQUETA_RESUMEN, f"{fmt_cl(obs['valor'], '.2f')} pp", help=AYUDA_RESUMEN)
     else:
-        st.metric(ETIQUETA_RESUMEN, f"{obs['valor']:.2f} pp", f"{obs['cambio']:+.2f} pp", delta_color="off",
+        st.metric(ETIQUETA_RESUMEN, f"{fmt_cl(obs['valor'], '.2f')} pp", f"{fmt_cl(obs['cambio'], '+.2f')} pp", delta_color="off",
                   help=AYUDA_RESUMEN)
     st.caption(texto_resumen(obs))
 
@@ -89,5 +90,5 @@ def parrafo_brief(serie: pd.Series) -> str | None:
     obs = ultimas_observaciones(serie)
     if obs is None:
         return None
-    return (f"<b>BCP 10Y − BCU 10Y spread:</b> {obs['valor']:.2f} pp as of {_dia(obs['fecha'])}. "
+    return (f"<b>BCP 10Y − BCU 10Y spread:</b> {fmt_cl(obs['valor'], '.2f')} pp as of {_dia(obs['fecha'])}. "
             f"It is {LIMITES_EN}")

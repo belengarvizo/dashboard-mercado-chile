@@ -11,6 +11,7 @@ QUÉ SE PRUEBA
     - Sin datos (falta un plazo, faltan todos los bonos, base vacía), la sección se dibuja sin inventar cifras.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import base64
 import os
@@ -102,7 +103,7 @@ def test_el_diferencial_es_la_resta_en_la_ultima_fecha_comun_y_va_en_pp(plazo, b
     juntas = pd.concat([_serie(macro, bcp), _serie(macro, bcu)], axis=1, join="inner").dropna()
     esperado = juntas.iloc[-1, 0] - juntas.iloc[-1, 1]
     metrica = _metrica(at, f"Diferencial BCP − BCU a {plazo} años")
-    assert metrica.value == f"{esperado:,.2f} pp"
+    assert metrica.value == f"{fmt_cl(esperado, ',.2f')} pp"
     assert juntas.index[-1] == corte
     assert f"Al {corte.strftime('%d-%m-%Y')}, última fecha con dato en ambas series" in [c.value for c in at.caption]
 
@@ -115,8 +116,8 @@ def test_cada_plazo_usa_sus_propias_series_y_su_propia_fecha():
                       f"Al {FECHAS[-30].strftime('%d-%m-%Y')}, última fecha con dato en ambas series"]
     v5 = _serie(macro, BCP5)[FECHAS[-5]] - _serie(macro, BCU5)[FECHAS[-5]]
     v10 = _serie(macro, BCP10)[FECHAS[-30]] - _serie(macro, BCU10)[FECHAS[-30]]
-    assert _metrica(at, "Diferencial BCP − BCU a 5 años").value == f"{v5:,.2f} pp"
-    assert _metrica(at, "Diferencial BCP − BCU a 10 años").value == f"{v10:,.2f} pp"
+    assert _metrica(at, "Diferencial BCP − BCU a 5 años").value == f"{fmt_cl(v5, ',.2f')} pp"
+    assert _metrica(at, "Diferencial BCP − BCU a 10 años").value == f"{fmt_cl(v10, ',.2f')} pp"
 
 
 def test_el_grafico_conserva_la_serie_y_la_muestra_en_pp():
@@ -137,7 +138,7 @@ def test_las_demas_tasas_y_el_diferencial_de_politica_no_cambian():
     macro = _macro()
     at = _abrir(macro)
     for etiqueta, nombre in ui.SERIES_TASAS.items():
-        assert _metrica(at, etiqueta).value == f"{_serie(macro, nombre).iloc[-1]:,.2f}%"
+        assert _metrica(at, etiqueta).value == f"{fmt_cl(_serie(macro, nombre).iloc[-1], ',.2f')}%"
     curva = next(d.value for d in at.dataframe if "Tasa (%)" in d.value.columns)
     assert list(curva["Bono"]) == ["BCP (pesos)"] * 3 + ["BCU (UF, tasa real)"] * 3
 

@@ -424,8 +424,8 @@ def test_limitacion_la_tabla_de_sensibilidad_es_lineal_y_la_convexidad_es_materi
         assert exacto - lineal > 0.5, dy  # la convexidad siempre suma: el lineal se queda corto al subir y exagera al caer
     tabla = inf._tabla_sensibilidad(pd.DataFrame(
         {"Duración medida (años)": [round(modificada, 2)], "Error de la duración": [0.2]}, index=["TLT"]))
-    assert tabla["+1.0 pp"].iloc[0] == ib.pct(-round(modificada, 2), 1, True)
-    assert tabla["-1.0 pp"].iloc[0] == ib.pct(round(modificada, 2), 1, True)
+    assert tabla["+1,0 pp"].iloc[0] == ib.pct(-round(modificada, 2), 1, True)
+    assert tabla["-1,0 pp"].iloc[0] == ib.pct(round(modificada, 2), 1, True)
     assert "ignora la convexidad" in inspect.getsource(inf.generar)
 
 
@@ -494,7 +494,7 @@ def test_las_cifras_de_chile_del_resumen_son_las_calculadas():
     assert chile["diferencial"] == pytest.approx(4.50 - 3.88)
     frase = _frase(inf._resumen(datos), "En Chile")
     # I-6c: la diferencia de dos tasas va en puntos porcentuales («7.20 pp»), no como tasa («7.20%»).
-    assert "7.20 pp" in frase and ib.pct(7.20) not in frase and ib.pct(8.40) in frase and ib.pct(1.20) in frase
+    assert "7,20 pp" in frase and ib.pct(7.20) not in frase and ib.pct(8.40) in frase and ib.pct(1.20) in frase
 
 
 def test_el_recuadro_de_la_uf_usa_las_tasas_de_los_datos_y_no_cifras_fijas():
@@ -513,7 +513,7 @@ def test_un_valor_que_redondea_a_cero_no_se_imprime_con_signo_negativo():
         "R² con la tasa": [0.76],
     }, index=["VCSH"])
     tabla = inf._tabla_atribucion(etfs)
-    assert not tabla.astype(str).apply(lambda c: c.str.contains(r"-0\.00\b")).any().any(), tabla.to_dict("records")
+    assert not tabla.astype(str).apply(lambda c: c.str.contains(r"-0[.,]00\b")).any().any(), tabla.to_dict("records")
 
 
 # ---------------------------------------------------------------------------

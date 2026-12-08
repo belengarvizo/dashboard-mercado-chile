@@ -15,6 +15,7 @@ ALCANCE DE LOS FORMULARIOS MANUALES
     iniciados exigen fijaciones observadas que FRI no tiene: se ven con el ejemplo de demostración, que trae las suyas.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 import os
@@ -112,7 +113,7 @@ def tabla_de_referencias(macro, fv: date) -> pd.DataFrame:
     for rotulo, serie, unidad, uso in filas:
         d = dato_bcch(macro, serie, fv)
         if d:
-            salida.append({"Dato": rotulo, "Valor": f"{d[0]:,.2f} {unidad}", "Fecha": d[1], "Para qué sirve y para qué no": uso})
+            salida.append({"Dato": rotulo, "Valor": f"{fmt_cl(d[0], ',.2f')} {unidad}", "Fecha": d[1], "Para qué sirve y para qué no": uso})
     return pd.DataFrame(salida)
 
 
@@ -133,7 +134,7 @@ def _curva(col, etiqueta: str, clave_ui: str, clave_curva: str, fri: tuple | Non
     if fri:
         opciones = ["Dato real de FRI (supuesto)", "Ingreso manual"]
         if col.radio(etiqueta, opciones, index=0 if preferir_fri else 1, horizontal=True, key=f"{clave_ui}_modo") == opciones[0]:
-            col.caption(f"{fri[0] * 100:,.4f} % continua · SUPUESTO · {fri[2]} · {fri[1]}")
+            col.caption(f"{fmt_cl(fri[0] * 100, ',.4f')} % continua · SUPUESTO · {fri[2]} · {fri[1]}")
             return _ins("curva_plana", clave_curva, "SUPUESTO", fri[2], fri[1], tasa_continua=fri[0], **extra)
     t = _pct(col, f"{etiqueta} (% anual, cero continua)", clave_ui,
              "Curva plana: una sola tasa cero continua para todos los plazos. FRI no tiene esta curva: ingrese la suya.")
@@ -151,10 +152,10 @@ def _observado_o_manual(col, etiqueta: str, clave_ui: str, observado: tuple | No
     modo = col.radio(etiqueta, opciones, horizontal=True, key=f"{clave_ui}_modo")
     if modo == primera:
         if sintetica:
-            col.caption(f"{observado[0]:,.2f} {unidad} · SUPUESTO · {FUENTE_SINTETICA} · {observado[1]}")
+            col.caption(f"{fmt_cl(observado[0], ',.2f')} {unidad} · SUPUESTO · {FUENTE_SINTETICA} · {observado[1]}")
             return observado[0], "SUPUESTO", FUENTE_SINTETICA, observado[1]
         fuente = f"{FUENTE_BCCH}, serie {SERIES_BCCH.get(serie, serie)}" if serie else FUENTE_BCCH
-        col.caption(f"{observado[0]:,.2f} {unidad} · OBSERVADO · {fuente} · {observado[1]}")
+        col.caption(f"{fmt_cl(observado[0], ',.2f')} {unidad} · OBSERVADO · {fuente} · {observado[1]}")
         return observado[0], "OBSERVADO", fuente, observado[1]
     v = col.number_input(f"{etiqueta} ({unidad})", value=None, key=f"{clave_ui}_val", placeholder="obligatorio")
     return v, "MANUAL", MANUAL, None
@@ -279,7 +280,7 @@ def opcion_divisa(fv: date, macro) -> dict | None:
     c7, c8, c9 = st.columns(3)
     sv, vol, ivol = supuesto_vol_usdclp(macro, fv), None, None
     if sv and c7.radio("Volatilidad", ["Realizada de FRI (supuesto)", "Ingreso manual"], horizontal=True, key="pf_od_vol_modo").startswith("Realizada"):
-        c7.caption(f"{sv[0] * 100:,.2f} % anual · SUPUESTO · {sv[2]} · {sv[1]}. No es la volatilidad implícita del mercado.")
+        c7.caption(f"{fmt_cl(sv[0] * 100, ',.2f')} % anual · SUPUESTO · {sv[2]} · {sv[1]}. No es la volatilidad implícita del mercado.")
         ivol = _ins("volatilidad", "USD/CLP", "SUPUESTO", sv[2], sv[1], valor=sv[0])
     else:
         vol = _pct(c7, "Volatilidad (% anual)", "pf_od_vol", "FRI no tiene volatilidades implícitas de USD/CLP: ingrese la suya.")
@@ -466,13 +467,13 @@ def valor_legible(k: str, v) -> str:
         return "" if v is None else ("sí" if v else "no")
     if isinstance(v, (int, float)):
         if k in CAMPOS_TASA:
-            return f"{v * 100:,.4f} %"
+            return f"{fmt_cl(v * 100, ',.4f')} %"
         if k in CAMPOS_PB:
-            return f"{v * 10_000:,.2f} pb"
+            return f"{fmt_cl(v * 10_000, ',.2f')} pb"
         if k == "ajuste_convexidad_pb":
-            return f"{v:,.2f} pb"
+            return f"{fmt_cl(v, ',.2f')} pb"
         if isinstance(v, float):
-            return f"{v:,.2f}" if abs(v) >= 1_000 else f"{v:,.6g}"      # nocionales sin notación científica
+            return f"{fmt_cl(v, ',.2f')}" if abs(v) >= 1_000 else f"{v:,.6g}"      # nocionales sin notación científica
         return f"{v:,}"
     if isinstance(v, list):
         return ", ".join(valor_legible(k, x) for x in v) if v else "ninguno"
@@ -482,13 +483,13 @@ def valor_legible(k: str, v) -> str:
 def dato_legible(i: dict) -> str:
     """Valor de un insumo de mercado: tasas y volatilidades en %, fijaciones con su fecha."""
     if "tasa_continua" in i:
-        return f"{i['tasa_continua'] * 100:,.4f} % (cero continua)"
+        return f"{fmt_cl(i['tasa_continua'] * 100, ',.4f')} % (cero continua)"
     if i["tipo"] == "volatilidad" and "valor" in i:
-        return f"{i['valor'] * 100:,.2f} % anual"
+        return f"{fmt_cl(i['valor'] * 100, ',.2f')} % anual"
     if "valores" in i:
-        return "; ".join(f"{f}: {v:,.2f}" if abs(v) >= 1_000 else f"{f}: {v:,.6g}" for f, v in i["valores"])
+        return "; ".join(f"{f}: {fmt_cl(v, ',.2f')}" if abs(v) >= 1_000 else f"{f}: {v:,.6g}" for f, v in i["valores"])
     if "tasas" in i:
-        return "; ".join(f"{p}: {v * 100:,.4f} %" for p, v in i["tasas"])
+        return "; ".join(f"{p}: {fmt_cl(v * 100, ',.4f')} %" for p, v in i["tasas"])
     if i["tipo"] == "calendario":
         return "solo fines de semana" if not i.get("feriados") else f"{len(i['feriados'])} feriados"
     if "monto" in i:
@@ -521,33 +522,33 @@ def ejemplos_de_futuro() -> dict:
 # Resultado con nombres financieros
 # ---------------------------------------------------------------------------
 def _p(x: float) -> str:
-    return f"{x * 100:,.4f} %"
+    return f"{fmt_cl(x * 100, ',.4f')} %"
 
 
 def metricas(nombre: str, sol: dict, res: dict) -> list[tuple[str, str, str]]:
     """(etiqueta, valor, ayuda): distingue valor de la posición, precio unitario, precio contractual, precio justo y margen."""
     m, c, comp = res["moneda"], sol["contrato"], res.get("componentes", {})
-    valor = (f"Valor de la posición ({m})", f"{res['valor']:,.2f}", res.get("signo", ""))
+    valor = (f"Valor de la posición ({m})", f"{fmt_cl(res['valor'], ',.2f')}", res.get("signo", ""))
     pc = res["precio_contratacion"]
     if nombre in ("forward_accion", "forward_divisa"):
         pactado = c.get("precio_pactado", c.get("tipo_cambio_pactado"))
-        return [valor, ("Precio forward justo", f"{pc:,.6f}", res["unidad_precio"]), ("Precio contractual (pactado)", f"{pactado:,.6f}", "")]
+        return [valor, ("Precio forward justo", f"{fmt_cl(pc, ',.6f')}", res["unidad_precio"]), ("Precio contractual (pactado)", f"{fmt_cl(pactado, ',.6f')}", "")]
     if nombre == "fra":
         return [valor, ("Tasa forward justa", _p(pc), res["unidad_precio"]), ("Tasa contractual (pactada)", _p(c["tasa_pactada"]), "")]
     if nombre in ("swap_ois", "swap_uf"):
         k = c.get("tasa_fija", c.get("tasa_real_fija"))
         return [valor, ("Tasa justa (de equilibrio)", _p(pc), res["unidad_precio"]), ("Tasa contractual", _p(k), "")]
     if nombre == "ccs":
-        return [valor, ("Spread justo de la pata cotizada", f"{pc * 10_000:,.2f} pb", res["unidad_precio"])]
+        return [valor, ("Spread justo de la pata cotizada", f"{fmt_cl(pc * 10_000, ',.2f')} pb", res["unidad_precio"])]
     if nombre in ("opcion_accion", "opcion_divisa"):
-        return [valor, ("Precio unitario (prima justa por unidad)", f"{pc:,.6f}", res["unidad_precio"]),
-                ("Strike (precio contractual)", f"{c['strike']:,.4f}", "")]
+        return [valor, ("Precio unitario (prima justa por unidad)", f"{fmt_cl(pc, ',.6f')}", res["unidad_precio"]),
+                ("Strike (precio contractual)", f"{fmt_cl(c['strike'], ',.4f')}", "")]
     if nombre == "futuro":
-        filas = [(f"Margen pendiente ({m})", f"{res['valor']:,.2f}",
+        filas = [(f"Margen pendiente ({m})", f"{fmt_cl(res['valor'], ',.2f')}",
                   "Valor de la posición: margen de variación aún no liquidado desde la última liquidación; no es el P&G acumulado."),
-                 ("Precio justo (teórico)", f"{comp.get('precio_teorico', pc):,.6f}", res["unidad_precio"]),
-                 ("Precio de la última liquidación", f"{comp.get('precio_ultima_liquidacion', c.get('precio_ultima_liquidacion')):,.6f}", "")]
+                 ("Precio justo (teórico)", f"{fmt_cl(comp.get('precio_teorico', pc), ',.6f')}", res["unidad_precio"]),
+                 ("Precio de la última liquidación", f"{fmt_cl(comp.get('precio_ultima_liquidacion', c.get('precio_ultima_liquidacion')), ',.6f')}", "")]
         if "precio_entrada" in c:
-            filas.append(("Precio de entrada (informativo)", f"{c['precio_entrada']:,.6f}", "No interviene en el valor."))
+            filas.append(("Precio de entrada (informativo)", f"{fmt_cl(c['precio_entrada'], ',.6f')}", "No interviene en el valor."))
         return filas
-    return [valor, ("Precio de contratación", f"{pc:,.6f}", res["unidad_precio"])]
+    return [valor, ("Precio de contratación", f"{fmt_cl(pc, ',.6f')}", res["unidad_precio"])]

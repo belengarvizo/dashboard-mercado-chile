@@ -331,7 +331,7 @@ def _texto(at):
 def test_investigador_conceptos_con_datos_y_enlace_directo():
     at = _correr("Investigador", "irs")
     texto = _texto(at)
-    assert at.selectbox(key="inv_concepto").value == "irs" and "4.50 % (02-12-2026)" in texto and "Relación regulatoria" in texto
+    assert at.selectbox(key="inv_concepto").value == "irs" and "4,50 % (02-12-2026)" in texto and "Relación regulatoria" in texto
     assert "PENDIENTE" not in texto
     assert _correr("Investigador", "<script>").selectbox(key="inv_concepto").value == "inflacion"
 

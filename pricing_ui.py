@@ -286,6 +286,16 @@ def _formulario_variante(clave: str, fv: date, macro) -> dict | None:
 # ---------------------------------------------------------------------------
 # Presentación de respuestas
 # ---------------------------------------------------------------------------
+def _presentable(df: pd.DataFrame) -> pd.DataFrame:
+    """Fase H: las columnas numéricas de las tablas se escriben con la regla única (formato chileno; 2 decimales, 4 si el
+    valor absoluto es menor que 1). Solo presentación: los valores del motor no cambian y se conservan en sus solicitudes."""
+    salida = df.copy()
+    for c in salida.columns:
+        if pd.api.types.is_numeric_dtype(salida[c]) and not pd.api.types.is_bool_dtype(salida[c]):
+            salida[c] = [("—" if pd.isna(v) else cifra(float(v), 4 if 0 < abs(float(v)) < 1 else 2)) for v in salida[c]]
+    return salida
+
+
 def _cabecera(r: dict) -> None:
     texto = NATURALEZA_TEXTO.get(r["naturaleza"], r["naturaleza"])
     detalle = (" · condicionado por: " + ", ".join(r["condicionado_por"])) if r["condicionado_por"] else ""
@@ -298,8 +308,8 @@ def _origen_mostrado(i: dict) -> str:
 
 
 def _insumos(r: dict) -> None:
-    st.dataframe(pd.DataFrame([{"Insumo": i["id"], "Origen": _origen_mostrado(i), "Fuente": i.get("fuente") or "",
-                                "Fecha": i.get("fecha") or ""} for i in r["insumos"]]), hide_index=True, use_container_width=True)
+    st.dataframe(_presentable(pd.DataFrame([{"Insumo": i["id"], "Origen": _origen_mostrado(i), "Fuente": i.get("fuente") or "",
+                                "Fecha": i.get("fecha") or ""} for i in r["insumos"]])), hide_index=True, use_container_width=True)
 
 
 def _metodologia(nombre: str, r: dict) -> None:
@@ -357,7 +367,7 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     for col, (etiqueta, valor, ayuda) in zip(st.columns(len(tarjetas)), tarjetas):
         col.metric(etiqueta, valor, help=ayuda or None)
     with st.expander("Componentes del cálculo (detalle del motor)"):
-        st.dataframe(pd.DataFrame([{"Componente": k.replace("_", " "), "Valor": v} for k, v in res["componentes"].items()]),
+        st.dataframe(_presentable(pd.DataFrame([{"Componente": k.replace("_", " "), "Valor": v} for k, v in res["componentes"].items()])),
                      hide_index=True, use_container_width=True)
     if nombre == "futuro":
         st.caption("Futuros: el **valor** es el margen de variación PENDIENTE desde la última liquidación (no el resultado "
@@ -369,7 +379,7 @@ def render_valorizacion(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     if r.get("flujos"):
         st.markdown("**Flujos contractuales y descontados** (proyectados por el motor" +
                     ("; en UF y en CLP" if nombre == "swap_uf" else "") + ")")
-        st.dataframe(pd.DataFrame(r["flujos"]), hide_index=True, use_container_width=True)
+        st.dataframe(_presentable(pd.DataFrame(r["flujos"])), hide_index=True, use_container_width=True)
     from fri import comprender
     comprender.mostrar(nombre, sol, r, macro, llamar)
     _metodologia(nombre, r)
@@ -407,7 +417,8 @@ def _grafico_escenarios(escenarios: list[dict]) -> None:
     from fri.estilos import T
     nombres = [x["nombre"] for x in escenarios][::-1]
     pyg = [x["pyg"] for x in escenarios][::-1]
-    fig = go.Figure(go.Bar(x=pyg, y=nombres, orientation="h", marker_color=[T["positivo"] if v >= 0 else T["negativo"] for v in pyg],
+    # Fase H: naranja si gana, gris si pierde (sin rojo ni verde); el signo y la cifra siguen escritos en cada barra.
+    fig = go.Figure(go.Bar(x=pyg, y=nombres, orientation="h", marker_color=[T["dorado"] if v >= 0 else T["azul_dato"] for v in pyg],
                            text=[cifra(v, 2, con_signo=True) for v in pyg], textposition="outside", cliponaxis=False,
                            hovertemplate="%{y}: %{x:,.2f}<extra></extra>"))
     fig.update_layout(height=60 + 34 * len(escenarios), margin=dict(l=6, r=70, t=8, b=6), paper_bgcolor="rgba(0,0,0,0)",
@@ -436,19 +447,19 @@ def render_sensibilidades(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
     st.markdown(f"**Sensibilidades** · {nombre_variante(variante)}")
     filas_pv01, comparacion = unidades.pv01(s["medidas"], moneda)
     if filas_pv01:
-        st.dataframe(pd.DataFrame(filas_pv01), hide_index=True, use_container_width=True)
+        st.dataframe(_presentable(pd.DataFrame(filas_pv01)), hide_index=True, use_container_width=True)
         if comparacion:
             st.caption(f"Suma de los PV01 por curva: {cifra(comparacion['suma_por_curva'], 2)} · PV01 paralelo: "
                        f"{cifra(comparacion['paralelo'], 2)}. No se asume que coincidan: mover todas las curvas a la vez no "
                        "equivale exactamente a sumar los movimientos de cada una.")
     if "griegas" in s["medidas"]:
-        st.dataframe(pd.DataFrame(unidades.griegas(s["medidas"]["griegas"], moneda)), hide_index=True, use_container_width=True)
+        st.dataframe(_presentable(pd.DataFrame(unidades.griegas(s["medidas"]["griegas"], moneda))), hide_index=True, use_container_width=True)
         st.caption("Unidades de presentación comunes de FRI (fri/unidades.py): vega y rho por punto porcentual, theta por día "
                    "calendario (÷ 365). Se conserva el valor del motor (vega y rho por 1,00; theta por año).")
     otras = [{"Medida": k.replace("_", " "), "Valor": m["valor"], "Unidad y método": f"{m.get('unidad', '')} · {m.get('metodo', '')}"}
              for k, m in s["medidas"].items() if k not in ("griegas", "pv01_paralelo", "pv01_por_curva")]
     if otras:
-        st.dataframe(pd.DataFrame(otras), hide_index=True, use_container_width=True)
+        st.dataframe(_presentable(pd.DataFrame(otras)), hide_index=True, use_container_width=True)
     escenarios = ESCENARIOS_BASE[nombre](sol) if (nombre in ESCENARIOS_BASE and variante in ESCENARIOS_BASE) \
         else escenarios_genericos(sol)
     e = llamar("escenarios", sol, escenarios)
@@ -457,5 +468,5 @@ def render_sensibilidades(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
         return
     st.markdown(f"**Escenarios: P&G sobre el valor base ({cifra(e['valor_base'], 2)})** · revaluación completa con el mismo motor")
     _grafico_escenarios(e["escenarios"])
-    st.dataframe(pd.DataFrame(e["escenarios"]), hide_index=True, use_container_width=True)
+    st.dataframe(_presentable(pd.DataFrame(e["escenarios"])), hide_index=True, use_container_width=True)
     st.caption(f"Naturaleza: {NATURALEZA_TEXTO.get(e['naturaleza'], e['naturaleza'])}.")

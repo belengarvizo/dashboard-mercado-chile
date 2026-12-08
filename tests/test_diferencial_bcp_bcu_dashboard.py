@@ -15,6 +15,7 @@ QUÉ SE PRUEBA
     - Ninguna vista lo llama inflación esperada, «priced», «same issuer» ni medición exacta.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import ast
 import os
@@ -187,8 +188,8 @@ def test_el_resumen_muestra_la_cifra_en_pp_y_el_cambio_sin_color_con_su_fecha(tm
     at = _correr(tmp_path, df, [BLOQUE_RESUMEN])
     (metrica,) = at.metric
     assert metrica.label == "BCP 10Y − BCU 10Y spread (pp)"
-    assert metrica.value == f"{serie.iloc[-1]:.2f} pp"
-    assert metrica.proto.delta == f"{serie.iloc[-1] - serie.iloc[-2]:+.2f} pp"
+    assert metrica.value == f"{fmt_cl(serie.iloc[-1], '.2f')} pp"
+    assert metrica.proto.delta == f"{fmt_cl(serie.iloc[-1] - serie.iloc[-2], '+.2f')} pp"
     assert metrica.proto.color == 2              # MetricColor GRAY: ni verde ni rojo
     (caption,) = at.caption
     # el cambio se compara con la fecha común anterior (aquí NO es el día hábil anterior) y lo dice
@@ -225,7 +226,7 @@ def test_el_selector_conserva_la_serie_con_su_nuevo_nombre_y_su_descripcion(tmp_
     at = _correr(tmp_path, df, [BLOQUE_AGREGA_SERIE, BLOQUE_SELECTOR], seleccion=dif.NOMBRE_SERIE)
     assert dif.NOMBRE_SERIE in at.selectbox[0].options
     assert not any("breakeven" in o.lower() for o in at.selectbox[0].options)
-    assert at.metric[0].value == f"{serie.iloc[-1]:,.2f}"                       # «Último valor», sin cambios
+    assert at.metric[0].value == f"{fmt_cl(serie.iloc[-1], ',.2f')}"                       # «Último valor», sin cambios
     assert at.metric[1].value == str(serie.index[-1])
     assert dif.DESCRIPCION_SERIE in [c.value for c in at.caption]
     # los puntos del gráfico son la serie completa
@@ -257,7 +258,7 @@ def test_el_brief_trae_la_misma_cifra_y_fecha_con_su_advertencia():
     df = _macro(huecos=True)
     serie = _serie_esperada(df)
     texto = _texto_del_brief(df)
-    assert f"BCP 10Y − BCU 10Y spread: {serie.iloc[-1]:.2f} pp as of {FECHAS[-3]:%Y-%m-%d}." in texto
+    assert f"BCP 10Y − BCU 10Y spread: {fmt_cl(serie.iloc[-1], '.2f')} pp as of {FECHAS[-3]:%Y-%m-%d}." in texto
     assert "not a direct measure of expected inflation" in texto and "the UF lags CPI" in texto
     for expresion in ENGANOSAS:
         assert expresion not in texto, expresion

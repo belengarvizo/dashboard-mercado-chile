@@ -5,6 +5,7 @@ cambia el TEXTO de una celda cuyo valor, ya formateado con su plantilla, se lee 
 celda, las demás cifras, los textos sin plantilla y el «—» de los datos faltantes no cambian.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import a_chileno  # Fase H
 
 import os
 import re
@@ -29,25 +30,25 @@ CERO_CON_SIGNO = re.compile(r"^[+\-]0(\.0+)?\D*$")
 # La regla
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("plantilla,valor,esperado", [
-    ("{:+.2f}%", -0.004, "0.00%"), ("{:+.2f}%", 0.004, "0.00%"), ("{:+.2f}%", 0.0, "0.00%"), ("{:+.2f}%", -0.0, "0.00%"),
-    ("{:.2f}%", -0.001, "0.00%"), ("{:+.2f}", -0.0049, "0.00"), ("{:.0f}%", -0.4, "0%"), ("{:+.1f} pp", 0.04, "0.0 pp"),
-    ("{:+.2f}%", -0.006, "-0.01%"), ("{:+.2f}%", 0.006, "+0.01%"), ("{:+.2f}%", 1.234, "+1.23%"), ("{:.2f}%", -5.28, "-5.28%"),
-    ("{:+.0f}%", 0.6, "+1%"), ("{:+,.2f}", -12345.678, "-12,345.68"), ("{:.2f}", 0.0, "0.00"), ("{:+.2f}%", -10.0, "-10.00%"),
+    ("{:+.2f}%", -0.004, "0,00%"), ("{:+.2f}%", 0.004, "0,00%"), ("{:+.2f}%", 0.0, "0,00%"), ("{:+.2f}%", -0.0, "0,00%"),
+    ("{:.2f}%", -0.001, "0,00%"), ("{:+.2f}", -0.0049, "0,00"), ("{:.0f}%", -0.4, "0%"), ("{:+.1f} pp", 0.04, "0,0 pp"),
+    ("{:+.2f}%", -0.006, "-0,01%"), ("{:+.2f}%", 0.006, "+0,01%"), ("{:+.2f}%", 1.234, "+1,23%"), ("{:.2f}%", -5.28, "-5,28%"),
+    ("{:+.0f}%", 0.6, "+1%"), ("{:+,.2f}", -12345.678, "-12.345,68"), ("{:.2f}", 0.0, "0,00"), ("{:+.2f}%", -10.0, "-10,00%"),
 ])
 def test_la_regla_sobre_el_texto_formateado(plantilla, valor, esperado):
-    assert tt.sin_signo_en_cero(plantilla.format(valor)) == esperado
+    assert tt.sin_signo_en_cero(a_chileno(plantilla.format(valor))) == esperado   # Fase H: como en el componente
 
 
-@pytest.mark.parametrize("texto", ["—", "n. e.", "Larga", "+0.00e+00", "-0.001", "+10%", "0.00%", "-", "+", ""])
+@pytest.mark.parametrize("texto", ["—", "n. e.", "Larga", "+0.00e+00", "-0,001", "+10%", "0,00%", "-", "+", ""])
 def test_los_demas_textos_no_cambian(texto):
     assert tt.sin_signo_en_cero(texto) == texto
 
 
 @pytest.mark.parametrize("valor", np.linspace(-0.03, 0.03, 601))
 def test_solo_cambia_el_texto_que_se_lee_como_cero(valor):
-    original = f"{valor:+.2f}%"
-    if float(original[:-1]) == 0:
-        assert tt.sin_signo_en_cero(original) == "0.00%"
+    original = a_chileno(f"{valor:+.2f}%")                                 # Fase H: separadores chilenos
+    if float(f"{valor:+.2f}") == 0:
+        assert tt.sin_signo_en_cero(original) == "0,00%"
     else:
         assert tt.sin_signo_en_cero(original) == original
 
@@ -58,7 +59,7 @@ def test_solo_cambia_el_texto_que_se_lee_como_cero(valor):
 def _tabla_de_prueba():
     datos = pd.DataFrame({
         "Var %": [-0.004, 0.0, 0.006, np.nan], "Nivel %": [-0.001, 2.5, -5.28, 1.0], "Dif (pp)": [0.003, -0.2, 0.0, -0.0],
-        "Meses %": [-0.4, 55.0, 0.6, 12.0], "Texto": ["+0.00", "—", "Larga", "x"], "Propio": [-0.001, 1.0, 2.0, 3.0],
+        "Meses %": [-0.4, 55.0, 0.6, 12.0], "Texto": ["+0,00", "—", "Larga", "x"], "Propio": [-0.001, 1.0, 2.0, 3.0],
     }, index=["A", "B", "C", "D"])
     formatos = {"Var %": "{:+.2f}%", "Nivel %": "{:.2f}%", "Dif (pp)": "{:+.2f}", "Meses %": "{:.0f}%",
                 "Propio": lambda v: f"{v:+.2f}*"}
@@ -69,11 +70,11 @@ def test_el_componente_quita_el_signo_solo_en_los_ceros_y_respeta_el_resto():
     datos, formatos = _tabla_de_prueba()
     copia = datos.copy()
     tabla = parsear_tabla_heatmap(tt.tabla_con_tooltips(datos, ["Var %", "Dif (pp)"], ["Nivel %"], formatos, lambda n, f: "x", "Fila"))
-    assert list(tabla["Var %"]) == ["0.00%", "0.00%", "+0.01%", "—"]
-    assert list(tabla["Nivel %"]) == ["0.00%", "2.50%", "-5.28%", "1.00%"]
-    assert list(tabla["Dif (pp)"]) == ["0.00", "-0.20", "0.00", "0.00"]
+    assert list(tabla["Var %"]) == ["0,00%", "0,00%", "+0,01%", "—"]
+    assert list(tabla["Nivel %"]) == ["0,00%", "2,50%", "-5,28%", "1,00%"]
+    assert list(tabla["Dif (pp)"]) == ["0,00", "-0,20", "0,00", "0,00"]
     assert list(tabla["Meses %"]) == ["0%", "55%", "1%", "12%"]
-    assert list(tabla["Texto"]) == ["+0.00", "—", "Larga", "x"]            # sin plantilla: intacto
+    assert list(tabla["Texto"]) == ["+0,00", "—", "Larga", "x"]            # sin plantilla: intacto
     assert tabla.loc["A", "Propio"] == "-0.00*"                            # función propia: decide su texto
     pd.testing.assert_frame_equal(datos, copia)                             # los datos no se modifican
 
@@ -117,14 +118,14 @@ def test_tabla_de_renta_variable():
     resumen = _resumen(columnas, filas, {"Grupo": ["EEUU", "Emergentes"]})
     tabla = _celdas(rvui._tabla_de_etfs_html(resumen, 4.0, "Grupo"))
     _sin_ceros_con_signo(tabla)
-    assert tabla.loc["SPY", "1D %"] == "0.00%" and tabla.loc["SPY", "YTD %"] == "+1.25%" and tabla.loc["SPY", "1A %"] == "-2.50%"
+    assert tabla.loc["SPY", "1D %"] == "0,00%" and tabla.loc["SPY", "YTD %"] == "+1,25%" and tabla.loc["SPY", "1A %"] == "-2,50%"
 
 
 def test_tabla_de_commodities():
     filas = {"GC=F": VALORES[:len(cui.COLUMNAS_TABLA)], "CL=F": [v * 3 for v in VALORES[:len(cui.COLUMNAS_TABLA)]]}
     tabla = _celdas(cui._tabla_html(_resumen(cui.COLUMNAS_TABLA, filas), 4.0))
     _sin_ceros_con_signo(tabla)
-    assert tabla.loc["GC=F", "1D %"] == "0.00%" and tabla.loc["GC=F", "1W %"] == "0.00%" and tabla.loc["CL=F", "1D %"] == "-0.01%"
+    assert tabla.loc["GC=F", "1D %"] == "0,00%" and tabla.loc["GC=F", "1W %"] == "0,00%" and tabla.loc["CL=F", "1D %"] == "-0,01%"
 
 
 def test_tabla_de_pares_fx():
@@ -133,7 +134,7 @@ def test_tabla_de_pares_fx():
     resumen = _resumen(columnas, filas, {"Grupo": ["Latam", "Desarrollados"], "ticker": ["CLP=X", "EURUSD=X"]})
     tabla = _celdas(fxui._tabla_de_pares_html(resumen))
     _sin_ceros_con_signo(tabla)
-    assert tabla.loc["USD/CLP", "1D %"] == "0.00%" and tabla.loc["EUR/USD", "1D %"] == "-0.01%"
+    assert tabla.loc["USD/CLP", "1D %"] == "0,00%" and tabla.loc["EUR/USD", "1D %"] == "-0,01%"
 
 
 def test_tabla_de_carry_fx():
@@ -142,7 +143,7 @@ def test_tabla_de_carry_fx():
     resumen = _resumen(fxui.COLUMNAS_CARRY, {codigo: fila}, {"tasa_usd": [4.0]})
     tabla = _celdas(fxui._tabla_de_carry_html(resumen, pd.DataFrame(columns=["nombre", "fecha", "valor"])))
     _sin_ceros_con_signo(tabla)
-    assert tabla.loc[codigo, "Difer. (pp)"] == "0.00" and tabla.loc[codigo, "Caída máx. %"] == "-12.00%"
+    assert tabla.loc[codigo, "Difer. (pp)"] == "0,00" and tabla.loc[codigo, "Caída máx. %"] == "-12,00%"
 
 
 def test_tabla_de_estrategias_fx():
@@ -154,4 +155,4 @@ def test_tabla_de_estrategias_fx():
                              "meses_ganadores": 0.4}}
     tabla = _celdas(fxui._tabla_de_estrategias_html(estadisticas, {codigo: "larga"}))
     _sin_ceros_con_signo(tabla)
-    assert list(tabla.loc[codigo]) == ["Larga", "0.00%", "8.00%", "0.00%", "0.00%", "0%"]
+    assert list(tabla.loc[codigo]) == ["Larga", "0,00%", "8,00%", "0,00%", "0,00%", "0%"]

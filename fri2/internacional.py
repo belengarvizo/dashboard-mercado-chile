@@ -37,6 +37,9 @@ S = {   # nombre en series_macro
     "jp_10": "Rendimiento del bono soberano a 10 años de Japón (OCDE, IRLTLT01JPM156N)",
     "jp_un": "Tasa de desempleo de Japón (OCDE, LRUNTTTTJPM156S)",
     "cn_call": "Tasa interbancaria de corto plazo de China (OCDE, IRSTCI01CNM156N)",
+    "cn_3m": "Tasa interbancaria a 3 meses de China (OCDE, IR3TIB01CNM156N)",
+    "oas_ig": "Spread ajustado por opciones (OAS) de bonos corporativos grado de inversión de EEUU (ICE BofA, BAMLC0A0CM)",
+    "oas_hy": "Spread ajustado por opciones (OAS) de bonos corporativos de alto rendimiento de EEUU (ICE BofA, BAMLH0A0HYM2)",
 }
 PLAZOS_UST = {"1 mes": 1 / 12, "3 meses": 0.25, "6 meses": 0.5, "1 año": 1, "2 años": 2, "3 años": 3, "5 años": 5, "7 años": 7, "10 años": 10, "20 años": 20, "30 años": 30}
 
@@ -123,7 +126,7 @@ def _eeuu(tab, s, macro, cargadores, clasica, v1, original, varias, rotulos):
         c.bloque("", dif, "Pendiente 10 − 2 años", unidad="pp", sufijo=" pp", referencias=[(0, "Curva invertida bajo 0")],
                  meta={"fuente": "Cálculo FRI con FRED (DGS10 − DGS2)", "codigo": "DGS10 − DGS2", "unidad": "puntos porcentuales"})
         c.bloque(S["baa"], s["baa"], "Spread corporativo Baa", unidad="pp", sufijo=" pp", meta={"unidad": "puntos porcentuales"})
-        c.nota("El spread High Yield de ICE BofA no se muestra: FRED exige permiso previo para reproducirlo.")
+        _oas(s)
         return None
     if tab == "Mercados":
         v1("mercados", "Panorama general")(cargadores)
@@ -143,6 +146,26 @@ def _eeuu(tab, s, macro, cargadores, clasica, v1, original, varias, rotulos):
         return original("Abrir el Laboratorio Financiero completo (original): frontera media-varianza, CAPM y alfa de Jensen sobre acciones del S&P 500",
                         "Laboratorio Financiero")(cargadores)
     return None
+
+
+def _oas(s) -> None:
+    """OAS de ICE BofA (grado de inversión y alto rendimiento): series PROPIAS, en pp, con su cobertura real. No se empalman
+    con el spread Baa (otra medida, de Moody's) ni se extienden hacia atrás."""
+    ig, hy = s["oas_ig"], s["oas_hy"]
+    c.seccion("Spreads ajustados por opciones (OAS)", "ICE BofA vía FRED · grado de inversión y alto rendimiento")
+    if ig.empty and hy.empty:
+        c.nota("Sin datos de OAS en la base.")
+        return
+    desde_ = min(x.index[0] for x in (ig, hy) if len(x))
+    a, b = st.columns([1, 2.7], gap="large")
+    with a:
+        c.cifras([c.cifra_serie("OAS grado de inversión", ig, "pp", 2, var_unidad="pp"),
+                  c.cifra_serie("OAS alto rendimiento", hy, "pp", 2, var_unidad="pp")])
+    with b:
+        c.grafico([("Grado de inversión", ig), ("Alto rendimiento", hy)], sufijo=" pp", alto=300, dec=2)
+    c.nota(f"Cobertura real: desde {pd.Timestamp(desde_):%d-%m-%Y} (FRED entrega unos 3 años de estas series). Spread sobre la curva "
+           "del Tesoro ajustado por opciones; no es el spread Baa − Tesoro 10 años de arriba (otra medida, de Moody's) y no se empalma con él.")
+    c.ficha(S["oas_hy"], hy, unidad="puntos porcentuales", fuente="ICE Data Indices (ICE BofA US High Yield Index), vía FRED")
 
 
 def _riesgo_internacional(s, macro) -> None:
@@ -253,10 +276,12 @@ def _japon(tab, s, cargadores, clasica, v1, rotulos):
 
 
 def _china(tab, s, cargadores, clasica, v1, rotulos):
-    c.limite("China tiene cobertura limitada en FRED: la tasa interbancaria de la OCDE llega hasta junio de 2025 y no hay un IPC o PIB "
-             "verificado al día. FRI sigue a China por su canal hacia Chile: el precio del cobre.")
+    c.limite("China tiene cobertura limitada en FRED: la interbancaria inmediata de la OCDE llega hasta junio de 2025, la de 3 meses "
+             "es mensual y rezagada, y no hay un IPC o PIB verificado al día. FRI sigue a China por su canal hacia Chile: el precio del cobre.")
     if tab in ("Panorama", "Política monetaria"):
-        c.bloque(S["cn_call"], s["cn_call"], "Tasa interbancaria de corto plazo (OCDE, rezagada)", mensual=True, meta={"unidad": "%"})
+        c.bloque(S["cn_3m"], s["cn_3m"], "Tasa interbancaria a 3 meses (OCDE)", mensual=True, meta={"unidad": "%"},
+                 comentario="Serie propia, distinta de la interbancaria inmediata: no la continúa ni se empalma con ella.")
+        c.bloque(S["cn_call"], s["cn_call"], "Tasa interbancaria inmediata (OCDE, detenida en jun-2025)", mensual=True, meta={"unidad": "%"})
     if tab in ("Panorama", "Actividad", "Mercados"):
         from catalogo_fx import NOMBRE_COBRE
         macro = cargadores["macro"]()

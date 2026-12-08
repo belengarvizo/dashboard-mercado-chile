@@ -30,6 +30,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import numpy as np
 import pandas as pd
@@ -262,7 +263,7 @@ def _paso_paises(precios: pd.DataFrame, tasa_libre: float | None) -> None:
         chile = resumen.loc["ECH"]
         st.markdown(
             f"**Chile (ECH)**, el ETF que este dashboard usa como proxy del IPSA: retorno de 1 año {cifra(chile['Retorno 1 año (%)'], 1, True, False)}%, "
-            f"beta {chile['Beta vs S&P 500']:.2f} y correlación {chile['Correlación vs S&P 500']:.2f} contra el S&P 500."
+            f"beta {fmt_cl(chile['Beta vs S&P 500'], '.2f')} y correlación {fmt_cl(chile['Correlación vs S&P 500'], '.2f')} contra el S&P 500."
             if pd.notna(chile["Retorno 1 año (%)"]) and pd.notna(chile["Beta vs S&P 500"]) and pd.notna(chile["Correlación vs S&P 500"])
             else "**Chile (ECH)**: todavía no hay historia suficiente para medir su beta."
         )
@@ -395,7 +396,7 @@ def _grafico_correlaciones(precios: pd.DataFrame) -> None:
     pares = matriz.where(np.triu(np.ones(matriz.shape, dtype=bool), k=1)).stack()
     if len(pares) > 0:
         (a, b), valor = pares.idxmin(), pares.min()
-        st.markdown(f"De los ETFs elegidos, la pareja que menos se parece es **{a}** y **{b}**: correlación {valor:.2f}.")
+        st.markdown(f"De los ETFs elegidos, la pareja que menos se parece es **{a}** y **{b}**: correlación {fmt_cl(valor, '.2f')}.")
 
 
 def _paso_riesgo(precios: pd.DataFrame) -> None:
@@ -448,7 +449,7 @@ def _paso_indice(precios: pd.DataFrame) -> None:
                 (
                     etf, nombre, f"{cifra(c['retorno_etf'], 2, True, False)}%", f"{cifra(c['retorno_indice'], 2, True, False)}%",
                     cifra(c["diferencia"], 2, True, False),
-                    f"{c['correlacion']:.4f}", f"{c['error_de_seguimiento']:.2f}%",
+                    f"{fmt_cl(c['correlacion'], '.4f')}", f"{fmt_cl(c['error_de_seguimiento'], '.2f')}%",
                     f"{rfui._fecha(c['desde'])} a {rfui._fecha(c['hasta'])}",
                 )
                 for etf, _, nombre, c in filas

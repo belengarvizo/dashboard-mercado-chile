@@ -23,6 +23,7 @@ import html
 import re
 from typing import Callable
 
+from formato_numerico import a_chileno  # Fase H: plantillas de tabla con separadores chilenos
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 
@@ -34,7 +35,7 @@ COLUMNA_ATRASADO = "_atrasado_bool"
 
 # I-7b: un texto que, ya formateado, es un cero con signo («+0.00%», «-0.00», «-0%», «+0.00 pp»). Todo el texto debe ser
 # eso: signo, ceros (con o sin decimales) y, a lo más, un sufijo sin dígitos (la unidad).
-_CERO_CON_SIGNO = re.compile(r"[+\-](0(?:\.0+)?[^\d.,]*)")
+_CERO_CON_SIGNO = re.compile(r"[+\-](0(?:[.,]0+)?[^\d.,]*)")   # Fase H: también con coma decimal
 
 
 def sin_signo_en_cero(texto: str) -> str:
@@ -108,7 +109,8 @@ def tabla_con_tooltips(
             if columna in formatos and pd.notna(valor):
                 formato = formatos[columna]
                 # La regla del cero solo se aplica a las plantillas («{:+.2f}%»): una función propia decide su texto.
-                texto = formato(valor) if callable(formato) else sin_signo_en_cero(formato.format(valor))
+                # Fase H: las plantillas se escriben con separadores chilenos (coma decimal, punto de miles).
+                texto = formato(valor) if callable(formato) else sin_signo_en_cero(a_chileno(formato.format(valor)))
             elif pd.isna(valor):
                 texto = "—"
             else:

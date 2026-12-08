@@ -9,6 +9,7 @@ son una referencia cualitativa simple, no una clasificación estadística formal
 Las funciones devuelven HTML corto (<b>, <br>); glosario.tooltip_html los pone dentro del
 tooltip. Si falta el dato, el texto lo dice en vez de inventar.
 """
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 from catalogo_renta_fija import ETFS_RENTA_FIJA, nombre_de
 from formato_numerico import cifra
 
@@ -41,14 +42,14 @@ def explicacion_duracion_medida(duracion: float | None, error: float | None, r2:
     if duracion is None:
         return "Sensibilidad empírica no disponible todavía: falta historia de precios y tasas."
     texto = (
-        f"<b>Sensibilidad empírica = {duracion:.1f} años</b>"
-        + (f" (±{2 * error:.1f}, dos errores estándar)" if error is not None else "")
+        f"<b>Sensibilidad empírica = {fmt_cl(duracion, '.1f')} años</b>"
+        + (f" (±{fmt_cl(2 * error, '.1f')}, dos errores estándar)" if error is not None else "")
         + "<br>"
     )
     referencia = f" a {plazo_referencia} años" if plazo_referencia else ""
     texto += (
         f"En el último año, cuando la tasa del Tesoro{referencia} subió 1 punto porcentual, el precio de este ETF tendió a "
-        f"caer cerca de {duracion:.1f}%. Es una estimación con datos históricos, no la duración efectiva del fondo: se le "
+        f"caer cerca de {fmt_cl(duracion, '.1f')}%. Es una estimación con datos históricos, no la duración efectiva del fondo: se le "
         "puede parecer en fondos del Tesoro, pero difiere si la tasa de referencia no representa su cartera, si hay riesgo "
         "de crédito o si precios y tasas no se registran a la misma hora."
     )
@@ -60,7 +61,7 @@ def explicacion_duracion_medida(duracion: float | None, error: float | None, r2:
         else:
             lectura = ("la relación lineal diaria con esa tasa se ajustó poco: el precio respondió también a factores que la "
                        "regresión no incluye (por ejemplo, spreads de crédito o ruido), sin que se pueda saber cuánto pesa cada uno")
-        texto += f"<br><b>R² = {r2:.2f}:</b> {lectura}. El R² mide ajuste dentro de la muestra, no precisión ni causalidad."
+        texto += f"<br><b>R² = {fmt_cl(r2, '.2f')}:</b> {lectura}. El R² mide ajuste dentro de la muestra, no precisión ni causalidad."
     return texto
 
 
@@ -74,7 +75,7 @@ def explicacion_volatilidad(volatilidad: float | None) -> str:
     else:
         nivel = "baja"
     return (
-        f"<b>Volatilidad = {volatilidad:.1f}%</b><br>"
+        f"<b>Volatilidad = {fmt_cl(volatilidad, '.1f')}%</b><br>"
         f"Cuánto saltó el precio en el último año (anualizado): aquí es {nivel}. No dice si va a subir o bajar, "
         "solo cuánto puede moverse."
     )
@@ -84,9 +85,9 @@ def explicacion_caida_maxima(caida: float | None) -> str:
     if caida is None:
         return "Caída máxima no disponible todavía."
     return (
-        f"<b>Caída máxima = {caida:.1f}%</b><br>"
+        f"<b>Caída máxima = {fmt_cl(caida, '.1f')}%</b><br>"
         f"La peor baja desde un máximo previo dentro del último año: quien hubiera comprado en el punto más alto "
-        f"y visto el punto más bajo habría tenido una pérdida de {abs(caida):.1f}%."
+        f"y visto el punto más bajo habría tenido una pérdida de {fmt_cl(abs(caida), '.1f')}%."
     )
 
 
@@ -116,7 +117,7 @@ def lectura_de_beta(beta: float, sujeto: str) -> str:
     glosario_renta_variable y glosario_commodities. Solo texto: no cambia la beta ni sus tramos."""
     magnitud = cifra(abs(beta), 2, miles=False)
     base = "Beta es una sensibilidad histórica estimada con una relación lineal; no tiene unidades."
-    if magnitud == "0.00":
+    if magnitud == "0,00":
         return (f"{base} Aquí es cercana a cero: el rendimiento de {sujeto} casi no se asoció linealmente con el del S&amp;P 500, "
                 "lo que no implica bajo riesgo ni independencia. No garantiza movimientos futuros.")
     mismo, contrario = ("mayor", "menor") if beta > 0 else ("menor", "mayor")
@@ -135,10 +136,10 @@ def explicacion_sharpe(sharpe: float | None, tasa_libre_de_riesgo: float | None)
     else:
         lectura = "mala: no compensó el riesgo, rindió menos que la tasa libre de riesgo"
     # H1: la tasa efectiva de fondos federales de EE. UU. es una referencia aproximada de tasa libre de riesgo, no una universal.
-    base = (f" (la tasa efectiva de fondos federales de EE. UU., {tasa_libre_de_riesgo:.2f}%, usada como referencia aproximada)"
+    base = (f" (la tasa efectiva de fondos federales de EE. UU., {fmt_cl(tasa_libre_de_riesgo, '.2f')}%, usada como referencia aproximada)"
             if tasa_libre_de_riesgo is not None else "")
     return (
-        f"<b>Sharpe = {sharpe:.2f}</b><br>"
+        f"<b>Sharpe = {fmt_cl(sharpe, '.2f')}</b><br>"
         f"Retorno extra del último año sobre la tasa libre de riesgo{base}, por cada unidad de volatilidad. "
         f"Aquí la relación es {lectura}."
     )

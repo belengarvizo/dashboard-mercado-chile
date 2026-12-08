@@ -24,6 +24,7 @@ Deliberadamente NO incluye (fuera de alcance, a pedido explícito):
   para ESA acción puntual.
 """
 
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 NOMBRE_COMPLETO_POR_TICKER: dict[str, str] = {
     # --- IPSA (30) ---
     "AGUAS-A.SN": "Aguas Andinas S.A.",
@@ -111,7 +112,7 @@ def explicacion_rendimiento(cambio_1m: float | None) -> str:
         verbo = "bajó"
     else:
         verbo = "se mantuvo prácticamente igual"
-    return f"<b>Último mes:</b> esta acción {verbo} {abs(cambio_1m):.1f}% en el último mes."
+    return f"<b>Último mes:</b> esta acción {verbo} {fmt_cl(abs(cambio_1m), '.1f')}% en el último mes."
 
 
 def explicacion_beta(beta: float | None, beta_ajustada: float | None = None) -> str:
@@ -135,8 +136,8 @@ def explicacion_beta(beta: float | None, beta_ajustada: float | None = None) -> 
     else:
         comparacion = "casi tan volátil como el mercado"
     return (
-        f"<b>Beta = {beta:.2f}</b><br>"
-        f"Si el mercado sube o baja 1%, esta acción tiende a moverse {beta:.2f}% — es "
+        f"<b>Beta = {fmt_cl(beta, '.2f')}</b><br>"
+        f"Si el mercado sube o baja 1%, esta acción tiende a moverse {fmt_cl(beta, '.2f')}% — es "
         f"{comparacion}. Mide el riesgo que no se elimina diversificando."
     )
 
@@ -148,9 +149,9 @@ def explicacion_capm(capm_local: float | None, capm_crp: float | None = None) ->
     if capm_local is None:
         return "CAPM no disponible todavía: falta algún dato (Beta o tasas) para calcularlo."
     return (
-        f"<b>CAPM = {capm_local:.2f}%</b><br>"
+        f"<b>CAPM = {fmt_cl(capm_local, '.2f')}%</b><br>"
         f"Retorno anual mínimo que, según este modelo, debería exigir un inversionista "
-        f"por el riesgo de esta acción. Si no rinde al menos {capm_local:.2f}% al año en "
+        f"por el riesgo de esta acción. Si no rinde al menos {fmt_cl(capm_local, '.2f')}% al año en "
         "el largo plazo, no compensa ese riesgo."
     )
 
@@ -169,7 +170,7 @@ def explicacion_volatilidad(volatilidad_anualizada: float | None) -> str:
     else:
         nivel = "baja"
     return (
-        f"<b>Volatilidad = {volatilidad_anualizada:.1f}%</b><br>"
+        f"<b>Volatilidad = {fmt_cl(volatilidad_anualizada, '.1f')}%</b><br>"
         f"Qué tan propensa es esta acción a movimientos inesperados o sorpresivos en el "
         f"precio — acá es {nivel}. No dice si va a subir o bajar, solo cuánto puede saltar."
     )
@@ -195,9 +196,9 @@ def explicacion_alfa(alpha: float | None, retorno_real_1y: float | None = None, 
         lectura = "rindió aproximadamente lo que su riesgo exigía"
     detalle = ""
     if retorno_real_1y is not None and capm is not None:
-        detalle = f" ({retorno_real_1y:+.1f}% real vs. {capm:.1f}% exigido por CAPM)"
+        detalle = f" ({fmt_cl(retorno_real_1y, '+.1f')}% real vs. {fmt_cl(capm, '.1f')}% exigido por CAPM)"
     return (
-        f"<b>Alpha = {alpha:+.2f}%</b><br>"
+        f"<b>Alpha = {fmt_cl(alpha, '+.2f')}%</b><br>"
         f"En el último año, esta acción {lectura}{detalle}. Un alpha positivo suena bien, "
         "pero en un solo año puede ser suerte tanto como habilidad — no alcanza para probar nada."
     )
@@ -219,7 +220,7 @@ def explicacion_sharpe(sharpe: float | None) -> str:
     else:
         lectura = "mala — no compensó el riesgo total que tuvo"
     return (
-        f"<b>Sharpe = {sharpe:.2f}</b><br>"
+        f"<b>Sharpe = {fmt_cl(sharpe, '.2f')}</b><br>"
         f"Cuánto retorno extra (por sobre la tasa libre de riesgo) ganó esta acción por cada "
         f"unidad de volatilidad total que tuvo en el último año. Acá la relación es {lectura}. "
         "Es el número que aparece en cualquier ficha técnica de un fondo mutuo."
@@ -236,7 +237,7 @@ def explicacion_treynor(treynor: float | None) -> str:
     if treynor is None:
         return "Treynor no disponible todavía: falta el retorno realizado o la Beta."
     return (
-        f"<b>Treynor = {treynor:+.2f}%</b><br>"
+        f"<b>Treynor = {fmt_cl(treynor, '+.2f')}%</b><br>"
         "Retorno extra ganado por cada unidad de riesgo NO diversificable (Beta), asumiendo "
         "que el riesgo propio de la empresa ya lo eliminaste teniendo otras acciones también."
     )
@@ -263,7 +264,7 @@ def explicacion_atribucion(beta: float | None) -> str:
     return (
         "<b>Relación con factores globales</b><br>"
         "Cuando el mercado chileno se mueve por factores globales (cobre, S&P 500 — ver "
-        f"pestaña \"Atribución IPSA\"), una acción con Beta {beta:.2f} como esta tiende a "
+        f"pestaña \"Atribución IPSA\"), una acción con Beta {fmt_cl(beta, '.2f')} como esta tiende a "
         f"moverse {relacion} en esos mismos movimientos."
     )
 

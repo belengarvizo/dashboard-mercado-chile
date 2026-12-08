@@ -7,6 +7,7 @@ Lo que se protege acá:
 - que la tabla pinte con la misma escala que las de acciones, escape el HTML y apague las filas atrasadas.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import os
 import re
@@ -80,12 +81,12 @@ def test_la_explicacion_de_instrumento_trae_nombre_y_descripcion():
 
 def test_la_duracion_medida_dice_el_numero_el_margen_y_el_plazo_de_referencia():
     t = g.explicacion_duracion_medida(6.55, 0.09, 0.95, 7)
-    assert "6.5" in t or "6.6" in t
-    assert "±0.2" in t  # dos errores estándar
+    assert "6,5" in t or "6,6" in t
+    assert "±0,2" in t  # dos errores estándar
     assert "7 años" in t
     # I-5a: se presenta como sensibilidad empírica, no como la duración del fondo.
     assert "Sensibilidad empírica" in t and "no la duración efectiva del fondo" in t
-    assert "R² = 0.95" in t and "se ajustó muy bien" in t
+    assert "R² = 0,95" in t and "se ajustó muy bien" in t
 
 
 def test_el_r2_cambia_la_lectura_segun_su_nivel():
@@ -107,20 +108,20 @@ def test_las_explicaciones_sin_dato_lo_dicen_en_vez_de_inventar():
         g.explicacion_beta(None), g.explicacion_sharpe(None, 4.0), g.explicacion_retorno(None, None),
     ):
         assert "no disponible" in texto
-        assert not re.search(r"\d\.\d", texto), texto  # ningún número inventado
+        assert not re.search(r"\d[.,]\d", texto), texto  # ningún número inventado
 
 
 def test_retorno_volatilidad_caida_beta_y_sharpe_traen_su_numero():
-    assert "+1.2%" in g.explicacion_retorno(1.2, -3.4) and "-3.4%" in g.explicacion_retorno(1.2, -3.4)
-    assert "9.6%" in g.explicacion_volatilidad(9.58) and "alta" in g.explicacion_volatilidad(9.58)
+    assert "+1,2%" in g.explicacion_retorno(1.2, -3.4) and "-3,4%" in g.explicacion_retorno(1.2, -3.4)
+    assert "9,6%" in g.explicacion_volatilidad(9.58) and "alta" in g.explicacion_volatilidad(9.58)
     assert "baja" in g.explicacion_volatilidad(1.4) and "moderada" in g.explicacion_volatilidad(5.0)
-    assert "12.5%" in g.explicacion_caida_maxima(-12.47)
-    assert "0.22" in g.explicacion_beta(0.22) and "en parte junto con la bolsa" in g.explicacion_beta(0.22)
+    assert "12,5%" in g.explicacion_caida_maxima(-12.47)
+    assert "0,22" in g.explicacion_beta(0.22) and "en parte junto con la bolsa" in g.explicacion_beta(0.22)
     # H4: una beta negativa es dirección contraria; una cercana a cero no se presenta como independencia.
     assert "dirección contraria" in g.explicacion_beta(-0.3) and "cercana a cero" in g.explicacion_beta(0.0)
     assert "no depende" not in g.explicacion_beta(0.0) and "Mientras más baja, más sirve" not in g.explicacion_beta(0.0)
     s = g.explicacion_sharpe(-0.4, 3.88)
-    assert "-0.40" in s and "3.88%" in s and "mala" in s
+    assert "-0,40" in s and "3,88%" in s and "mala" in s
     assert "buena" in g.explicacion_sharpe(1.5, 3.88) and "moderada" in g.explicacion_sharpe(0.3, 3.88)
 
 
@@ -186,15 +187,15 @@ def test_la_tabla_tiene_un_tooltip_por_fila_con_los_datos_de_esa_fila():
 
 def test_la_tabla_formatea_muestra_guion_en_los_vacios_y_escapa_el_html():
     h = _tabla()
-    assert "+0.50%" in h and "-0.50%" in h and "9.0%" in h
+    assert "+0,50%" in h and "-0,50%" in h and "9,0%" in h
     assert "—" in h  # el 1D de CCC es NaN
     assert "a&lt;b" in h and "a<b" not in h
 
 
 def test_un_formato_puede_ser_una_funcion_y_una_columna_sin_color_se_muestra_igual():
-    h = _tabla(formatos={"1D %": lambda v: f"{v * 100:.0f} bps", "Volatilidad (%)": "{:.1f}%"}, columnas_secuenciales=[])
+    h = _tabla(formatos={"1D %": lambda v: f"{fmt_cl(v * 100, '.0f')} bps", "Volatilidad (%)": "{:.1f}%"}, columnas_secuenciales=[])
     assert "50 bps" in h and "-50 bps" in h
-    assert "9.0%" in h
+    assert "9,0%" in h
     fila_bbb = [f for f in h.split("<tr>") if "BBB" in f][0]
     assert fila_bbb.count("background-color") == 1  # solo la columna divergente, la de volatilidad quedó sin pintar
 

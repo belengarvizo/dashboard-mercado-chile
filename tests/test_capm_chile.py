@@ -11,6 +11,7 @@ QUÉ SE PRUEBA
     - Antes/después con los insumos de producción del 27-11-2026.
 """
 import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
 
 import os
 import sys
@@ -67,9 +68,9 @@ def test_antes_y_despues_con_insumos_de_produccion():
 
 def test_textos_de_tooltip():
     reg = c.mco([0.01, -0.02, 0.03, 0.0, 0.02], [0.012, -0.018, 0.025, 0.001, 0.015])
-    assert f"Beta MCO = {reg.beta:.2f}" in c.texto_beta(reg) and "n = 5" in c.texto_beta(reg)
+    assert f"Beta MCO = {fmt_cl(reg.beta, '.2f')}" in c.texto_beta(reg) and "n = 5" in c.texto_beta(reg)
     assert "no disponible" in c.texto_beta(None).lower()
-    assert "+ (-0.03) ×" in c.texto_ke(5.14, 5.30, -0.03) and "+ 0.80 ×" in c.texto_ke(9.5, 5.3, 0.8)
+    assert "+ (-0,03) ×" in c.texto_ke(5.14, 5.30, -0.03) and "+ 0,80 ×" in c.texto_ke(9.5, 5.3, 0.8)
     assert "no disponible" in c.texto_ke(None, 5.3, 0.8).lower()
     assert "No es distinto de cero" in c.texto_alfa((1.0, 5.0)) and "Es distinto de cero" in c.texto_alfa((12.0, 3.0))
 
@@ -84,9 +85,9 @@ def test_nota_metodologica_declara_aproximacion_contraste_y_fuentes():
     nota = c.nota_metodologica({"tasa_libre_clp": t, "historica": (12.3, pd.Timestamp("2024-11-27"), pd.Timestamp("2026-11-27"))})
     assert "estimación aproximada, no una corrección exacta" in nota
     assert "una sola vez" in nota and "BCP10 − UST10 ya no se usa como prima de riesgo país" in nota
-    assert "no combinable" in nota and "6.75%" in nota and "no se combina ni se promedia" in nota
+    assert "no combinable" in nota and "6,75%" in nota and "no se combina ni se promedia" in nota
     assert "no la prima esperada: no entra al Ke" in nota
-    assert D.url_datos in nota and "5.25%" in nota and "4.20%" in nota
+    assert D.url_datos in nota and "5,25%" in nota and "4,20%" in nota
 
 
 # ---------------------------------------------------------------------------
@@ -267,7 +268,7 @@ def test_calculos_con_precision_completa_y_redondeo_solo_al_mostrar():
     t = c.tasa_libre_clp(pd.Series([6.03], index=[pd.Timestamp("2026-11-27")]))
     assert t["rf_clp"] == 6.03 - 0.6737510594427911
     nota = c.nota_metodologica({"tasa_libre_clp": t, "historica": None})
-    assert "5.25%" in nota and "1.05%" in nota and "5.247343" not in nota         # el redondeo es de presentación
+    assert "5,25%" in nota and "1,05%" in nota and "5,247343" not in nota         # el redondeo es de presentación
 
 
 def test_spread_por_clasificacion_no_de_mercado_y_permiso_pendiente():

@@ -4,7 +4,8 @@ Paleta aprobada (sin colores de identidad adicionales):
     principales  Orange #FD5108 · White #FFFFFF · Black #000000
     naranjas     400 #FE7C39 · 300 #FFAA72 · 200 #FFCDA8 · 100 #FFE8D4
     grises       500 #A1A8B3 · 400 #B5BCC4 · 300 #CBD1D6 · 200 #DFE3E6 · 100 #EEEFF1
-    restringidos Tangerine #FF9F00 · Red #FA143C · Rose #F05596 — solo estados (alerta, cifra negativa), nunca identidad.
+    restringidos Tangerine #FF9F00 (solo degradados de visualizaciones) · Red #FA143C y Rose #F05596 (solo ilustraciones).
+Las variaciones no se colorean (ni rojo ni verde): flecha vertical negra ↑ ↓ — y magnitud (Fase H).
 Fondo blanco, sin bloques oscuros ni fotografías; serif editorial en títulos, sans serif en navegación, datos y formularios;
 cifras grandes en naranja; divisiones finas. Marca propia FRI, sin logotipos ni nombres de terceros.
 
@@ -27,12 +28,19 @@ TEXTO_3 = "rgba(0,0,0,0.60)"     # notas y metadatos
 TOKENS = {
     "fondo": WHITE, "fondo_profundo": WHITE, "superficie": WHITE, "superficie_2": G100, "superficie_destacada": O100,
     "dorado": ORANGE, "dorado_suave": O400, "texto": BLACK, "texto_2": TEXTO_2, "texto_3": TEXTO_3,
-    "borde": G200, "borde_fuerte": G300, "positivo": BLACK, "negativo": RED, "azul_dato": G500, "teal": O300, "transmision": O400,
+    "borde": G200, "borde_fuerte": G300, "positivo": BLACK, "negativo": BLACK, "azul_dato": G500, "teal": O300, "transmision": O400,
 }
 SERIF = "Georgia, 'Times New Roman', Times, serif"
 SANS = "'Helvetica Neue', Helvetica, Arial, 'Segoe UI', system-ui, sans-serif"
-# Orden fijo de colores para series (nunca se reasigna por rango): naranja, negro, gris, naranjas claros.
-COLORES_SERIES = [ORANGE, BLACK, G500, O300, G300, O200]
+# Tipografía centralizada (Fase H): tamaño en px y peso por rol. Serif regular en títulos; sans en lo funcional; cifras
+# en sans LIGERA con dígitos tabulares; fórmulas con la fuente matemática de KaTeX (la que ya usa st.latex).
+TIPO = {"titulo_pagina": (54, 400), "titulo_seccion": (27, 400), "encabezado": (15, 600), "navegacion": (15.5, 400),
+        "texto": (15.5, 400), "boton": (14, 600), "cifra": (40, 300), "cifra_unidad": (15, 400), "tabla": (14, 400), "nota": (12.5, 400)}
+DEGRADADO_CIFRA = f"linear-gradient(100deg, {TANGERINE} 0%, {O400} 38%, {ORANGE} 78%)"   # mandarina → naranja institucional
+SEPARADORES = ",."   # Plotly: coma decimal y punto de miles (formato chileno, igual que formato_numerico.cifra)
+# Orden fijo de colores para series (nunca se reasigna por rango). Fase H: curvas comparativas en naranja y gris; el negro
+# queda como tercer color. Solo colores reservados para visualización.
+COLORES_SERIES = [ORANGE, G500, BLACK, O300, G300, O400]
 
 
 def aplicar() -> None:
@@ -43,12 +51,29 @@ def aplicar() -> None:
     import plotly.graph_objects as go
     import plotly.io as pio
     pio.templates["fri2"] = go.layout.Template(layout=go.Layout(
-        colorway=COLORES_SERIES, font=dict(family=SANS, color=BLACK, size=13), paper_bgcolor=WHITE, plot_bgcolor=WHITE,
+        colorway=COLORES_SERIES, font=dict(family=SANS, color=BLACK, size=13), paper_bgcolor=WHITE, plot_bgcolor=WHITE, separators=SEPARADORES,
         xaxis=dict(gridcolor=G100, linecolor=G300, zerolinecolor=G300, tickfont=dict(color=TEXTO_3)),
         yaxis=dict(gridcolor=G100, linecolor=G300, zerolinecolor=G300, tickfont=dict(color=TEXTO_3)),
         legend=dict(bgcolor="rgba(255,255,255,0)", font=dict(color=TEXTO_2)),
-        hoverlabel=dict(bgcolor=WHITE, bordercolor=G300, font=dict(color=BLACK, family=SANS))))
+        hoverlabel=dict(bgcolor="rgba(255,255,255,0.88)", bordercolor=G300, font=dict(color=BLACK, family=SANS))))
     pio.templates.default = "plotly_white+fri2"
+    for nombre in list(pio.templates):          # formato chileno también en gráficos que fijan su propia plantilla
+        pio.templates[nombre].layout.separators = SEPARADORES
+    import pandas as pd                         # tablas con estilo: coma decimal (formato por omisión; los enteros como
+    pd.set_option("styler.format.decimal", ",")  # los años no se agrupan) y, en las plantillas, también punto de miles
+    from pandas.io.formats.style import Styler
+    if not getattr(Styler.format, "_fri_chileno", False):
+        original = Styler.format
+
+        def formato(self, formatter=None, subset=None, na_rep=None, precision=None, decimal=",", thousands=None, *a, **kw):
+            # Punto de miles solo en las columnas con plantilla (así un año sin plantilla no queda «2.026»).
+            if isinstance(formatter, dict) and subset is None:
+                subset = [c for c in formatter if c in self.data.columns]
+            if formatter is not None and thousands is None:
+                thousands = "."
+            return original(self, formatter, subset, na_rep, precision, decimal, thousands, *a, **kw)
+        formato._fri_chileno = True
+        Styler.format = formato
     from fri import riesgo   # mapa de calor de correlaciones con la paleta aprobada (−1 gris · 0 blanco · +1 naranja)
     riesgo.ESCALA[:] = [[0.0, G500], [0.5, WHITE], [1.0, ORANGE]]
 
@@ -67,6 +92,7 @@ def css() -> str:
     return _base_heredada() + f"""
 <style>
 /* ======================= FRI 2.0 ======================= */
+:root {{ --fri-serif: {SERIF}; --fri-sans: {SANS}; --fri-naranja: {ORANGE}; --fri-degradado: {DEGRADADO_CIFRA}; }}
 html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"] {{ background: {WHITE} !important; color: {BLACK}; font-family: {SANS}; }}
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"] {{ display: none !important; }}
 [data-testid="stHeader"] {{ display: none !important; }}
@@ -87,7 +113,8 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-nav {{ display: flex; gap: 26px; flex-wrap: wrap; flex: 1; }}
 .fri2-nav a {{ font-size: 15.5px; color: {BLACK} !important; text-decoration: none !important; padding: 6px 0 8px 0; border-bottom: 3px solid transparent; }}
 .fri2-nav a:hover {{ border-bottom-color: {O200}; }}
-.fri2-nav a.activo {{ border-bottom-color: {ORANGE}; font-weight: 600; }}
+.fri2-nav a.activo {{ border-bottom-color: {ORANGE}; }}
+.fri2-nav a:focus-visible, .fri2-util a:focus-visible, .fri2-marca:focus-visible {{ outline: 2px solid {ORANGE}; outline-offset: 3px; }}
 .fri2-util {{ display: flex; gap: 18px; font-size: 13.5px; flex-wrap: wrap; }}
 .fri2-util a {{ color: {TEXTO_2} !important; text-decoration: none !important; }}
 .fri2-util a.activo, .fri2-util a:hover {{ color: {ORANGE} !important; }}
@@ -107,12 +134,22 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-cifras {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0; }}
 .fri2-cifra {{ padding: 16px 18px 18px 0; border-bottom: 1px solid {G200}; margin-right: 18px; }}
 .fri2-cifra .rotulo {{ font-size: 13px; color: {TEXTO_2}; min-height: 34px; }}
-.fri2-cifra .valor {{ font-family: {SERIF}; font-size: 38px; color: {ORANGE}; line-height: 1.05; margin: 6px 0 4px 0; white-space: nowrap; }}
-.fri2-cifra .valor small {{ font-size: 15px; color: {BLACK}; margin-left: 3px; }}
-.fri2-cifra .var {{ font-size: 13px; color: {BLACK}; }}
-.fri2-cifra .var.neg {{ color: {RED}; }}
+/* Cifras «Institutional Fintech»: sans ligera, tabular, degradado mandarina → naranja con respaldo sólido #FD5108 */
+.fri2-cifra .valor {{ font-family: {SANS}; font-weight: {TIPO['cifra'][1]}; font-size: {TIPO['cifra'][0]}px; letter-spacing: -0.8px;
+  color: {ORANGE}; line-height: 1.05; margin: 6px 0 4px 0; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {{
+  .fri2-cifra .valor .num, [data-testid="stMetricValue"] div, .fri-kpi .valor, .fri-kpi .v {{ background-image: {DEGRADADO_CIFRA};
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: {ORANGE};
+    filter: drop-shadow(0 1px 1px rgba({int(ORANGE[1:3],16)},{int(ORANGE[3:5],16)},{int(ORANGE[5:7],16)},.10)); }}
+}}
+.fri2-cifra .valor small {{ font-size: {TIPO['cifra_unidad'][0]}px; font-weight: 400; color: {BLACK}; -webkit-text-fill-color: {BLACK}; margin-left: 4px; letter-spacing: 0; }}
+.fri2-cifra .var {{ font-size: 13px; color: {BLACK}; font-variant-numeric: tabular-nums; }}
+.fri2-cifra .var .flecha, .chip {{ color: {BLACK} !important; font-weight: 600; }}
 .fri2-cifra .meta {{ font-size: 11.5px; color: {TEXTO_3}; margin-top: 4px; }}
 .fri2-cifra.na .valor {{ color: {G500}; font-size: 24px; }}
+.fri-kpi .valor small {{ color: {BLACK} !important; -webkit-text-fill-color: {BLACK}; font-weight: 400; }}
+.fri-kpi.na .valor {{ color: {G500} !important; -webkit-text-fill-color: {G500} !important; background: none !important; filter: none !important; font-size: 22px; }}
+.fri2-cifra.na .valor .num {{ background: none !important; -webkit-text-fill-color: {G500} !important; filter: none !important; }}
 
 /* ---- Bloques editoriales ---- */
 .fri2-seccion {{ display: flex; align-items: baseline; gap: 14px; margin: 34px 0 12px 0; border-top: 1px solid {BLACK}; padding-top: 12px; }}
@@ -148,10 +185,12 @@ a:hover {{ color: {ORANGE}; }}
 [data-testid="stButtonGroup"] button[kind$="Active"], [data-testid="stButtonGroup"] button[aria-checked="true"] {{
   background: {BLACK} !important; color: {WHITE} !important; border-color: {BLACK} !important; }}
 [data-testid="stButtonGroup"] button p {{ color: inherit !important; }}
-.stButton button, [data-testid="stDownloadButton"] button {{ border-radius: 0 !important; }}
+.stButton button, [data-testid="stDownloadButton"] button {{ border-radius: 0 !important; font-weight: {TIPO['boton'][1]} !important; }}
+.stButton button p, [data-testid="stDownloadButton"] button p, [data-baseweb="select"] div {{ font-weight: {TIPO['boton'][1]}; }}
+button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} !important; outline-offset: 2px; }}
 .stButton button[kind="primary"], [data-testid="stDownloadButton"] button[kind="primary"] {{ background: {ORANGE} !important; border-color: {ORANGE} !important; color: {WHITE} !important; }}
 [data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 0 !important; border-color: {G200} !important; background: {WHITE} !important; box-shadow: none !important; }}
-[data-testid="stMetricValue"] {{ color: {ORANGE} !important; font-family: {SERIF}; }}
+[data-testid="stMetricValue"] {{ color: {ORANGE} !important; font-family: {SANS}; font-weight: 300; font-variant-numeric: tabular-nums; }}
 [data-testid="stExpander"] details {{ border-radius: 0 !important; border-color: {G200} !important; background: {WHITE} !important; }}
 [data-testid="stAlert"] {{ border-radius: 0 !important; }}
 [data-baseweb="select"] > div, [data-baseweb="input"], input, textarea {{ border-radius: 0 !important; background: {WHITE} !important; color: {BLACK} !important; }}
@@ -160,13 +199,13 @@ a:hover {{ color: {ORANGE}; }}
 .fri-panel-titulo .t, .fri-encabezado .h1 {{ font-family: {SERIF} !important; color: {BLACK} !important; }}
 .fri-panel-titulo {{ border-left: none !important; border-top: 1px solid {BLACK}; padding-top: 10px !important; }}
 .fri-kpi, .fri-grupo, .fri-foco, .fri-tarjeta-nav {{ background: {WHITE} !important; border-color: {G200} !important; box-shadow: none !important; border-radius: 0 !important; }}
-.fri-kpi .valor, .fri-kpi .v {{ color: {ORANGE} !important; font-family: {SERIF}; }}
+.fri-kpi .valor, .fri-kpi .v {{ color: {ORANGE} !important; font-family: {SANS}; font-weight: 300; font-variant-numeric: tabular-nums; }}
 .fri-agenda-aviso {{ background: {O100} !important; border-color: {O200} !important; color: {BLACK} !important; border-radius: 0 !important; }}
 .fri-agenda-int {{ background: {G100} !important; color: {BLACK} !important; border-color: {G300} !important; }}
 .fri-agenda-cl {{ background: {O100} !important; color: {BLACK} !important; border-color: {O200} !important; }}
 .fri-agenda-est.conf, .fri-agenda-est.dato, .fri-agenda-est.estim, .fri-agenda-est.trans {{ border-color: {G300} !important; color: {BLACK} !important; }}
 .chip-pos {{ background: {G100} !important; color: {BLACK} !important; }}
-.chip-neg {{ background: {O100} !important; color: {RED} !important; }}
+.chip-neg {{ background: {G100} !important; color: {BLACK} !important; }}
 .chip-neu {{ background: {G100} !important; color: {TEXTO_2} !important; }}
 
 /* ---- Sistema de visualización ---- */
@@ -176,6 +215,11 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-tabla td .fri2-micro {{ display: inline-block; margin: 0; vertical-align: middle; }}
 .js-plotly-plot .hoverlayer .hovertext path, .js-plotly-plot .hoverlayer .legend rect.bg {{ filter: drop-shadow(0 6px 16px rgba(0,0,0,.10)); }}
 .js-plotly-plot .rangeselector .button rect {{ rx: 0; }}
+/* Fase H: las máscaras del navegador temporal de Plotly son rectángulos NEGROS translúcidos (franja casi negra bajo los
+   gráficos). Se reemplazan por un velo gris claro de la paleta; el navegador conserva su función. */
+.js-plotly-plot .rangeslider-mask-min, .js-plotly-plot .rangeslider-mask-max {{ fill: {G300} !important; fill-opacity: .45 !important; }}
+.js-plotly-plot .rangeslider-mask-min-opp-axis, .js-plotly-plot .rangeslider-mask-max-opp-axis {{ fill: {WHITE} !important; fill-opacity: 0 !important; }}
+.js-plotly-plot .rangeslider-handle-min, .js-plotly-plot .rangeslider-handle-max {{ fill: {ORANGE} !important; }}
 [data-testid="stPlotlyChart"] {{ transition: opacity .25s ease; }}
 .fri2-cifra {{ transition: background .2s ease; }}
 .fri2-cifra:hover {{ background: linear-gradient(180deg, {O100} 0%, {WHITE} 70%); }}
