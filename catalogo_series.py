@@ -227,6 +227,10 @@ for _p in ("1MO", "3MO", "6MO", "2", "3", "5", "7", "10", "20", "30"):
     _M[f"FRED.DGS{_p}"] = ("Board of Governors of the Federal Reserve System (H.15)", "tasas", "EE. UU.", "porcentaje anual", "pct", "USD",
                           "no aplica", "Treasury constant maturity", "fred_fed_junta", "")
 
+# Expectativas EEE/EOF del BCCh (fuente única: expectativas.py)
+import expectativas as _expectativas  # noqa: E402
+_M.update(_expectativas.para_catalogo())
+
 # Transformaciones que FRI aplica a series concretas (para C6/C7; las que no figuran se muestran tal cual)
 _TRANSFORMACIONES = {
     "F022.BCLP.TIS.AN10.NO.Z.D": ("BCP − BCU al mismo plazo, en puntos porcentuales (diferencial_bcp_bcu.py)",),

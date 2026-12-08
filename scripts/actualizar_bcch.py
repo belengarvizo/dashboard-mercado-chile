@@ -115,6 +115,11 @@ SERIES_A_DESCARGAR = {
     "F049.DES.TAS.INE9.10.M": {"nombre": "Tasa de desocupación nacional (INE, sin ajuste estacional)", "frecuencia": "mensual"},
 }
 
+# Expectativas de mercado (EEE y EOF) del BCCh: mismos endpoint y token que las demás series. El catálogo de códigos vive en
+# expectativas.py (fuente única, compartida con catalogo_series y el Informe de Perspectivas).
+import expectativas as _expectativas  # noqa: E402
+SERIES_A_DESCARGAR.update(_expectativas.para_cron())
+
 BCCH_URL = "https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx"
 
 # El BCCh no publica la tasa de la Fed ni el bono del Tesoro de EEUU como

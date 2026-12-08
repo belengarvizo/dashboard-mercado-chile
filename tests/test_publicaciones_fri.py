@@ -1,0 +1,198 @@
+"""Publicaciones de FRI 2.0 (08-12-2026): FRI Daily Brief, Informe de Perspectivas Macrofinancieras, expectativas EEE/EOF,
+registro institucional (IPoM, Cochilco) y correcciones editoriales comunes. Offline: sin red, sin base y sin Gemini (los
+modelos se reemplazan por respuestas fijas para probar la VALIDACIÓN, que es lo que protege contra lo inventado)."""
+import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
+
+import json
+import os
+import sys
+from datetime import date, datetime
+
+import pytest
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+
+import daily_brief as db  # noqa: E402
+import expectativas as ex  # noqa: E402
+import referencias_institucionales as ri  # noqa: E402
+
+
+def _titulares():
+    base = [
+        {"fuente": "Financial Times", "titulo": "Bank of Korea raises rates for third time", "link": "https://ft.example/a",
+         "fecha_publicacion": datetime(2026, 12, 8, 6), "resumen": "Borrowing costs rose 0.25 points to 3.5% as chip exports boom.",
+         "solo_titular": False, "categoria": "internacional"},
+        {"fuente": "Reuters", "titulo": "Copper falls as dollar strengthens", "link": "https://reuters.example/b",
+         "fecha_publicacion": datetime(2026, 12, 8, 5), "resumen": None, "solo_titular": True, "categoria": "internacional"},
+        {"fuente": "Diario Financiero", "titulo": "Senado aprueba en general proyecto de ley de reconstrucción", "link": "https://df.example/c",
+         "fecha_publicacion": datetime(2026, 12, 7, 20), "resumen": "El proyecto destina US$ 1.200 millones a inversión pública.",
+         "solo_titular": False, "categoria": "nacional"},
+    ]
+    return db.numerar(base)
+
+
+# ---------------------------------------------------------------------------- Daily Brief: validación
+def test_brief_descarta_cifras_inventadas_titulares_inexistentes_y_duplicados():
+    t = _titulares()
+    datos = {"noticias": [
+        {"seccion": "internacional", "ids": [1], "titular": "El Banco de Corea sube su tasa por tercera vez",
+         "noticia": "La tasa subió 0,25 puntos a 3,5%.", "analisis": "Podría reforzar el sesgo restrictivo en Asia."},
+        {"seccion": "internacional", "ids": [1], "titular": "Duplicado", "noticia": "Mismo hecho.", "analisis": "x"},
+        {"seccion": "mercados", "ids": [2], "titular": "El cobre cae 4,8%", "noticia": "El cobre cayó 4,8%.", "analisis": "x"},
+        {"seccion": "chile", "ids": [99], "titular": "Sin respaldo", "noticia": "x", "analisis": "x"},
+        {"seccion": "chile", "ids": [3], "titular": "Senado aprueba proyecto de reconstrucción",
+         "noticia": "Destina US$ 1.200 millones a inversión pública.", "analisis": "Podría apoyar la inversión desde 2027."},
+    ]}
+    validas, descartes = db.validar_es(datos, t, "")
+    assert [n.ids for n in validas] == [[1], [3]]
+    assert any("repite" in d for d in descartes) and any("4.8" in d for d in descartes) and any("sin titulares" in d for d in descartes)
+    assert validas[1].fuentes[0]["enlace"] == "https://df.example/c"          # el enlace sale de la base, no del modelo
+
+
+def test_brief_rotula_solo_titular_y_exige_mismas_cifras_en_ingles():
+    t = _titulares()
+    validas, _ = db.validar_es({"noticias": [
+        {"seccion": "mercados", "ids": [2], "titular": "El cobre cae ante un dólar más fuerte", "noticia": "Según el titular, el cobre bajó.",
+         "analisis": "Podría presionar al peso."},
+        {"seccion": "internacional", "ids": [1], "titular": "Corea sube tasa", "noticia": "Subió 0,25 puntos a 3,5%.", "analisis": "x"}]}, t, "")
+    assert validas[0].solo_titular and not validas[1].solo_titular
+    obs = db.validar_en({"items": [{"i": 0, "titular": "Copper falls", "noticia": "Copper fell.", "analisis": "It could weigh on the peso."},
+                                   {"i": 1, "titular": "Korea hikes", "noticia": "It rose 0.25 points to 4.5%.", "analisis": "x"}]}, validas)
+    assert validas[0].en and validas[1].en is None and "did not match" in validas[1].nota_en and len(obs) == 1
+
+
+def test_brief_documento_markdown_y_pdf_sin_glosario():
+    t = _titulares()
+    validas, _ = db.validar_es({"noticias": [{"seccion": "chile", "ids": [3], "titular": "Senado aprueba proyecto",
+                                              "noticia": "Destina US$ 1.200 millones.", "analisis": "Podría apoyar la inversión."}]}, t, "")
+    db.validar_en({"items": [{"i": 0, "titular": "Senate passes bill", "noticia": "It allocates US$1,200 million.",
+                              "analisis": "It could support investment."}]}, validas)
+    doc = json.loads(json.dumps(db.documento(validas, "2026-12-08", [], [], "prueba"), default=str))
+    texto = json.dumps(doc, ensure_ascii=False)
+    assert db.es_documento(texto) and "Glossary" not in texto and "Glosario" not in texto
+    md = db.a_markdown(doc)
+    assert md.index("Senado aprueba proyecto") < md.index("Senate passes bill") < md.index("Fuente / Source")
+    from reportlab.lib.styles import getSampleStyleSheet
+    e = getSampleStyleSheet()
+    piezas = db.piezas_pdf(doc, lambda story, txt: story.append(txt), e["Heading4"], e["Normal"], e["Italic"])
+    assert piezas[0] == "Política chilena, legislación y políticas públicas · Chilean politics, legislation and public policy"
+
+
+def test_brief_respaldo_sin_ia_publica_solo_titulares_reales_y_lo_declara():
+    t = _titulares() + db.numerar([{"fuente": "AP", "titulo": "Navy reports incident at sea", "link": "https://ap.example/d",
+                                    "fecha_publicacion": datetime(2026, 12, 8, 4), "resumen": None, "solo_titular": True,
+                                    "categoria": "internacional"}])
+    noticias = db.sin_redaccion(t)
+    titulos = [n.titular for n in noticias]
+    assert "Navy reports incident at sea" not in titulos                       # sin señales económicas: fuera
+    assert all(n.analisis == db.SIN_ANALISIS and n.en is None for n in noticias)
+    assert {n.fuentes[0]["enlace"] for n in noticias} <= {x["link"] for x in t}
+
+
+def test_cifras_lee_formato_chileno_e_ingles():
+    assert db.cifras("1.109.602 t y 4,5%", "es") == [1109602.0, 4.5]
+    assert db.cifras("1,109,602 t and 4.5%", "en") == [1109602.0, 4.5]
+
+
+# ---------------------------------------------------------------------------- fuentes de noticias
+def test_fuentes_ampliadas_no_criticas_y_con_categoria():
+    import scripts.actualizar_noticias as an
+    nombres = set(an.FUENTES_RSS_AMPLIADAS)
+    for f in ("Reuters", "Associated Press", "Bloomberg", "Financial Times", "CNBC", "BBC", "The Wall Street Journal", "BioBioChile",
+              "Cooperativa", "Banco Central de Chile", "CMF", "Ministerio de Hacienda", "INE", "DIPRES", "Congreso Nacional",
+              "Reserva Federal", "Banco Central Europeo", "Banco de Inglaterra", "FMI", "BIS", "OCDE", "Banco Mundial"):
+        assert f in nombres, f
+    assert set(an.FUENTES_RSS) == {"Diario Financiero", "La Tercera Pulso", "Emol Economía", "Yahoo Finance"}   # se conservan
+    assert an.limpiar_resumen("<p>Copper fell 2% on Monday as the dollar rose.</p>", "Copper falls") == "Copper fell 2% on Monday as the dollar rose."
+    assert an.limpiar_resumen("Copper falls &nbsp;&nbsp; Reuters", "Copper falls") is None
+
+
+# ---------------------------------------------------------------------------- expectativas y registro institucional
+def test_expectativas_en_el_cron_y_en_el_catalogo():
+    import catalogo_series as cs
+    import scripts.actualizar_bcch as ab
+    for s in ex.SERIES:
+        assert ab.SERIES_A_DESCARGAR[s.codigo]["nombre"] == s.nombre
+        assert cs.por_id(s.codigo).categoria == "expectativas"
+    assert {s.encuesta for s in ex.SERIES} == {"EEE", "EOF"}
+
+
+def test_expectativas_ultimas_respeta_el_corte():
+    import pandas as pd
+    s = ex.POR_CODIGO["F089.TPM.TAS.14.M"]
+    macro = pd.DataFrame({"nombre": [s.nombre] * 3, "fecha": ["2026-10-01", "2026-11-01", "2026-12-01"], "valor": [4.5, 4.25, 4.0]})
+    f = ex.ultimas(macro, "2026-11-15")[0]
+    assert (f["valor"], f["anterior"], f["naturaleza"]) == (4.25, 4.5, "Expectativa de encuesta")
+
+
+def test_registro_institucional_verificado_y_sin_sobrescritura(tmp_path):
+    docs = ri.documentos()
+    ipom, ant = ri.vigente("Banco Central de Chile", date(2026, 12, 8), "Informe de Política Monetaria")
+    assert ipom.id == "bcch_ipom_2026-09" and ant.id == "bcch_ipom_2026-06"
+    assert ri.cifra(ipom, "PIB", "2026").texto == "0,25–0,75" and ri.cifra(ant, "PIB", "2026").texto == "1,00–1,75"
+    assert ri.cifra(ipom, "IPC diciembre", "2026").valor == 4.3
+    coch, _ = ri.vigente("Cochilco", date(2026, 12, 8), "Informe de Tendencias")
+    assert ri.cifra(coch, "Precio del cobre (promedio anual)", "2027").valor == 5.95
+    assert len(docs) >= 4
+    import shutil
+    copia = tmp_path / "inst"
+    shutil.copytree(ri.CARPETA, copia)
+    with pytest.raises(FileExistsError):
+        ri.agregar(json.loads((copia / "bcch_ipom_2026-09.json").read_text(encoding="utf-8")), copia)
+    (copia / "bcch_ipom_2026-09.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ri.RegistroAlterado):
+        ri.verificar(copia)
+
+
+def test_lector_cochilco_semanal():
+    import fuente_cochilco as fc
+    texto = ("Reporte al viernes 04 de diciembre de 2026 Cotización LME al contado US$ 5,49/lb ▼ -1,67% respecto del viernes anterior "
+             "Promedio anual 2026 6,12 US$/lb Inventarios globales 1.109.602 t COMEX de Nueva York registró 735.774 toneladas; "
+             "Londres (LME), 343.825 toneladas; y Shanghái, 30.003 toneladas.")
+    doc, faltan = fc.leer_semanal(texto, "u", "s", "T")
+    vals = {c["variable"]: c["valor"] for c in doc["cifras"]}
+    assert not faltan and vals["Cobre LME al contado"] == 5.49 and vals["Inventarios en bolsas (LME, COMEX, SHFE)"] == 1109602
+    assert all(c["naturaleza"] == "Observado" for c in doc["cifras"])
+
+
+# ---------------------------------------------------------------------------- Perspectivas: validación del borrador
+def test_perspectivas_descarta_parrafos_sin_evidencia_o_con_cifras_ajenas():
+    import informe_perspectivas as ip
+    exp = ip.Expediente()
+    e1 = exp.agregar("nacional", "Observado", "TPM 4,50 % al 02-12-2026")
+    e2 = exp.agregar("nacional", "Expectativa de mercado", "EEE TPM dentro de 11 meses: mediana 4,25 %")
+    datos = {"capitulos": {"nacional": [
+        {"tesis": "La TPM se mantuvo en 4,50 %.", "texto": "La EEE espera 4,25 % en 11 meses.", "naturaleza": ["Observado"], "evidencia": [e1, e2]},
+        {"tesis": "La TPM bajará a 3,75 %.", "texto": "x", "naturaleza": ["Interpretación"], "evidencia": [e1]},
+        {"tesis": "Sin evidencia.", "texto": "x", "naturaleza": ["Interpretación"], "evidencia": ["E99"]}]},
+        "recuadro": None}
+    caps, rec, descartes = ip.validar(datos, exp)
+    assert len(caps["nacional"]) == 1 and rec is None and len(descartes) == 2
+
+
+# ---------------------------------------------------------------------------- correcciones editoriales comunes
+def test_pdf_sin_viudas_ni_huerfanas_rotulo_de_muestra_y_version(monkeypatch):
+    pymupdf = pytest.importorskip("pymupdf")
+    import informe_base as ib
+    assert all(e.allowWidows == 0 and e.allowOrphans == 0 for e in ib.ESTILOS.values())
+    monkeypatch.setenv(ib.ROTULO_MUESTRA_VAR, "Muestra sintética de prueba")
+    datos = ib.construir_pdf([ib.parrafo("Texto.")], "Prueba", "Prueba", version="FPM-2026-12-03-v1")
+    with pymupdf.open(stream=datos, filetype="pdf") as d:
+        t = d[0].get_text()
+    assert "MUESTRA SINTÉTICA DE PRUEBA" in t and "FPM-2026-12-03-v1" in t
+
+
+def test_tabla_no_trunca_identificadores_largos():
+    import pandas as pd
+    import informe_base as ib
+    codigo = "F099.DER.STO.Z.40.R.Z.TOT.FWD.MMUSD.MLME.Z.Z.0.M"
+    t = ib.tabla(pd.DataFrame({"Serie": ["Bancos: monto vigente, forwards y FX swaps"], "Identificador": [codigo]}))
+    celda = t._cellvalues[1][1]
+    assert celda.text == codigo and celda.style.wordWrap == "CJK"
+
+
+def test_minuta_no_califica_la_politica_con_la_tasa_real_ex_post():
+    import inspect
+    import minuta_riesgo as mr
+    fuente = inspect.getsource(mr._nacional)
+    assert "cercana a neutral" not in fuente and "tasa real ex ante" in fuente

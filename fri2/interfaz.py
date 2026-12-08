@@ -23,7 +23,7 @@ CABECERAS = {
     "banca": ("Banca", "Sistema bancario chileno", "Balance, resultados, rentabilidad, crédito, liquidez, solvencia y riesgos, por banco y del sistema, con la estadística oficial de la CMF."),
     "derivados": ("Derivados", "Mercado chileno de derivados", "Tamaño y composición del mercado (SIID-TR del Banco Central) y valorización con el Financial Pricing Engine de FRI."),
     "investigacion": ("Investigación", "Investigación financiera", "Conceptos, metodologías, biblioteca documental, Observatorio regulatorio, investigaciones guardadas, expedientes técnicos y explorador de datos."),
-    "informes": ("Informes", "Informes y publicaciones", "Informe semanal, Brief Premercado e informes especializados, con su archivo histórico."),
+    "informes": ("Informes", "Informes y publicaciones", "FRI Daily Brief y el Informe de Perspectivas Macrofinancieras, con el archivo histórico y los informes a pedido."),
 }
 CLAVES = {k for k, _ in SECCIONES + TRANSVERSALES}
 
@@ -113,7 +113,7 @@ def varias(*acciones: Callable) -> Callable:
 
 
 def _pestanas() -> dict[str, list[tuple[str, Callable]]]:
-    from fri2 import banca, derivados, internacional, nacional, sintesis
+    from fri2 import banca, derivados, internacional, nacional, publicaciones, sintesis
     rotulos = {"Renta Variable y ETFs": "ETF y renta variable", "Acciones Dow Jones": "Acciones Dow Jones", "Benchmark": "Comparación internacional",
                "Acciones IPSA": "Acciones IPSA", "Atribución IPSA": "Atribución IPSA", "FX y Carry Trade": "Divisas y carry trade", "Commodities": "Materias primas"}
     return {
@@ -124,15 +124,19 @@ def _pestanas() -> dict[str, list[tuple[str, Callable]]]:
         "derivados": derivados.pestanas(clasica),
         "investigacion": [("Investigador", v1("investigacion", "Investigador")), ("Observatorio regulatorio", v1("investigacion", "Regulación financiera")),
                           ("Investigaciones y expedientes", v1("investigacion", "Investigaciones guardadas")), ("Explorador de datos", clasica("Indicadores macro"))],
-        "informes": [("Informe semanal", v1("informe_semanal")), ("Archivo", v1("archivo")),
-                     ("Especializados", original("Abrir el Brief Premercado diario (informe automático original, con su PDF)", "Brief Premercado",
-                                                 antes=v1("especializados")))],
+        # Dos publicaciones periódicas visibles (08-12-2026). Los generadores anteriores (informe semanal, minuta, renta fija)
+        # siguen disponibles: sus ediciones históricas y los informes a pedido están en «Archivo».
+        "informes": [("Daily Brief", original("Abrir el FRI Daily Brief del día (con su PDF)", "Brief Premercado")),
+                     ("Perspectivas Macrofinancieras", publicaciones.mostrar),
+                     ("Archivo", varias(v1("archivo"), v1("especializados")))],
     }
 
 
 SLUGS_V1 = {"investigador": "Investigador", "regulacion": "Observatorio regulatorio", "investigaciones": "Investigaciones y expedientes",
             "expedientes": "Investigaciones y expedientes",
-            "informe": "Informe semanal", "archivo": "Archivo", "informes": "Especializados", "especializados": "Especializados"}
+            "daily": "Daily Brief", "brief": "Daily Brief", "perspectivas": "Perspectivas Macrofinancieras",
+            # enlaces anteriores: siguen funcionando
+            "informe": "Perspectivas Macrofinancieras", "archivo": "Archivo", "informes": "Archivo", "especializados": "Daily Brief"}
 
 
 def _slug(t: str) -> str:

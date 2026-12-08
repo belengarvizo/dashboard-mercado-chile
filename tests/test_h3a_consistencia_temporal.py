@@ -386,9 +386,9 @@ def test_el_resumen_y_el_brief_usan_el_2s10s_del_h15(tmp_path, sin_comun):
         diez = np.linspace(4.0, 4.3, 39)[-2]                         # la última fecha común es la del 2 años (16-11)
         esperado = f"{fmt_cl(diez - 3.6, '+.2f')}"
         texto = (at.success or at.error)[0].value
-        assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp" in texto and "as of 2026-11-16" in texto
+        assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp" in texto and "as of 16-11-2026" in texto
         assert f"(10Y {fmt_cl(diez, '.2f')}% − 2Y 3,60%)" in texto and "9,00" not in texto
-        assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp as of 2026-11-16" in brief
+        assert f"2s10s spread (10-year − 2-year Treasury, H.15): {esperado} pp as of 16-11-2026" in brief
     assert any("Yahoo Finance (^TNX" in c.value for c in at.caption)
 
 

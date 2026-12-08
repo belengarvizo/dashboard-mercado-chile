@@ -223,9 +223,12 @@ def _nacional(lx: _Lector, piezas: list, res: list, registro: dict):
                          f"{_f(float(real_cl[mes]), 2, True)} pp y EE. UU. {_f(float(real_us[mes]), 2, True)} pp.{falta}"))
         registro["mes_comun_tasas_reales"] = mes.date().isoformat()
     if len(real_cl):
-        piezas.append(_p(f"{INTERP} Con la inflación ya observada, la política monetaria es "
-                         f"{'contractiva' if real_cl.iloc[-1] > 0.5 else 'cercana a neutral' if real_cl.iloc[-1] > -0.5 else 'expansiva'} "
-                         "en términos reales ex post; esta medida no es la tasa neutral ni la real esperada."))
+        # Revisión editorial 08-12-2026: la tasa real EX POST sola no permite calificar la orientación de la política monetaria
+        # (contractiva/neutral/expansiva): eso exige la tasa real ex ante (TPM menos inflación esperada) y una estimación de la
+        # tasa neutral, que FRI no registra. Se informa la cifra y su límite, sin calificar.
+        piezas.append(_p(f"{INTERP} La tasa real ex post ({_f(real_cl.iloc[-1], 2, True)} pp) descuenta la inflación ya ocurrida. No basta para "
+                         "calificar la política monetaria como contractiva, neutral o expansiva: para eso se necesita la tasa real ex ante "
+                         "(TPM menos la inflación esperada, p. ej., la EEE a 11 meses) y una estimación de la tasa neutral, que FRI no registra."))
     res.append(f"**Nacional.** TPM {_f(tpm.iloc[-1])} %, IPC {_f(ipc.iloc[-1] if len(ipc) else None, 1)} % anual, tasa real ex post "
                f"{_f(real_cl.iloc[-1] if len(real_cl) else None, 2, True)} pp; BCP − BCU 10 años {_f(dif.iloc[-1] if len(dif) else None, 2)} pp.")
 
@@ -412,7 +415,7 @@ def _regulacion(piezas: list, registro: dict, limitaciones: list):
                 continue
             pagina = k.pagina(doc, pag) if f["texto"] else None
             propia = (doc, pag) in n.fuentes
-            filas.append({"Documento": f["titulo"][:90], "Tema": n.nombre + ("" if propia else " (norma relacionada)"), "Clase": f["etiqueta"],
+            filas.append({"Documento": f["titulo"], "Tema": n.nombre + ("" if propia else " (norma relacionada)"), "Clase": f["etiqueta"],
                           "Ubicación": f"p. {pag}",
                           "Texto en FRI": "sí" if pagina else "solo referencia"})
             refs.append({"tema": nodo, "relacion": "propia" if propia else "relacionada", "doc": doc, "pagina": pag, "texto_disponible": bool(pagina), "url": f["url"]})
@@ -435,7 +438,7 @@ def _escenarios(r, piezas: list, res: list):
 
 def _anexo(lx: _Lector, piezas: list, registro: dict, limitaciones: list):
     piezas += ib.titulo_seccion("12. Anexo metodológico y fuentes")
-    filas = [{"Serie": n[:62], "Identificador": u["id"][:34], "Última obs. ≤ corte": u["ultima"] or "sin datos", "Obs.": u["observaciones"]}
+    filas = [{"Serie": n, "Identificador": u["id"], "Última obs. ≤ corte": u["ultima"] or "sin datos", "Obs.": u["observaciones"]}
              for n, u in sorted(lx.usadas.items()) if not n.startswith("CMF · ") or n.endswith(cmf.SISTEMA)][:40]
     _agregar(piezas, _con_nota(filas, "Series leídas con fecha de corte (lecturas.serie): ningún dato posterior al corte entra en la edición. "
                                  "La lista completa, con fuentes y unidades, está en el registro JSON de la edición."))

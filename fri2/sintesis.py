@@ -112,7 +112,7 @@ def mostrar(cargadores: dict) -> None:
 
     c.seccion("Brief Premercado", "Última edición guardada · generada por IA en su fecha (no se genera al abrir esta página)")
     _brief(cargadores)
-    c.seccion("Publicaciones", "Informe semanal, Brief Premercado y archivo")
+    c.seccion("Publicaciones", "FRI Daily Brief, Perspectivas Macrofinancieras y archivo")
     _publicaciones()
     c.seccion("Financial Knowledge Brain", "Conceptos, biblioteca, Observatorio regulatorio y expedientes")
     c.texto('<a href="?s=investigacion&p=investigador" target="_self">Explorar conceptos y conexiones</a> · '
@@ -230,10 +230,11 @@ def _brief(cargadores) -> None:
     ultima = df.assign(fecha=pd.to_datetime(df["fecha"])).sort_values("fecha").iloc[-1]
     texto = str(ultima["contenido"])
     corte = texto[:EXTRACTO_BRIEF].rsplit("\n", 1)[0] if len(texto) > EXTRACTO_BRIEF else texto
-    c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}, en inglés, generada por IA en su fecha y sin revisión posterior.")
+    c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}, generada con IA en su fecha y sin revisión posterior "
+           "(las ediciones anteriores al 08-12-2026 están en inglés).")
     with st.expander("Leer el extracto", expanded=False):
         st.markdown(corte.replace("$", "\\$") + ("\n\n…" if len(texto) > len(corte) else ""))
-    c.texto('<a href="?s=informes&p=especializados" target="_self">Brief completo, con indicadores y PDF</a> · '
+    c.texto('<a href="?s=informes&p=daily" target="_self">Brief completo, con indicadores y PDF</a> · '
             '<a href="?s=informes&p=archivo" target="_self">Ediciones anteriores</a>')
 
 
@@ -242,10 +243,11 @@ def _publicaciones() -> None:
     integras = [e for e, ok in archivo_semanal.ediciones() if ok]
     if integras:
         e = integras[0]
-        c.texto(f"<b>Informe semanal:</b> semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y}"
+        c.texto(f"<b>Informe semanal (formato anterior):</b> semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y}"
                 f"{' (edición de prueba)' if e.prueba else ''}. {e.resumen[0].replace('**', '') if e.resumen else ''} "
-                '<a href="?s=informes&p=informe" target="_self">Leer el informe</a>')
+                '<a href="?s=informes&p=archivo" target="_self">Leer el informe</a>')
     else:
-        c.texto("<b>Informe semanal:</b> aún no hay ediciones publicadas.")
-    c.texto('<a href="?s=informes&p=especializados" target="_self">Brief Premercado e informes especializados</a> · '
+        c.texto("<b>Informe semanal (formato anterior):</b> aún no hay ediciones publicadas.")
+    c.texto('<a href="?s=informes&p=perspectivas" target="_self">Perspectivas Macrofinancieras</a> · '
+            '<a href="?s=informes&p=daily" target="_self">FRI Daily Brief</a> · '
             '<a href="?s=informes&p=archivo" target="_self">Archivo histórico de publicaciones</a>')

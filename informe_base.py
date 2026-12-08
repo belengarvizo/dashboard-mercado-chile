@@ -137,8 +137,40 @@ ESTILOS = {
     "recuadro_texto": ParagraphStyle("recuadro_texto", fontName="Helvetica", fontSize=8.6, leading=12, textColor=_C["ink"], spaceAfter=4, alignment=4),
     "error_titulo": ParagraphStyle("error_titulo", fontName="Helvetica-Bold", fontSize=9, leading=12, textColor=_C["ink"], spaceAfter=3),
     "celda": ParagraphStyle("celda", fontName="Helvetica", fontSize=8, leading=10.5, textColor=_C["ink"]),
+    # identificadores largos sin espacios (códigos de series): se parten en cualquier carácter en vez de desbordar la celda
+    "celda_id": ParagraphStyle("celda_id", fontName="Helvetica", fontSize=7.4, leading=9.6, textColor=_C["ink"], wordWrap="CJK"),
     "celda_encabezado": ParagraphStyle("celda_encabezado", fontName="Helvetica-Bold", fontSize=8, leading=10.5, textColor=_C["navy"]),
 }
+
+# Revisión editorial (08-12-2026): ningún párrafo deja su última línea sola en la página siguiente ni su primera línea sola
+# al pie (viudas y huérfanas prohibidas en todos los estilos de texto).
+for _e in ESTILOS.values():
+    _e.allowWidows = 0
+    _e.allowOrphans = 0
+
+# Rótulo de MUESTRA: si FRI_ROTULO_MUESTRA está definida (vistas previas y muestras locales; nunca en producción), cada página
+# lo muestra en una franja visible arriba. Así ninguna muestra con datos sintéticos o de prueba se confunde con una edición real.
+ROTULO_MUESTRA_VAR = "FRI_ROTULO_MUESTRA"
+
+
+def rotulo_muestra() -> str | None:
+    import os
+    valor = os.environ.get(ROTULO_MUESTRA_VAR, "").strip()
+    return valor or None
+
+
+def dibujar_rotulo_muestra(canvas, ancho=None, alto=None) -> None:
+    texto = rotulo_muestra()
+    if not texto:
+        return
+    ancho, alto = ancho or letter[0], alto or letter[1]
+    canvas.saveState()
+    canvas.setFillColor(_C["naranja"])
+    canvas.rect(0, alto - 0.62 * cm, ancho, 0.62 * cm, stroke=0, fill=1)
+    canvas.setFillColor(colors.white)
+    canvas.setFont("Helvetica-Bold", 8)
+    canvas.drawCentredString(ancho / 2, alto - 0.43 * cm, texto.upper())
+    canvas.restoreState()
 
 
 def parrafo(texto: str, estilo: str = "texto") -> Paragraph:
@@ -255,7 +287,10 @@ def tabla(datos: pd.DataFrame, anchos: list[float] | None = None, alinear_derech
 
     `datos` ya viene con todo formateado como texto: esta función no redondea ni interpreta números."""
     encabezados = [Paragraph(md(str(c)), ESTILOS["celda_encabezado"]) for c in datos.columns]
-    filas = [[Paragraph(md(str(v)), ESTILOS["celda"]) for v in fila] for fila in datos.itertuples(index=False)]
+    def _celda(v) -> Paragraph:
+        s = str(v)
+        return Paragraph(md(s), ESTILOS["celda_id" if " " not in s and len(s) > 22 else "celda"])
+    filas = [[_celda(v) for v in fila] for fila in datos.itertuples(index=False)]
     if anchos is None:
         primera = ANCHO_UTIL * 0.16
         resto = (ANCHO_UTIL - primera) / max(len(datos.columns) - 1, 1)
@@ -485,11 +520,14 @@ def _malla(canvas, x0: float, y0: float, ancho: float, alto: float, filas: int =
     canvas.restoreState()
 
 
-def _pie_de_pagina(titulo_corto: str):
-    """Cabecera y numeración discretas: logotipo pequeño y marca arriba (desde la página 2); pie con título, hora y página."""
+def _pie_de_pagina(titulo_corto: str, version: str | None = None):
+    """Cabecera y numeración discretas: logotipo pequeño y marca arriba (desde la página 2); pie con título, versión, hora y
+    página."""
     marca_hora = reloj.marca_de_generacion()
+    rotulo_version = f" · {version}" if version else ""
 
     def dibujar(canvas, doc):
+        dibujar_rotulo_muestra(canvas)
         canvas.saveState()
         if doc.page > 1:
             _logo(canvas, MARGEN, letter[1] - 1.15 * cm, 10)
@@ -504,7 +542,7 @@ def _pie_de_pagina(titulo_corto: str):
         canvas.line(MARGEN, 1.5 * cm, letter[0] - MARGEN, 1.5 * cm)
         canvas.setFont("Helvetica", 7.3)
         canvas.setFillColor(_C["muted"])
-        canvas.drawString(MARGEN, 1.1 * cm, f"{titulo_corto} — generado el {marca_hora}")
+        canvas.drawString(MARGEN, 1.1 * cm, f"{titulo_corto}{rotulo_version} — generado el {marca_hora}")
         canvas.drawRightString(letter[0] - MARGEN, 1.1 * cm, f"Página {doc.page}")
         canvas.restoreState()
 
@@ -513,6 +551,7 @@ def _pie_de_pagina(titulo_corto: str):
 
 def _pagina_portada(canvas, doc) -> None:
     """Portada: fondo blanco, logotipo arriba y la malla geométrica naranja en la parte inferior."""
+    dibujar_rotulo_muestra(canvas)
     _logo(canvas, MARGEN, letter[1] - 2.6 * cm, 30)
     canvas.saveState()
     canvas.setFont("Helvetica", 8)
@@ -525,6 +564,7 @@ def _pagina_portada(canvas, doc) -> None:
 def _pagina_contraportada(canvas, doc) -> None:
     """Contraportada: fondo blanco, geometría abstracta naranja en la mitad superior y logotipo al pie; la firma va en el
     contenido, debajo de la geometría (sin superponerse)."""
+    dibujar_rotulo_muestra(canvas)
     _malla(canvas, letter[0] * 0.16, letter[1] * 0.58, letter[0] * 0.84, 8.0 * cm, filas=12, columnas=26, intensidad=0.85)
     canvas.saveState()
     canvas.setFillColor(_C["o100"])
@@ -582,10 +622,10 @@ class _Indice(TableOfContents):
 class _Documento(BaseDocTemplate):
     """Documento con plantillas de página (portada, interior, contraportada) e índice automático de capítulos."""
 
-    def __init__(self, salida, titulo_corto: str, primera: str = "interior", **kw):
+    def __init__(self, salida, titulo_corto: str, primera: str = "interior", version: str | None = None, **kw):
         super().__init__(salida, pagesize=letter, leftMargin=MARGEN, rightMargin=MARGEN, topMargin=1.9 * cm, bottomMargin=2.1 * cm, **kw)
         marco = Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 4.0 * cm, id="cuerpo")
-        pie = _pie_de_pagina(titulo_corto)
+        pie = _pie_de_pagina(titulo_corto, version)
         plantillas = [
             PageTemplate("interior", [marco], onPage=pie),
             # marco de la portada: entre el borde superior de la malla (~9,8 cm) y el logotipo (~3,6 cm del borde)
@@ -602,13 +642,13 @@ class _Documento(BaseDocTemplate):
 
 
 def construir_pdf(piezas: list, titulo_corto: str, titulo_documento: str, portada: list | None = None, indice: bool = False,
-                  contraportada: list | None = None) -> bytes:
+                  contraportada: list | None = None, version: str | None = None) -> bytes:
     """Arma el PDF y devuelve sus bytes (para st.download_button, que necesita bytes y no un archivo).
 
     Publicaciones extensas: `portada` (piezas de portada_editorial) en página propia, `indice` de capítulos con su página
     y `contraportada` (piezas de contraportada()). Las breves no los llevan: el documento empieza en el interior."""
     salida = io.BytesIO()
-    doc = _Documento(salida, titulo_corto, primera="portada" if portada else "interior", title=titulo_documento, author="Belén Muñoz Garvizo", subject=MARCA, creator=MARCA)
+    doc = _Documento(salida, titulo_corto, primera="portada" if portada else "interior", version=version, title=titulo_documento, author="Belén Muñoz Garvizo", subject=MARCA, creator=MARCA)
     historia: list = []
     if portada:
         historia += portada + [NextPageTemplate("interior"), PageBreak()]

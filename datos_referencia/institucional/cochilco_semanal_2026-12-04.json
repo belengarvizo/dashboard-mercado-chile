@@ -1,0 +1,77 @@
+{
+ "id": "cochilco_semanal_2026-12-04",
+ "institucion": "Cochilco",
+ "titulo": "Informe del Mercado Internacional del Cobre, semana del 30 de noviembre al 04 de diciembre de 2026",
+ "fecha_publicacion": "2026-12-04",
+ "version": "reporte al viernes 04-12-2026",
+ "fuente": "Informe semanal (2 páginas), Dirección de Estudios y Políticas Públicas",
+ "url": "https://www.cochilco.cl/web/download/1006/2026/17141/informe-del-mercado-internacional-del-cobre-semana-del-30-de-noviembre-al-04-de-diciembre-de-2026.pdf",
+ "sha256_fuente": "c1e78dc0fb7b691e902dc0f72871b17f9aaf96573e7cdd02a12fde728598fa90",
+ "carga": "carga manual validada (08-12-2026)",
+ "cifras": [
+  {
+   "variable": "Cobre LME al contado",
+   "horizonte": "04-12-2026",
+   "valor": 5.49,
+   "unidad": "usd_por_lb",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": "−1,67 % respecto del viernes anterior"
+  },
+  {
+   "variable": "Cobre LME, promedio anual 2026",
+   "horizonte": "01-01 al 04-12-2026",
+   "valor": 6.12,
+   "unidad": "usd_por_lb",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": "+37,60 % frente a igual período de 2025"
+  },
+  {
+   "variable": "Inventarios en bolsas (LME, COMEX, SHFE)",
+   "horizonte": "04-12-2026",
+   "valor": 1109602,
+   "unidad": "t",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": "+4.159 t en la semana; +71,5 % anual"
+  },
+  {
+   "variable": "Inventarios COMEX",
+   "horizonte": "03-12-2026",
+   "valor": 735774,
+   "unidad": "t",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Inventarios LME",
+   "horizonte": "04-12-2026",
+   "valor": 343825,
+   "unidad": "t",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Inventarios SHFE",
+   "horizonte": "04-12-2026",
+   "valor": 30003,
+   "unidad": "t",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": "−15,43 % en la semana"
+  },
+  {
+   "variable": "Prima de Yangshan",
+   "horizonte": "semana al 04-12-2026",
+   "valor": 410,
+   "unidad": "usd_por_t",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": ""
+  }
+ ],
+ "notas": "Cifras observadas por Cochilco (fuentes que declara: LSEG, Reuters y otras). No reemplazan la serie del cobre del BCCh."
+}
