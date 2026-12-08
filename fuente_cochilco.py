@@ -92,3 +92,69 @@ def leer_semanal(texto: str, url: str, sha256_pdf: str, titulo: str) -> tuple[di
 
 def sha256(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
+
+
+# ---------------------------------------------------------------------------- históricos en Excel (series mensuales)
+# Páginas oficiales con los Excel (los enlaces cambian de id al actualizarse: se buscan por TÍTULO en la página, no por URL fija).
+PAGINAS_EXCEL = {
+    "precios": "https://www.cochilco.cl/web/historico-precio-de-los-metales/",
+    "inventarios": "https://www.cochilco.cl/web/historico-inventarios-mundiales-de-cobre/",
+    "produccion": "https://www.cochilco.cl/web/historico-produccion-de-cobre-y-molibdeno/",
+}
+# código FRI → (página, título del enlace, columna (encabezado), unidad FRI, factor a la unidad FRI, nombre)
+SERIES_EXCEL = {
+    "COCHILCO.CU.BML.M": ("precios", "Precios del Cobre Refinado Mensual", "BML (cUS$/lb)", "usd_por_lb", 0.01,
+                          "Cochilco: cobre refinado BML, promedio mensual (USD/lb)"),
+    "COCHILCO.CU.COMEX.M": ("precios", "Precios del Cobre Refinado Mensual", "COMEX (cUS$/lb)", "usd_por_lb", 0.01,
+                            "Cochilco: cobre refinado COMEX, promedio mensual (USD/lb)"),
+    "COCHILCO.AU.M": ("precios", "Precios del Oro Mensual", "London Fix AM (US$/tr oz)", "usd_por_oz_troy", 1.0,
+                      "Cochilco: oro, London Fix AM, promedio mensual (USD/oz troy)"),
+    "COCHILCO.AG.M": ("precios", "Precios de la Plata Mensual", "Londox Fix (US$/tr oz)", "usd_por_oz_troy", 1.0,
+                      "Cochilco: plata, London Fix, promedio mensual (USD/oz troy)"),
+    "COCHILCO.INV.TOTAL.M": ("inventarios", "Inventarios Mundiales del Cobre Mensual", "TOTAL BOLSAS", "toneladas", 1.0,
+                             "Cochilco: inventarios de cobre en bolsas (LME, COMEX, Shanghái), fin de mes (t)"),
+    "COCHILCO.PROD.CU.CHILE.M": ("produccion", "Producción de Cobre Mina por Empresa Mensual", "TOTAL CHILE", "miles_toneladas", 1.0,
+                                 "Cochilco: producción chilena de cobre de mina comerciable, mensual (miles de t de cobre fino)"),
+}
+
+
+def _norm(texto: str) -> str:
+    import unicodedata
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", texto)).strip().casefold()
+
+
+def enlace_por_titulo(html: str, titulo: str) -> str | None:
+    """Enlace del Excel cuyo texto es `titulo` (comparación con Unicode normalizado: el sitio a veces escribe los acentos en
+    forma descompuesta)."""
+    for href, txt in re.findall(r'<a[^>]+href="([^"]+\.xlsx?)"[^>]*>(.*?)</a>', html, re.S | re.I):
+        if _norm(re.sub(r"<[^>]+>", " ", _html.unescape(txt))) == _norm(titulo):
+            return href
+    return None
+
+
+def leer_serie_excel(datos: bytes, columna: str, factor: float = 1.0) -> list[dict]:
+    """[{fecha, valor}] mensual de la columna indicada. Encabezado: la fila que contiene `columna` (para TOTAL BOLSAS, la de nivel
+    superior); fechas en la primera columna. Se omiten «N.D.» y vacíos, y los ceros FINALES (meses futuros que la planilla trae
+    como plantilla en cero): solo cuentan hasta el último mes con dato positivo."""
+    import io
+    from datetime import datetime as _dt
+
+    import openpyxl
+    ws = openpyxl.load_workbook(io.BytesIO(datos), read_only=True, data_only=True).worksheets[0]
+    filas = [r for r in ws.iter_rows(values_only=True) if any(c is not None for c in r)]
+    col = None
+    for r in filas:
+        for j, c in enumerate(r):
+            if isinstance(c, str) and c.strip() == columna:
+                col = j
+        if col is not None:
+            break
+    if col is None:
+        raise ValueError(f"columna «{columna}» no encontrada: el formato del Excel cambió")
+    serie = []
+    for r in filas:
+        if isinstance(r[0], _dt) and col < len(r) and isinstance(r[col], (int, float)):
+            serie.append({"fecha": r[0].date(), "valor": float(r[col]) * factor})
+    while serie and serie[-1]["valor"] == 0:
+        serie.pop()
+    return serie

@@ -49,12 +49,15 @@ UNIDADES = {
     "mm_eur_encadenados": "millones de euros encadenados (volumen real)",
     "precio": "precio de cierre en la moneda de cotización del instrumento",
     "nivel_indice_bursatil": "puntos de índice bursátil",
+    "usd_por_oz_troy": "dólares por onza troy",
+    "toneladas": "toneladas métricas",
+    "miles_toneladas": "miles de toneladas métricas",
 }
 
 # Claves de la matriz de licencias (C3: docs/FRI/FRI2_FASE_C3_LICENCIAS.md). Aquí solo se asignan; el estado se decide allá.
 LICENCIAS = ("bcch", "bcch_siid", "ine_via_bcch", "cmf", "fred_fed_junta", "fred_fed_ny", "fred_fed_chicago", "fred_bls",
              "fred_bea", "fred_dol", "fred_moodys", "fred_ocde", "fred_eurostat", "fred_bce", "fred_boe", "fred_derivada",
-             "fred_ice", "yahoo", "damodaran")
+             "fred_ice", "yahoo", "damodaran", "cochilco")
 
 # Clase y condición resumida de cada licencia según la auditoría C3 (consulta 2026-12-04). A = respaldada por condiciones
 # verificables; B = sujeta a condiciones; C = permiso no confirmado; D = restringida; E = descartada. No es opinión jurídica.
@@ -81,6 +84,8 @@ CONDICIONES = {
     "fred_moodys": ("D", "Moody's prohíbe copiar o reproducir su información sin consentimiento escrito previo."),
     "yahoo": ("D", "Los términos de Yahoo prohíben la descarga automatizada, el uso comercial y la redistribución."),
     "damodaran": ("B", "Uso informal permitido con reconocimiento; sin licencia formal."),
+    "cochilco": ("B", "Organismo público chileno; incorporado como fuente oficial de FRI por decisión de la propietaria (08-12-2026). "
+                      "No se encontraron términos de reproducción en las páginas leídas: se cita la fuente."),
 }
 
 
@@ -305,6 +310,25 @@ def _cmf() -> list[Serie]:
     return salida
 
 
+def _cochilco() -> list[Serie]:
+    """Series mensuales de los históricos en Excel de Cochilco (fuente_cochilco.SERIES_EXCEL). Complementan al BCCh: el cobre
+    diario de FRI sigue siendo F019.PPB.PRE.100.D; aquí se agrega la historia larga mensual (desde 1960), COMEX, oro, plata,
+    inventarios y producción chilena."""
+    import fuente_cochilco as fc
+    salida = []
+    for codigo, (pagina, titulo, columna, unidad, factor, nombre) in fc.SERIES_EXCEL.items():
+        u0 = {"usd_por_lb": "centavos de dólar por libra", "usd_por_oz_troy": "dólares por onza troy", "toneladas": "toneladas métricas",
+              "miles_toneladas": "miles de toneladas métricas de cobre fino"}[unidad]
+        salida.append(Serie(codigo, nombre, f"Excel «{titulo}», columna «{columna}»", "series_macro", "Cochilco (Excel público)",
+                            "actualizar_cochilco.actualizar", "Comisión Chilena del Cobre (Cochilco)", "mensual",
+                            "produccion" if "PROD" in codigo or "INV" in codigo else "materias_primas", "Chile" if "PROD" in codigo else "Global",
+                            u0, unidad, "USD" if "usd" in unidad else "no aplica", "no aplica",
+                            "promedio mensual" if "usd" in unidad else "fin de mes" if "INV" in codigo else "total del mes", "cochilco",
+                            fc.PAGINAS_EXCEL[pagina], transformaciones=("centavos → dólares (÷ 100)",) if factor != 1 else (),
+                            notas="Archivo histórico; su continuidad depende de que Cochilco lo actualice (los de precios e inventarios llegan a dic-2024)."))
+    return salida
+
+
 def _moneda_ticker(t: str) -> tuple[str, str]:
     """Moneda de cotización por regla explícita sobre el ticker (no verificada instrumento por instrumento)."""
     if t.endswith(".SN"):
@@ -336,7 +360,7 @@ def _precios() -> list[Serie]:
 
 @lru_cache(maxsize=1)
 def catalogo() -> tuple[Serie, ...]:
-    return tuple([_desde_job(j) for j in _jobs()] + _cmf() + _precios())
+    return tuple([_desde_job(j) for j in _jobs()] + _cmf() + _precios() + _cochilco())
 
 
 def por_id(i: str) -> Serie | None:
