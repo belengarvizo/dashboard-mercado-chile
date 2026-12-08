@@ -54,7 +54,11 @@ class Documento:
 
 
 def _sha(ruta: Path) -> str:
-    return hashlib.sha256(ruta.read_bytes()).hexdigest()
+    """Huella del CONTENIDO con saltos de línea normalizados: Git convierte CRLF/LF según la plataforma (Windows local, Linux en
+    producción) y eso no debe parecer una alteración."""
+    return hashlib.sha256(ruta.read_bytes().replace(b"
+", b"
+")).hexdigest()
 
 
 def verificar(carpeta: Path = CARPETA) -> dict[str, str]:
