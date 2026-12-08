@@ -5,7 +5,7 @@ APIs directamente) para que cargue rápido sin importar quién lo abra.
 Correr localmente con: streamlit run app/dashboard.py
 """
 
-from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
+from formato_numerico import a_chileno, fmt_cl  # Fase H: separadores chilenos en textos y plantillas de tabla
 import io
 import json
 import math
@@ -649,7 +649,7 @@ def _renderizar_heatmap_con_tooltips(
                     color_fondo, color_texto_celda = resultado_color
                     fondo = f"background-color:{color_fondo}; color:{color_texto_celda};"
             if columna in formato and pd.notna(valor):
-                texto = formato[columna].format(valor)
+                texto = a_chileno(formato[columna].format(valor))   # Fase H: mismas cifras que su tooltip
             elif pd.isna(valor):
                 texto = "—"
             else:
@@ -1452,7 +1452,7 @@ def render_laboratorio_financiero():
             col_f1, col_f2, col_f3, col_f4 = st.columns(4)
             col_f1.metric("Fecha inicial", datos_lab["fecha_inicio"].strftime("%d-%m-%Y"))
             col_f2.metric("Fecha final", datos_lab["fecha_fin"].strftime("%d-%m-%Y"))
-            col_f3.metric("Observaciones", f"{datos_lab['n_observaciones']:,}")
+            col_f3.metric("Observaciones", fmt_cl(datos_lab['n_observaciones'], ','))
             col_f4.metric("Acciones usadas", len(datos_lab["tickers_validos"]))
 
             df_acciones_cobertura_filtrado = _filtrar_precios_lab(
@@ -1467,10 +1467,10 @@ def render_laboratorio_financiero():
             cobertura_pct = (datos_lab["n_observaciones"] / sesiones_teoricas * 100) if sesiones_teoricas else None
 
             col_cov1, col_cov2, col_cov3, col_cov4 = st.columns(4)
-            col_cov1.metric("Sesiones teóricas (vía S&P 500)", f"{sesiones_teoricas:,}")
-            col_cov2.metric("Observaciones comunes usadas", f"{datos_lab['n_observaciones']:,}")
+            col_cov1.metric("Sesiones teóricas (vía S&P 500)", fmt_cl(sesiones_teoricas, ','))
+            col_cov2.metric("Observaciones comunes usadas", fmt_cl(datos_lab['n_observaciones'], ','))
             col_cov3.metric("Cobertura", f"{fmt_cl(cobertura_pct, '.1f')}%" if cobertura_pct is not None else "—")
-            col_cov4.metric("Fechas perdidas", f"{n_perdidas:,}")
+            col_cov4.metric("Fechas perdidas", fmt_cl(n_perdidas, ','))
 
             with st.expander("¿Por qué se perdieron observaciones?"):
                 st.caption(
@@ -2011,7 +2011,7 @@ def render_laboratorio_financiero():
                     st.subheader("11. Test t de Jensen: H0: α = 0 vs. H1: α ≠ 0")
                     col_t1, col_t2, col_t3 = st.columns(3)
                     col_t1.metric("t = α̂ / SE(α̂)", f"{fmt_cl(reg_M['t_alfa'], '.2f')}")
-                    col_t2.metric("Grados de libertad", f"{reg_M['gl']:,}")
+                    col_t2.metric("Grados de libertad", fmt_cl(reg_M['gl'], ','))
                     col_t3.metric("p-value", f"{reg_M['p_valor']:.4g}")
 
                     if reg_M["p_valor"] < 0.05:
@@ -3658,8 +3658,8 @@ if _seccion == "Atribución IPSA":
                     "Correlación predicho vs. real",
                     f"{fmt_cl(validacion['correlacion_oos'], '.3f')}" if validacion["correlacion_oos"] is not None else "—",
                 )
-                col_v3.metric("Días in-sample", f"{validacion['n_in_sample']:,}")
-                col_v4.metric("Días out-of-sample", f"{validacion['n_out_of_sample']:,}")
+                col_v3.metric("Días in-sample", fmt_cl(validacion['n_in_sample'], ','))
+                col_v4.metric("Días out-of-sample", fmt_cl(validacion['n_out_of_sample'], ','))
                 st.caption(
                     f"Período out-of-sample: {validacion['fecha_inicio_oos']} a "
                     f"{validacion['fecha_fin_oos']}. Los β se estiman **una sola vez** con "

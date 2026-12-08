@@ -260,7 +260,7 @@ def _fmt(valor: float, decimales: int = 2) -> str:
 
 
 def _pct(decimal: float, decimales: int = 2) -> str:
-    return f"{decimal * 100:.{decimales}f}%"
+    return f"{fmt_cl(decimal * 100, f'.{decimales}f')}%"   # Fase H: coma decimal, como el resto de la sección
 
 
 def _fecha(fecha) -> str:
