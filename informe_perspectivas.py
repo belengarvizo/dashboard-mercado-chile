@@ -80,6 +80,15 @@ Reglas obligatorias:
 - En cada capítulo, al menos un párrafo debe explicar un MECANISMO de transmisión hacia otra área (internacional → nacional →
   banca → derivados) y otro debe discutir qué podría suceder hacia adelante usando las expectativas, proyecciones externas o
   escenarios del expediente (no repitas sus tablas: interprétalas).
+- Expectativas: compara las medianas de la EEE y la EOF con la TPM, la inflación, el tipo de cambio y las curvas observadas
+  respetando el HORIZONTE de cada serie (siguiente reunión, 11 o 23 meses, 12 o 24 meses); distínguelas de las proyecciones
+  del IPoM y de las compensaciones implícitas en precios.
+- Si el expediente trae tensiones entre indicadores (p. ej., spread de crédito que baja mientras la tasa base sube y el
+  rendimiento total aumenta), explícalas como tales: son el núcleo del análisis.
+- Cobre: integra a Cochilco en el análisis (precios, inventarios, oferta, demanda y producción) y compara sus proyecciones con
+  los supuestos del IPoM señalando fechas y metodologías distintas. Discute implicaciones para Chile (sector externo, términos de
+  intercambio, tipo de cambio, fiscal) sin inventar elasticidades ni magnitudes.
+- Derivados: usa participantes, vencimientos, nocionales, posiciones netas y sensibilidades del expediente cuando aporten.
 - «recuadro» solo si un tema del expediente lo justifica (p. ej., el mercado del cobre con datos de Cochilco); si no, null.
 - Entre 2 y 4 párrafos por capítulo; el resumen, 3 a 5."""
 
@@ -367,6 +376,32 @@ def conexion_baa(lx, exp: "Expediente") -> list:
                                              "un bono corporativo Baa; no es el costo de financiamiento de un emisor específico.")]
 
 
+def _monitor_siid(macro: pd.DataFrame, exp: "Expediente") -> list:
+    """Hechos del monitor SIID ampliado (si la base los tiene): perfil de vencimientos, sectores no bancarios y NDF de no
+    residentes por plazo. Observados (nocionales); se agregan al expediente y como una tabla breve."""
+    try:
+        from fri2 import monitor_siid as ms
+    except Exception:  # noqa: BLE001
+        return []
+    filas = []
+    pv = ms.perfil(macro, "DER_BM_PPR_01", "Monto vigente total")
+    for _, f in pv.iterrows():
+        filas.append({"Dimensión": "Vencimiento residual (bancos, ME-ML)", "Tramo": f["tramo"], "MM USD": ib.num(f["valor"], 0), "Dato de": f"{f['fecha']:%m-%Y}"})
+    se = ms.totales_por_sector(macro)
+    for _, f in se.iterrows():
+        filas.append({"Dimensión": "Sector no bancario (vigente)", "Tramo": f["sector"], "MM USD": ib.num(f["valor"], 0), "Dato de": f"{f['fecha']:%m-%Y}"})
+    nr = ms.perfil(macro, "DER_BD_PPC_04", "Monto vigente neto")
+    for _, f in nr.iterrows():
+        filas.append({"Dimensión": "No residentes, NDF neto", "Tramo": f["tramo"], "MM USD": ib.num(f["valor"], 0, True), "Dato de": f"{f['fecha']:%m-%Y}"})
+    for f in filas:
+        exp.agregar("derivados", "Observado", f"SIID {f['Dimensión']}: {f['Tramo']} {f['MM USD']} MM USD ({f['Dato de']})",
+                    "BCCh, SIID-TR (Base de Datos Estadísticos)")
+    if not filas:
+        return []
+    return [ib.con_su_nota(mr._tabla(filas), "[Observado] Montos nocionales del SIID-TR (BCCh): tamaño y composición del mercado, no "
+                                             "exposiciones. Fuente: cuadros CAP_DERYSPOT de la BDE.")]
+
+
 def cochilco_vs_ipom(corte: date, exp: "Expediente") -> list:
     """Precio del cobre: supuestos del IPoM vigente frente a las proyecciones de Cochilco, con sus fechas (proyecciones externas)."""
     ipom, _ = ri.vigente("Banco Central de Chile", corte, "Informe de Política Monetaria")
@@ -470,6 +505,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     bloques["internacional"] += conexion_baa(lx, exp) + piezas_coch
     bloques["perspectivas"] = piezas_ipom + cochilco_vs_ipom(corte.date(), exp) + bloques["perspectivas"]
     graficos_cap = graficos(lx, corte)
+    bloques["derivados"] += _monitor_siid(macro, exp)
 
     if ultima_cmf is not None:
         sin_nueva = pd.Timestamp(ultima_cmf) < corte - pd.Timedelta(days=7)
