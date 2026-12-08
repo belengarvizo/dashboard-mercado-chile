@@ -24,12 +24,12 @@ def num(valor, decimales: int = 2, con_signo: bool = False) -> str:
 def chip(valor: float, unidad: str = "%", decimales: int = 2, invertir_color: bool = False) -> str:
     """Variación con signo y flecha. El color no es el único código (flecha y signo) y, en tasas o desempleo, la
     variación positiva no se pinta como «buena» (ver FRI_DESIGN_SYSTEM §2)."""
-    texto = num(abs(valor), decimales)
-    if texto == num(0, decimales):
-        return f'<span class="chip chip-neu">— sin cambios</span>'
+    texto = num(valor, decimales, True)
+    if texto.lstrip("+-") == num(0, decimales):
+        return f'<span class="chip chip-neu">— {num(0, decimales)} {unidad}</span>'
     sube = valor > 0
     clase = ("chip-neg" if sube else "chip-pos") if invertir_color else ("chip-pos" if sube else "chip-neg")
-    # Fase H: flecha vertical negra y magnitud sin signo (la flecha da la dirección); la clase solo queda por compatibilidad
+    # Fase H: flecha vertical negra y la cifra con signo (referencia aprobada); la clase solo queda por compatibilidad
     return f'<span class="chip {clase}">{"↑" if sube else "↓"} {texto} {unidad}</span>'
 
 
@@ -100,8 +100,13 @@ def minigrafico(valores, color: str, ancho: int = 260, alto: int = 44) -> str:
     gid = f"g{abs(hash((len(v), float(v[-1]), color))) % 10**8}"
     return (f'<svg width="100%" height="{alto}" viewBox="0 0 {ancho} {alto}" preserveAspectRatio="none">'
             f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{color}" stop-opacity=".28"/>'
-            f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>'
-            f'<polygon points="{area}" fill="url(#{gid})"/><polyline points="{linea}" fill="none" stroke="{color}" stroke-width="1.6"/></svg>')
+            f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient>'
+            # Fase H: con el naranja de FRI 2.0, el trazo lleva el degradado de la referencia (naranja claro → naranja)
+            + (f'<linearGradient id="{gid}l" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{ancho}" y2="0">'
+               f'<stop offset="0" stop-color="#FFAA72"/><stop offset="1" stop-color="#FD5108"/></linearGradient>' if color.upper() == "#FD5108" else "")
+            + f'</defs><polygon points="{area}" fill="url(#{gid})"/><polyline points="{linea}" fill="none" '
+            f'stroke="{f"url(#{gid}l)" if color.upper() == "#FD5108" else color}" stroke-width="{2.2 if color.upper() == "#FD5108" else 1.6}" '
+            f'vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>')
 
 
 def kpi(nombre: str, valor: str, variacion_html: str, etiqueta_var: str, serie, color: str, fecha: str = "", unidad: str = "") -> str:

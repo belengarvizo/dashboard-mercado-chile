@@ -198,23 +198,34 @@ def _superficie(curva: dict[str, pd.Series]) -> None:
 def _curva(curva: dict[str, pd.Series]) -> None:
     import plotly.graph_objects as go
 
-    from fri2.estilos import BLACK, G300, G500, ORANGE
+    from fri2.estilos import G200, G500, O300, ORANGE
     if not any(len(x) for x in curva.values()):
         st.caption("Sin datos de la curva.")
         return
     fin = max(x.index[-1] for x in curva.values() if len(x))
     fig = go.Figure()
-    for etiqueta, fecha, color, punteo in (("Hoy", fin, ORANGE, "solid"), ("Hace 3 meses", fin - pd.DateOffset(months=3), G500, "dash"),
-                                           ("Hace un año", fin - pd.DateOffset(years=1), BLACK, "dot")):
+    # Referencia aprobada: curva actual naranja gruesa con área degradada; comparaciones en gris y naranja claro (sólidas).
+    # Segmentos rectos entre plazos observados: no se suaviza (una curva suavizada sugeriría tasas que no se observan).
+    for etiqueta, fecha, color, ancho in (("Hace un año", fin - pd.DateOffset(years=1), O300, 2), ("Hace 3 meses", fin - pd.DateOffset(months=3), G500, 2),
+                                          ("Hoy", fin, ORANGE, 3.4)):
         xs, ys = [], []
         for p, anios in PLAZOS_UST.items():
             x = curva[p][curva[p].index <= fecha]
             if len(x):
                 xs.append(anios)
                 ys.append(float(x.iloc[-1]))
-        fig.add_scatter(x=xs, y=ys, mode="lines+markers", name=f"{etiqueta} ({fecha:%d-%m-%Y})", line=dict(color=color, dash=punteo, width=2.2))
-    fig.update_layout(height=300, margin=dict(l=8, r=8, t=10, b=8), legend=dict(orientation="h", y=1.1), hovermode="x unified")
-    fig.update_xaxes(title="Plazo (años)", type="log", tickvals=[0.25, 0.5, 1, 2, 3, 5, 7, 10, 20, 30], ticktext=["3m", "6m", "1", "2", "3", "5", "7", "10", "20", "30"], gridcolor=G300)
+        principal = etiqueta == "Hoy"
+        if principal and ys:
+            base = min(ys) - 0.15
+            fig.add_scatter(x=xs, y=[base] * len(xs), mode="lines", line=dict(width=0), hoverinfo="skip", showlegend=False)
+        fig.add_scatter(x=xs, y=ys, mode="lines+markers", name=f"{etiqueta} ({fecha:%d-%m-%Y})",
+                        line=dict(color=color, width=ancho), marker=dict(size=6 if principal else 4, color=color, line=dict(color="#FFFFFF", width=1)),
+                        fill="tonexty" if principal and ys else None,
+                        fillgradient=dict(type="vertical", colorscale=[[0, "rgba(253,81,8,0)"], [1, "rgba(253,81,8,0.14)"]]) if principal and ys else None,
+                        hovertemplate=c._ventana(f"{etiqueta} ({fecha:%d-%m-%Y})", color, 2, " %", eje="y"))
+    fig.update_layout(height=320, margin=dict(l=8, r=8, t=10, b=8), legend=dict(orientation="h", y=1.1, traceorder="reversed"), hovermode="x unified",
+                      hoverlabel=dict(bgcolor="rgba(255,255,255,0.90)", bordercolor=G200, font=dict(size=18), grouptitlefont=dict(size=11, color=G500)))
+    fig.update_xaxes(title="Plazo (años)", type="log", tickvals=[0.25, 0.5, 1, 2, 3, 5, 7, 10, 20, 30], ticktext=["3m", "6m", "1", "2", "3", "5", "7", "10", "20", "30"], gridcolor=G200)
     fig.update_yaxes(ticksuffix=" %")
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
     c.nota("Fuente: Reserva Federal, H.15 (FRED, series DGS1MO a DGS30). Rendimientos de mercado secundario a vencimiento constante.")

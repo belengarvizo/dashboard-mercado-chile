@@ -90,7 +90,7 @@ def _destacadas(lx: "_Lector") -> list[tuple[str, str, str]]:
         if not len(x):
             continue
         v, antes = float(x.iloc[-1]), lx.hace(x, 12)
-        var = "" if antes is None else f"{ib.flecha(v - antes, dec)} {ib.num(abs(v - antes), dec)} {var_u} en 12 meses · "
+        var = "" if antes is None else f"{ib.flecha(v - antes, dec)} {ib.num(v - antes, dec, True)} {var_u} en 12 meses · "
         salida.append((rotulo, f"{ib.num(v, dec)}<font size=11 color='#000000'>{unidad}</font>", f"{var}{ib.fecha(x.index[-1])}"))
     return salida
 

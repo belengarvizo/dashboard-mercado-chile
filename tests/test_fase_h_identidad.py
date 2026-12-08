@@ -43,11 +43,11 @@ def test_direccion_es_una_flecha_vertical(d, flecha):
     assert fn.direccion(d) == flecha
 
 
-def test_la_variacion_web_es_flecha_negra_y_magnitud_sin_signo():
+def test_la_variacion_web_es_flecha_negra_con_la_cifra_con_signo():
+    """Referencia aprobada: «↑ +0,2 pp», «↓ -0,3 pp», «— 0,00 pp»."""
     from fri2 import componentes as c
     sube, baja, cero = c.variacion(0.25, 2, "pp", "12 meses"), c.variacion(-1.68, 2, "pp", "12 meses"), c.variacion(0.0, 2, "pp", "12 meses")
-    assert "↑</span> 0,25 pp en 12 meses" in sube and "↓</span> 1,68 pp" in baja and "sin cambios" in cero
-    assert "+0,25" not in sube and "-1,68" not in baja                       # la dirección la da la flecha, no el signo
+    assert "↑</span> +0,25 pp en 12 meses" in sube and "↓</span> -1,68 pp" in baja and "—</span> 0,00 pp" in cero
     assert ' neg"' not in c.cifra("x", "1", var=baja, negativa=True)          # ya no colorea la caída
 
 
@@ -146,3 +146,21 @@ def test_los_ejes_de_los_graficos_pdf_usan_coma_decimal():
 
 def test_las_flechas_del_pdf_usan_una_fuente_integrada():
     assert ib.SIMBOLOS and 'name="FRI-Simbolos">↑' in ib.flecha(0.5) and ib.flecha(0) == "—"
+
+
+# ---------------------------------------------------------------------------- referencias aprobadas (8-12-2026)
+def test_tarjeta_de_cifra_como_la_referencia():
+    import pandas as pd
+    from fri2 import componentes as c
+    s = pd.Series([8.3, 8.1, 8.4, 8.5], index=pd.to_datetime(["2025-10-01", "2026-04-01", "2026-08-01", "2026-10-01"]))
+    t = c.cifra_serie("Desempleo", s, "%", 1, var_unidad="pp", mensual=True)
+    assert '<span class="num">8,5%</span>' in t                               # «%» pegado y del mismo tamaño que la cifra
+    assert "↑</span> +0,2 pp en 12 meses" in t and "<span>Hace 12 meses</span><span>8,3%</span>" in t
+    assert 'gradientUnits="userSpaceOnUse"' in c.micro(pd.Series([1.0, 1.0, 1.0, 1.0]))   # una serie plana no desaparece
+
+
+def test_degradados_de_linea_y_barra_con_respaldo_solido():
+    css = es.css()
+    assert 'id="fri-linea" gradientUnits="userSpaceOnUse"' in css and 'id="fri-barra"' in css
+    assert "stroke: url(#fri-linea) rgb(253, 81, 8) !important" in css and "fill: url(#fri-barra) rgb(253, 81, 8) !important" in css
+    assert es.COLORES_SERIES[:3] == [es.ORANGE, es.G500, es.O300]

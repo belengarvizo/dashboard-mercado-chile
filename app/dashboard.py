@@ -2699,7 +2699,7 @@ def generar_pdf_brief_premercado() -> bytes:
                         color_delta = _PDF_MUTED                     # gris, no verde/rojo
                     else:
                         # celda de texto simple: la flecha va con la fuente integrada FRI-Simbolos (abajo, en la columna 2)
-                        delta_texto = f"{_ib_pdf.direccion(delta_num) if _ib_pdf.SIMBOLOS else ('+' if delta_num > 0 else '−')} {_ib_pdf.num(abs(delta_num), 2)}{sufijo_delta}"
+                        delta_texto = f"{_ib_pdf.direccion(delta_num) if _ib_pdf.SIMBOLOS else ('+' if delta_num > 0 else '−')} {_ib_pdf.num(delta_num, 2, True)}{sufijo_delta}"
                         # menor_es_mejor (desempleo, VIX): un delta positivo es
                         # el empeoramiento -> rojo; negativo -> verde. Invertido
                         # respecto al resto (ver INDICADORES_PREMERCADO).

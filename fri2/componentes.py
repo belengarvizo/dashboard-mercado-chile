@@ -66,9 +66,11 @@ def micro(s: pd.Series | None, ancho: int = 132, alto: int = 34, puntos: int = 6
     gid = f"m{abs(hash((len(v), round(lo, 6), round(hi, 6), round(float(v[-1]), 6)))) % 10**8}"
     return (f'<svg class="fri2-micro" width="{ancho}" height="{alto}" viewBox="0 0 {ancho} {alto}" aria-hidden="true">'
             f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{ORANGE}" stop-opacity=".22"/>'
-            f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></linearGradient></defs>'
+            f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></linearGradient>'
+            f'<linearGradient id="{gid}l" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{ancho}" y2="0"><stop offset="0" stop-color="{O300}"/><stop offset="1" stop-color="{ORANGE}"/></linearGradient></defs>'
             f'<polygon points="{xs[0]:.1f},{alto} {linea} {xs[-1]:.1f},{alto}" fill="url(#{gid})"/>'
-            f'<polyline points="{linea}" fill="none" stroke="{ORANGE}" stroke-width="1.6" stroke-linejoin="round"/>'
+            f'<polyline points="{linea}" fill="none" stroke="url(#{gid}l)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<line x1="0" y1="{alto - 0.5}" x2="{ancho}" y2="{alto - 0.5}" stroke="{G200}" stroke-width="1"/>'
             f'<circle cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="5" fill="{ORANGE}" fill-opacity=".18"/><circle cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="2.4" fill="{ORANGE}"/></svg>')
 
 
@@ -76,23 +78,33 @@ def micro(s: pd.Series | None, ancho: int = 132, alto: int = 34, puntos: int = 6
 # Cifras, secciones y textos
 # ---------------------------------------------------------------------------
 def variacion(d: float | None, dec: int, unidad: str, plazo: str) -> str:
-    """Variación con flecha vertical negra (↑ aumento, ↓ disminución, — sin cambios) y su magnitud SIN signo: la flecha da
-    la dirección y la cifra el tamaño. Sin color: un aumento no es una mejora por sí mismo (p. ej., del desempleo)."""
+    """Variación con flecha vertical negra (↑ aumento, ↓ disminución, — sin cambios) y la cifra CON signo, como en la
+    referencia aprobada («↑ +0,2 pp», «↓ -0,3 pp», «— 0,00 pp»). Sin color: un aumento no es una mejora por sí mismo."""
     if d is None:
         return ""
     from formato_numerico import direccion
     f = direccion(d, dec)
-    if f == "—":
-        return f'<span class="flecha" aria-label="sin cambios">—</span> sin cambios en {plazo}'
-    return (f'<span class="flecha" aria-label="{"aumento" if f == "↑" else "disminución"}">{f}</span> '
-            f'{n(abs(d), dec)} {unidad} en {plazo}')
+    rotulo = {"↑": "aumento", "↓": "disminución", "—": "sin cambios"}[f]
+    return f'<span class="flecha" aria-label="{rotulo}">{f}</span> {n(d, dec, True)} {unidad} en {plazo}'
 
 
-def cifra(rotulo: str, valor: str, unidad: str = "", var: str = "", negativa: bool = False, meta: str = "", na: bool = False, serie=None) -> str:
-    """`negativa` se conserva por compatibilidad y ya no colorea: el rojo está reservado a ilustraciones (Fase H)."""
-    return (f'<div class="fri2-cifra{" na" if na else ""}"><div class="rotulo">{html.escape(rotulo)}</div>'
-            f'<div class="valor"><span class="num">{valor}</span>{f"<small>{html.escape(unidad)}</small>" if unidad else ""}</div>'
-            f'<div class="var">{var}</div>{micro(serie)}<div class="meta">{html.escape(meta)}</div></div>')
+def cifra(rotulo: str, valor: str, unidad: str = "", var: str = "", negativa: bool = False, meta: str = "", na: bool = False, serie=None,
+          referencia: str = "") -> str:
+    """Tarjeta de cifra («Institutional Fintech»): rótulo, cifra grande con degradado, variación con flecha, micrográfico y
+    pie (fecha del dato y, si se da, el valor de referencia). El «%» va pegado y del mismo tamaño que la cifra; las demás
+    unidades, pequeñas. `negativa` se conserva por compatibilidad y no colorea (el rojo es solo de ilustraciones)."""
+    pegada = unidad.strip() == "%" and not na
+    unidad_html = "" if pegada or not unidad else f"<small>{html.escape(unidad)}</small>"
+    # Pie como en la referencia: «Hace 12 meses ······ 8,3%» sobre una línea fina; la fecha del dato, aparte y pequeña.
+    if referencia and ": " in referencia:
+        izq, der = referencia.split(": ", 1)
+        pie = f'<div class="pie"><span>{html.escape(izq)}</span><span>{html.escape(der)}</span></div>'
+    else:
+        pie = ""
+    larga = " larga" if len(f"{valor}{'%' if pegada else ''}") > 7 else ""      # cifras largas (UF, IMACEC base…) un poco menores
+    return (f'<div class="fri2-cifra{" na" if na else ""}{larga}"><div class="rotulo">{html.escape(rotulo)}</div>'
+            f'<div class="valor"><span class="num">{valor}{"%" if pegada else ""}</span>{unidad_html}</div>'
+            f'<div class="var">{var}</div>{micro(serie, ancho=240, alto=46)}<div class="meta">{html.escape(meta)}</div>{pie}</div>')
 
 
 def cifra_serie(rotulo: str, s: pd.Series, unidad: str = "%", dec: int = 2, dias_var: int = 365, var_unidad: str = "pp",
@@ -102,10 +114,15 @@ def cifra_serie(rotulo: str, s: pd.Series, unidad: str = "%", dec: int = 2, dias
     s = s.set_axis(pd.to_datetime(s.index))
     d = datos.diferencia(s, dias_var)
     fecha = s.index[-1].strftime("%m-%Y" if mensual else "%d-%m-%Y")
-    var = variacion(d, dec, var_unidad, '12 meses' if dias_var >= 360 else f'{dias_var} días')
+    plazo = '12 meses' if dias_var >= 360 else f'{dias_var} días'
+    var = variacion(d, dec, var_unidad, plazo)
     tramo = s[s.index >= s.index[-1] - pd.DateOffset(years=2)]
+    # Pie: el valor de hace 12 meses (o del plazo) es el mismo que usa la variación (último − diferencia); solo si la
+    # variación está en la unidad de la serie (pp sobre %, o la misma unidad), para no mezclar % con niveles.
+    misma = (var_unidad == "pp" and unidad.strip() in ("%", "pp")) or var_unidad.strip() == unidad.strip()
+    referencia = f"Hace {plazo}: {n(float(s.iloc[-1]) - d, dec)}{'%' if unidad.strip() == '%' else (' ' + unidad.strip() if unidad.strip() else '')}"         if (d is not None and misma) else ""
     return cifra(rotulo, n(s.iloc[-1], dec), unidad, var, negativa=bool(d is not None and d < 0),
-                 meta=f"Dato de {fecha}" + (f" · {nota}" if nota else ""), serie=tramo)
+                 meta=f"Dato de {fecha}" + (f" · {nota}" if nota else ""), serie=tramo, referencia=referencia)
 
 
 def cifras(tarjetas: list[str]) -> None:
@@ -154,7 +171,8 @@ def _lienzo(fig: go.Figure, alto: int, leyenda: bool, hover: str = "x unified") 
     fig.update_layout(height=alto, margin=dict(l=6, r=10, t=36 if leyenda else 14, b=6), showlegend=leyenda, hovermode=hover,
                       legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right", font=dict(size=12, color=BLACK), bgcolor="rgba(0,0,0,0)"),
                       font=dict(family=SANS, color=BLACK, size=12.5), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      hoverlabel=dict(bgcolor="rgba(255,255,255,0.86)", bordercolor=G200, font=dict(family=SANS, color=BLACK, size=12.5)),
+                      hoverlabel=dict(bgcolor="rgba(255,255,255,0.90)", bordercolor=G200, font=dict(family=SANS, color=BLACK, size=18),
+                                      grouptitlefont=dict(family=SANS, color=TEXTO_3, size=11)),
                       transition=dict(duration=260, easing="cubic-in-out"))
     fig.update_xaxes(showgrid=False, linecolor=G300, ticks="outside", tickcolor=G300, ticklen=4, tickfont=dict(color=TEXTO_3),
                      showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1, spikecolor=G400, spikedash="dot")
@@ -180,6 +198,12 @@ def _navegador(fig: go.Figure, series: list[pd.Series]) -> None:
                      rangeslider=dict(visible=True, thickness=0.06, bgcolor=G100, bordercolor=G200, borderwidth=0))
 
 
+def _ventana(etq: str, color: str, dec: int, sufijo: str, eje: str = "y") -> str:
+    """Ventana flotante (referencia aprobada): rótulo gris pequeño y la cifra grande en el color de su serie."""
+    return (f"<span style='font-size:11px;color:{TEXTO_3}'>{html.escape(etq)}</span><br>"
+            f"<span style='color:{color}'>%{{{eje}:,.{dec}f}}{sufijo}</span><extra></extra>")
+
+
 def grafico(series: list[tuple[str, pd.Series]], sufijo: str = "", alto: int = 300, dec: int = 2, referencias: list[tuple[float, str]] = (),
             escalon: bool = False, barras: bool = False, navegador: bool = True) -> None:
     series = [(e, s.set_axis(pd.to_datetime(s.index)).dropna()) for e, s in series if s is not None and not s.empty]
@@ -190,8 +214,9 @@ def grafico(series: list[tuple[str, pd.Series]], sufijo: str = "", alto: int = 3
     fig = go.Figure()
     if barras:
         for i, (etq, s) in enumerate(series):
-            fig.add_bar(x=s.index, y=s.values, name=etq, marker=dict(color=COLORES_SERIES[i % len(COLORES_SERIES)], line=dict(width=0)),
-                        hovertemplate=f"%{{y:,.{dec}f}}{sufijo}<extra>{html.escape(etq)}</extra>")
+            color = COLORES_SERIES[i % len(COLORES_SERIES)]
+            fig.add_bar(x=s.index, y=s.values, name=etq, marker=dict(color=color, line=dict(width=0), cornerradius=3),
+                        hovertemplate=_ventana(etq, color, dec, sufijo))
         fig.update_layout(bargap=0.35)
     else:
         lo = min(float(s.min()) for _, s in series)
@@ -204,10 +229,10 @@ def grafico(series: list[tuple[str, pd.Series]], sufijo: str = "", alto: int = 3
                 fig.add_scatter(x=s.index, y=np.full(len(s), base), mode="lines", line=dict(width=0), hoverinfo="skip", showlegend=False)
                 fig.add_scatter(x=s.index, y=s.values, name=etq, mode="lines", fill="tonexty",
                                 fillgradient=dict(type="vertical", colorscale=[[0, f"rgba({NARANJA_RGB},0)"], [1, f"rgba({NARANJA_RGB},0.16)"]]),
-                                line=dict(color=color, width=2.4, shape=forma), hovertemplate=f"%{{y:,.{dec}f}}{sufijo}<extra>{html.escape(etq)}</extra>")
+                                line=dict(color=color, width=3, shape=forma), hovertemplate=_ventana(etq, color, dec, sufijo))
             else:
-                fig.add_scatter(x=s.index, y=s.values, name=etq, mode="lines", line=dict(color=color, width=1.8, shape=forma, dash="solid" if i < 2 else "dot"),
-                                hovertemplate=f"%{{y:,.{dec}f}}{sufijo}<extra>{html.escape(etq)}</extra>")
+                fig.add_scatter(x=s.index, y=s.values, name=etq, mode="lines", line=dict(color=color, width=2, shape=forma),
+                                hovertemplate=_ventana(etq, color, dec, sufijo))
             # halo y etiqueta dinámica en el último dato
             fig.add_scatter(x=[s.index[-1]], y=[s.iloc[-1]], mode="markers", hoverinfo="skip", showlegend=False,
                             marker=dict(size=18, color=f"rgba({NARANJA_RGB},0.14)" if i == 0 else "rgba(0,0,0,0.07)"))
@@ -281,13 +306,16 @@ def contorno(x, y, z, titulo_x: str, titulo_y: str, unidad: str, alto: int = 380
 
 
 def superficie(x, y, z, titulo_x: str, titulo_y: str, titulo_z: str, alto: int = 460) -> None:
-    fig = go.Figure(go.Surface(x=x, y=y, z=z, colorscale=ESCALA_SECUENCIAL, showscale=False, opacity=0.96,
-                               contours=dict(z=dict(show=True, usecolormap=True, project_z=True, width=1)),
+    # Referencia aprobada: malla naranja translúcida (líneas en x e y), sin proyecciones; los datos y ejes no cambian.
+    fig = go.Figure(go.Surface(x=x, y=y, z=z, colorscale=[[0, O100], [0.5, O200], [1, O300]], showscale=False, opacity=0.55,
+                               contours=dict(x=dict(show=True, color=O400, width=1), y=dict(show=True, color=ORANGE, width=1),
+                                             z=dict(show=False)),
+                               lighting=dict(ambient=0.85, diffuse=0.35, specular=0.05, roughness=0.9),
                                hovertemplate=f"{titulo_x}: %{{x}}<br>{titulo_y}: %{{y}}<br>{titulo_z}: %{{z:.2f}}<extra></extra>"))
     eje = dict(backgroundcolor=WHITE, gridcolor=G200, zerolinecolor=G300, showbackground=True, tickfont=dict(color=TEXTO_3, size=10.5))
     fig.update_layout(height=alto, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
                       scene=dict(xaxis=dict(title=titulo_x, **eje), yaxis=dict(title=titulo_y, **eje), zaxis=dict(title=titulo_z, **eje),
-                                 camera=dict(eye=dict(x=1.6, y=-1.5, z=0.75))),
+                                 camera=dict(eye=dict(x=1.35, y=-1.3, z=0.62)), aspectmode="manual", aspectratio=dict(x=1.25, y=1.25, z=0.7)),
                       hoverlabel=dict(bgcolor="rgba(255,255,255,0.88)", bordercolor=G200, font=dict(family=SANS, color=BLACK)))
     _mostrar(fig)
 
@@ -302,12 +330,23 @@ def distribucion(valores: pd.Series, unidad: str, cola: float = 0.05, alto: int 
     bordes = np.histogram_bin_edges(v, bins=50)
     centros = (bordes[:-1] + bordes[1:]) / 2
     conteo, _ = np.histogram(v, bins=bordes)
-    colores = [f"rgba({NARANJA_RGB},0.85)" if cx <= q else G300 for cx in centros]
-    fig = go.Figure(go.Bar(x=centros, y=conteo, marker=dict(color=colores, line=dict(width=0)), width=(bordes[1] - bordes[0]) * 0.92,
-                           hovertemplate=f"%{{x:,.2f}} {unidad}<br>%{{y}} observaciones<extra></extra>"))
-    fig.add_vrect(x0=float(v.min()), x1=q, fillcolor=f"rgba({NARANJA_RGB},0.06)", line_width=0)
-    fig.add_vline(x=q, line=dict(color=ORANGE, width=1.5, dash="dot"),
-                  annotation_text=f"Cuantil {fmt_cl(cola, '.0%')}: {n(q, 2)} {unidad}", annotation_font=dict(color=ORANGE, size=12), annotation_position="top left")
+    # Referencia aprobada: cuerpo difuminado, cola de riesgo más intensa, línea punteada y punto con halo en el cuantil,
+    # y una ventana translúcida con la cifra grande. El histograma (empírico) no se reemplaza por una curva estimada.
+    colores = [O400 if cx <= q else f"rgba({NARANJA_RGB},0.22)" for cx in centros]
+    fig = go.Figure(go.Bar(x=centros, y=conteo, marker=dict(color=colores, line=dict(width=0), cornerradius=2), width=(bordes[1] - bordes[0]) * 0.92,
+                           hovertemplate=f"<span style='font-size:11px;color:{TEXTO_3}'>%{{y}} observaciones</span><br>"
+                                         f"<span style='font-size:17px;color:{ORANGE}'>%{{x:,.2f}} {unidad}</span><extra></extra>"))
+    fig.add_vrect(x0=float(v.min()), x1=q, fillcolor=f"rgba({NARANJA_RGB},0.07)", line_width=0)
+    fig.add_vline(x=q, line=dict(color=ORANGE, width=1.5, dash="dash"))
+    altura = float(conteo[max(0, int(np.searchsorted(centros, q)) - 1)]) if len(conteo) else 0.0
+    fig.add_scatter(x=[q], y=[altura], mode="markers", hoverinfo="skip", showlegend=False,
+                    marker=dict(size=20, color=f"rgba({NARANJA_RGB},0.16)"))
+    fig.add_scatter(x=[q], y=[altura], mode="markers", hoverinfo="skip", showlegend=False,
+                    marker=dict(size=9, color=ORANGE, line=dict(color=WHITE, width=2)))
+    fig.add_annotation(x=q, y=1, yref="paper", xanchor="left", yanchor="top", xshift=10, showarrow=False, align="left",
+                       text=(f"<span style='font-size:11px;color:{TEXTO_3}'>Cuantil {fmt_cl(cola, '.0%')} de la distribución</span><br>"
+                             f"<span style='color:{ORANGE}'>{n(q, 2)}{'%' if unidad.strip().startswith('%') else ' ' + html.escape(unidad)}</span>"),
+                       font=dict(size=22, family=SANS), bgcolor="rgba(255,255,255,0.92)", bordercolor=G200, borderwidth=1, borderpad=9)
     _lienzo(fig, alto, False, hover="closest")
     fig.update_xaxes(showspikes=False, title=unidad)
     fig.update_yaxes(title="Observaciones")

@@ -29,18 +29,19 @@ TOKENS = {
     "fondo": WHITE, "fondo_profundo": WHITE, "superficie": WHITE, "superficie_2": G100, "superficie_destacada": O100,
     "dorado": ORANGE, "dorado_suave": O400, "texto": BLACK, "texto_2": TEXTO_2, "texto_3": TEXTO_3,
     "borde": G200, "borde_fuerte": G300, "positivo": BLACK, "negativo": BLACK, "azul_dato": G500, "teal": O300, "transmision": O400,
+    "minigrafico": ORANGE,   # Fase H (referencia aprobada): micrográficos de las tarjetas en naranja, no por tendencia
 }
 SERIF = "Georgia, 'Times New Roman', Times, serif"
 SANS = "'Helvetica Neue', Helvetica, Arial, 'Segoe UI', system-ui, sans-serif"
 # Tipografía centralizada (Fase H): tamaño en px y peso por rol. Serif regular en títulos; sans en lo funcional; cifras
 # en sans LIGERA con dígitos tabulares; fórmulas con la fuente matemática de KaTeX (la que ya usa st.latex).
 TIPO = {"titulo_pagina": (54, 400), "titulo_seccion": (27, 400), "encabezado": (15, 600), "navegacion": (15.5, 400),
-        "texto": (15.5, 400), "boton": (14, 600), "cifra": (40, 300), "cifra_unidad": (15, 400), "tabla": (14, 400), "nota": (12.5, 400)}
+        "texto": (15.5, 400), "boton": (14, 600), "cifra": (46, 300), "cifra_unidad": (15, 400), "tabla": (14, 400), "nota": (12.5, 400)}
 DEGRADADO_CIFRA = f"linear-gradient(100deg, {TANGERINE} 0%, {O400} 38%, {ORANGE} 78%)"   # mandarina → naranja institucional
 SEPARADORES = ",."   # Plotly: coma decimal y punto de miles (formato chileno, igual que formato_numerico.cifra)
 # Orden fijo de colores para series (nunca se reasigna por rango). Fase H: curvas comparativas en naranja y gris; el negro
 # queda como tercer color. Solo colores reservados para visualización.
-COLORES_SERIES = [ORANGE, G500, BLACK, O300, G300, O400]
+COLORES_SERIES = [ORANGE, G500, O300, G400, O200, BLACK]   # referencia: naranja, gris, naranja claro
 
 
 def aplicar() -> None:
@@ -131,9 +132,18 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-geo {{ position: absolute; right: 0; top: 26px; width: 260px; height: 150px; pointer-events: none; }}
 
 /* ---- Cifras ---- */
-.fri2-cifras {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0; }}
-.fri2-cifra {{ padding: 16px 18px 18px 0; border-bottom: 1px solid {G200}; margin-right: 18px; }}
-.fri2-cifra .rotulo {{ font-size: 13px; color: {TEXTO_2}; min-height: 34px; }}
+/* Tarjetas de cifra (referencia aprobada): borde suave, esquinas levemente redondeadas, pie con línea fina */
+.fri2-cifras {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 6px 0 10px 0; }}
+.fri2-cifra {{ padding: 16px 16px 10px 16px; border: 1px solid {G200}; border-radius: 6px; background: {WHITE};
+  box-shadow: 0 1px 2px rgba(0,0,0,.03); display: flex; flex-direction: column; }}
+.fri2-cifra .rotulo {{ font-size: 14px; color: {BLACK}; min-height: 22px; }}
+.fri2-cifra .pie {{ display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid {G200}; margin-top: auto;
+  padding-top: 7px; font-size: 11.5px; color: {TEXTO_3}; font-variant-numeric: tabular-nums; }}
+.fri2-cifra .pie span:last-child:not(:first-child) {{ color: {BLACK}; white-space: nowrap; }}
+.fri2-cifra .meta {{ margin: 0 0 6px 0 !important; }}
+.fri2-cifra.larga .valor {{ font-size: 36px; letter-spacing: -1px; }}
+.fri2-cifra .valor small {{ white-space: nowrap; }}
+.fri2-cifra .fri2-micro {{ width: 100%; height: auto; margin: 8px 0 6px 0; }}
 /* Cifras «Institutional Fintech»: sans ligera, tabular, degradado mandarina → naranja con respaldo sólido #FD5108 */
 .fri2-cifra .valor {{ font-family: {SANS}; font-weight: {TIPO['cifra'][1]}; font-size: {TIPO['cifra'][0]}px; letter-spacing: -0.8px;
   color: {ORANGE}; line-height: 1.05; margin: 6px 0 4px 0; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }}
@@ -148,7 +158,7 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-cifra .meta {{ font-size: 11.5px; color: {TEXTO_3}; margin-top: 4px; }}
 .fri2-cifra.na .valor {{ color: {G500}; font-size: 24px; }}
 .fri-kpi .valor small {{ color: {BLACK} !important; -webkit-text-fill-color: {BLACK}; font-weight: 400; }}
-.fri-kpi.na .valor {{ color: {G500} !important; -webkit-text-fill-color: {G500} !important; background: none !important; filter: none !important; font-size: 22px; }}
+.fri-kpi.na .valor {{ color: {G500} !important; -webkit-text-fill-color: {G500} !important; background: none !important; filter: none !important; font-size: 22px !important; }}
 .fri2-cifra.na .valor .num {{ background: none !important; -webkit-text-fill-color: {G500} !important; filter: none !important; }}
 
 /* ---- Bloques editoriales ---- */
@@ -199,6 +209,9 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 .fri-panel-titulo .t, .fri-encabezado .h1 {{ font-family: {SERIF} !important; color: {BLACK} !important; }}
 .fri-panel-titulo {{ border-left: none !important; border-top: 1px solid {BLACK}; padding-top: 10px !important; }}
 .fri-kpi, .fri-grupo, .fri-foco, .fri-tarjeta-nav {{ background: {WHITE} !important; border-color: {G200} !important; box-shadow: none !important; border-radius: 0 !important; }}
+.fri-kpi {{ border-radius: 6px !important; box-shadow: 0 1px 2px rgba(0,0,0,.03) !important; transition: background .2s ease, border-color .2s ease; }}
+.fri-kpi .valor {{ font-size: 34px !important; line-height: 1.1 !important; letter-spacing: -0.6px; }}
+.fri-kpi:hover {{ background: linear-gradient(180deg, {O100} 0%, {WHITE} 85%) !important; border-color: {O200} !important; }}
 .fri-kpi .valor, .fri-kpi .v {{ color: {ORANGE} !important; font-family: {SANS}; font-weight: 300; font-variant-numeric: tabular-nums; }}
 .fri-agenda-aviso {{ background: {O100} !important; border-color: {O200} !important; color: {BLACK} !important; border-radius: 0 !important; }}
 .fri-agenda-int {{ background: {G100} !important; color: {BLACK} !important; border-color: {G300} !important; }}
@@ -215,14 +228,22 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 .fri2-tabla td .fri2-micro {{ display: inline-block; margin: 0; vertical-align: middle; }}
 .js-plotly-plot .hoverlayer .hovertext path, .js-plotly-plot .hoverlayer .legend rect.bg {{ filter: drop-shadow(0 6px 16px rgba(0,0,0,.10)); }}
 .js-plotly-plot .rangeselector .button rect {{ rx: 0; }}
+.js-plotly-plot .annotation .bg {{ filter: drop-shadow(0 6px 14px rgba(0,0,0,.10)); }}
+.js-plotly-plot .hoverlayer .legend .legendtitletext {{ font-size: 11px !important; fill: {G500} !important; }}
 /* Fase H: las máscaras del navegador temporal de Plotly son rectángulos NEGROS translúcidos (franja casi negra bajo los
    gráficos). Se reemplazan por un velo gris claro de la paleta; el navegador conserva su función. */
 .js-plotly-plot .rangeslider-mask-min, .js-plotly-plot .rangeslider-mask-max {{ fill: {G300} !important; fill-opacity: .45 !important; }}
 .js-plotly-plot .rangeslider-mask-min-opp-axis, .js-plotly-plot .rangeslider-mask-max-opp-axis {{ fill: {WHITE} !important; fill-opacity: 0 !important; }}
 .js-plotly-plot .rangeslider-handle-min, .js-plotly-plot .rangeslider-handle-max {{ fill: {ORANGE} !important; }}
 [data-testid="stPlotlyChart"] {{ transition: opacity .25s ease; }}
-.fri2-cifra {{ transition: background .2s ease; }}
-.fri2-cifra:hover {{ background: linear-gradient(180deg, {O100} 0%, {WHITE} 70%); }}
+.fri2-cifra {{ transition: background .2s ease, border-color .2s ease; }}
+.fri2-cifra:hover {{ background: linear-gradient(180deg, {O100} 0%, {WHITE} 85%); border-color: {O200}; }}
+/* Líneas y barras (referencia aprobada): la serie principal naranja lleva un degradado a lo largo (naranja claro →
+   naranja institucional) y un halo suave de profundidad; las barras naranjas, un degradado cromático lateral. Si el
+   degradado no se resuelve, queda el naranja sólido (respaldo dentro de la misma declaración: nunca negro). */
+.js-plotly-plot .scatterlayer .js-line[style*="stroke: rgb(253, 81, 8)"] {{ stroke: url(#fri-linea) rgb(253, 81, 8) !important;
+  filter: drop-shadow(0 3px 5px rgba(253, 81, 8, .28)); }}
+.js-plotly-plot .barlayer .point path[style*="fill: rgb(253, 81, 8)"] {{ fill: url(#fri-barra) rgb(253, 81, 8) !important; }}
 
 /* ---- Móvil ---- */
 @media (max-width: 820px) {{
@@ -235,10 +256,14 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
   .fri2-geo {{ display: none; }}
   .fri2-columnas {{ grid-template-columns: 1fr; }}
   .fri2-cifras {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-  .fri2-cifra .valor {{ font-size: 30px; }}
+  .fri2-cifra .valor {{ font-size: 34px; }}
   .fri2-tabla, .fri-tabla {{ display: block; overflow-x: auto; }}
 }}
 </style>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="fri-linea" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="900" y2="0"><stop offset="0" stop-color="{O300}"/><stop offset=".55" stop-color="{O400}"/><stop offset="1" stop-color="{ORANGE}"/></linearGradient>
+<linearGradient id="fri-barra" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{O300}"/><stop offset="1" stop-color="{ORANGE}"/></linearGradient>
+</defs></svg>
 """
 
 

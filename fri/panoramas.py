@@ -109,7 +109,7 @@ def tarjeta(nombre: str, serie: pd.Series, fuente: str, *, decimales: int = 2, s
     anterior = serie.dropna().index[-2]
     etiqueta = f"vs. {_fecha(anterior, mensual)}"
     return c.kpi(nombre, f"{c.num(valor, decimales)}{sufijo}", ch, etiqueta, serie.tail(60 if not mensual else 24).to_numpy(),
-                 T["azul_dato"] if variacion != "pct" else c.color_tendencia(serie.tail(60).to_numpy()),
+                 T.get("minigrafico") or (T["azul_dato"] if variacion != "pct" else c.color_tendencia(serie.tail(60).to_numpy())),
                  f"{fuente} · {_fecha(fecha, mensual)}{estado_html(serie, perfil)}", unidad)
 
 
