@@ -556,7 +556,8 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
     titulares = db.numerar(obtener_titulares_daily(session))
     ind_txt = texto_indicadores(indicadores)
     try:
-        respuesta = _generar_contenido_brief(cliente, db.prompt_es(titulares, ind_txt, texto_institucional()))
+        inst = texto_institucional()
+        respuesta = _generar_contenido_brief(cliente, db.prompt_es(titulares, ind_txt, inst))
     except Exception as e:  # noqa: BLE001 -- respaldo: titulares reales sin análisis, declarado; el error queda registrado
         categoria = _clasificar_error_gemini(e)
         _registrar_error_actualizacion("brief", categoria, type(e).__name__, diagnostico_error_gemini(e))
@@ -564,7 +565,7 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         noticias = db.sin_redaccion(titulares)
         doc = db.documento(noticias, date.today().isoformat(), [], [f"sin redacción con IA ({categoria})"], "sin IA")
         return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
-    noticias, descartes = db.validar_es(db.leer_json(respuesta), titulares, ind_txt)
+    noticias, descartes = db.validar_es(db.leer_json(respuesta), titulares, ind_txt, inst)
     if not noticias:
         raise BriefBloqueadoError(f"ninguna noticia superó la validación ({len(descartes)} descartadas)")
     obs = []
@@ -578,7 +579,7 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         obs = [f"traducción no generada ({categoria})"]
     doc = db.documento(noticias, date.today().isoformat(), descartes, obs, MODELO_GEMINI)
     if descartes:
-        print(f"Daily Brief: {len(descartes)} noticias descartadas por validación: {descartes[:5]}")
+        print(f"Daily Brief: {len(descartes)} noticias descartadas por validación: {[x['motivo'] for x in descartes[:5]]}")
     return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
 
 

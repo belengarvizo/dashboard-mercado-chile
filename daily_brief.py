@@ -143,12 +143,46 @@ def cifras(texto: str, estilo: str = "es") -> list[float]:
     return salida
 
 
+# Escalas: una misma cifra puede escribirse «US$ 116 mil millones» (fuente), «116.000 millones» (redacción) o «US$116 billion»
+# (inglés). Se normaliza cada número por la palabra de escala que lo sigue, para no confundir un cambio de escala con una
+# cifra inventada. Revisión del 08-12-2026 (dos descartes del primer Brief con Gemini eran de este tipo).
+_ESCALAS = (("mil millones", 1e9), ("miles de millones", 1e9), ("billones", 1e12), ("millones", 1e6), ("millón", 1e6),
+            ("mil", 1e3), ("trillion", 1e12), ("billion", 1e9), ("million", 1e6), ("thousand", 1e3), ("bn", 1e9), ("mn", 1e6))
+_NUM_ESCALA = re.compile(r"(?<![\w])([-−+]?\d[\d.,]*)\s*(" + "|".join(re.escape(e) for e, _ in _ESCALAS) + r")?\b", re.I)
+
+
+def magnitudes(texto: str, estilo: str = "es") -> list[float]:
+    """Números con su escala aplicada (116 mil millones → 1,16e11). Sin palabra de escala, el número tal cual."""
+    salida = []
+    for num, escala in _NUM_ESCALA.findall(texto or ""):
+        v = cifras(num, estilo)
+        if not v:
+            continue
+        factor = next((f for e, f in _ESCALAS if escala and e == escala.lower()), 1.0)
+        salida.append(round(v[0] * factor, 4))
+    return salida
+
+
+def _disponibles(texto: str) -> set[float]:
+    """Cifras que una redacción puede usar sin inventar: las del texto (en ambos estilos), sus magnitudes con escala y los
+    reescalamientos habituales (a millones, miles de millones o mil; redondeo a 1–2 decimales)."""
+    base = set(cifras(texto, "es")) | set(cifras(texto, "en"))
+    mags = set(magnitudes(texto, "es")) | set(magnitudes(texto, "en"))
+    extra = set()
+    for m in mags | base:
+        for div in (1e3, 1e6, 1e9):
+            for dec in (0, 1, 2):
+                extra.add(round(m / div, dec))
+    return base | mags | extra
+
+
 def _es_anio(v: float) -> bool:
     return v.is_integer() and 1900 <= v <= 2100
 
 
-def validar_es(datos: dict, titulares: list[dict], indicadores: str) -> tuple[list[Noticia], list[str]]:
-    """Noticias válidas y un registro de lo descartado (para el log del cron)."""
+def validar_es(datos: dict, titulares: list[dict], indicadores: str, institucional: str = "") -> tuple[list[Noticia], list[dict]]:
+    """Noticias válidas y lo descartado con su texto completo (auditoría). `institucional`: el mismo bloque de publicaciones
+    institucionales que recibió el modelo (sus cifras también son fuente válida)."""
     por_n = {t["n"]: t for t in titulares}
     validas, descartes, usados = [], [], set()
     for k, d in enumerate(datos.get("noticias", [])):
@@ -156,23 +190,25 @@ def validar_es(datos: dict, titulares: list[dict], indicadores: str) -> tuple[li
             seccion, ids = d["seccion"], [int(x) for x in d["ids"]]
             titular, noticia, analisis = d["titular"].strip(), d["noticia"].strip(), d["analisis"].strip()
         except (KeyError, TypeError, ValueError, AttributeError):
-            descartes.append(f"#{k}: forma inválida")
+            descartes.append({"motivo": f"#{k}: forma inválida", "noticia": d})
             continue
         if seccion not in CLAVES_SECCION:
-            descartes.append(f"#{k}: sección desconocida {seccion!r}")
+            descartes.append({"motivo": f"#{k}: sección desconocida {seccion!r}", "noticia": d})
             continue
         ids = [i for i in dict.fromkeys(ids) if i in por_n]
         if not ids:
-            descartes.append(f"#{k}: sin titulares de respaldo válidos")
+            descartes.append({"motivo": f"#{k}: sin titulares de respaldo válidos", "noticia": d})
             continue
         if set(ids) & usados:
-            descartes.append(f"#{k}: repite titulares ya usados ({sorted(set(ids) & usados)})")
+            descartes.append({"motivo": f"#{k}: repite titulares ya usados ({sorted(set(ids) & usados)})", "noticia": d})
             continue
-        base = " ".join(f"{por_n[i]['titulo']} {por_n[i].get('resumen') or ''}" for i in ids) + " " + indicadores
-        disponibles = set(cifras(base, "es")) | set(cifras(base, "en"))
-        sin_respaldo = [v for v in cifras(f"{titular} {noticia} {analisis}") if not _es_anio(v) and v not in disponibles]
+        base = " ".join(f"{por_n[i]['titulo']} {por_n[i].get('resumen') or ''}" for i in ids) + " " + indicadores + " " + institucional
+        disponibles = _disponibles(base)
+        redaccion = f"{titular} {noticia} {analisis}"
+        sin_respaldo = [v for v in cifras(redaccion) if not _es_anio(v) and v not in disponibles
+                        and not any(m in disponibles for m in magnitudes(redaccion) if abs(m) >= abs(v) and m != v and round(m / max(v, 1e-9)) in (1e3, 1e6, 1e9))]
         if sin_respaldo:
-            descartes.append(f"#{k}: cifras sin respaldo en sus fuentes {sin_respaldo}")
+            descartes.append({"motivo": f"#{k}: cifras sin respaldo en sus fuentes {sin_respaldo}", "noticia": d})
             continue
         solo = all(por_n[i].get("solo_titular") or not por_n[i].get("resumen") for i in ids)
         fuentes = [{"medio": por_n[i]["fuente"], "fecha": str(por_n[i]["fecha_publicacion"])[:10], "enlace": por_n[i]["link"],
@@ -197,8 +233,8 @@ def validar_en(datos: dict, noticias: list[Noticia]) -> list[str]:
             n.nota_en = "English version not available for this item."
             obs.append(f"#{i}: sin traducción")
             continue
-        es = sorted(cifras(f"{n.titular} {n.noticia} {n.analisis}", "es"))
-        en = sorted(cifras(f"{it['titular']} {it['noticia']} {it['analisis']}", "en"))
+        es = sorted(magnitudes(f"{n.titular} {n.noticia} {n.analisis}", "es"))
+        en = sorted(magnitudes(f"{it['titular']} {it['noticia']} {it['analisis']}", "en"))
         if es != en:
             n.nota_en = "English version withheld: its figures did not match the Spanish text."
             obs.append(f"#{i}: cifras distintas ES {es} / EN {en}")

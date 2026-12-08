@@ -45,7 +45,9 @@ def test_brief_descarta_cifras_inventadas_titulares_inexistentes_y_duplicados():
     ]}
     validas, descartes = db.validar_es(datos, t, "")
     assert [n.ids for n in validas] == [[1], [3]]
-    assert any("repite" in d for d in descartes) and any("4.8" in d for d in descartes) and any("sin titulares" in d for d in descartes)
+    motivos = [d["motivo"] for d in descartes]
+    assert any("repite" in m for m in motivos) and any("4.8" in m for m in motivos) and any("sin titulares" in m for m in motivos)
+    assert all("noticia" in d for d in descartes)                              # el texto descartado queda para auditoría
     assert validas[1].fuentes[0]["enlace"] == "https://df.example/c"          # el enlace sale de la base, no del modelo
 
 
@@ -196,3 +198,21 @@ def test_minuta_no_califica_la_politica_con_la_tasa_real_ex_post():
     import minuta_riesgo as mr
     fuente = inspect.getsource(mr._nacional)
     assert "cercana a neutral" not in fuente and "tasa real ex ante" in fuente
+
+
+def test_validacion_acepta_cambios_de_escala_pero_no_cifras_inventadas():
+    t = db.numerar([{"fuente": "La Tercera", "titulo": "Exportaciones llegan a US$ 116 mil millones", "link": "l",
+                     "fecha_publicacion": datetime(2026, 12, 8), "resumen": None, "solo_titular": True},
+                    {"fuente": "CNBC", "titulo": "Trade deficit widens 15% to $120.3 billion", "link": "l2",
+                     "fecha_publicacion": datetime(2026, 12, 8), "resumen": None, "solo_titular": True},
+                    {"fuente": "DF", "titulo": "La bolsa cierra al alza", "link": "l3",
+                     "fecha_publicacion": datetime(2026, 12, 8), "resumen": None, "solo_titular": True}])
+    datos = {"noticias": [
+        {"seccion": "economia", "ids": [1], "titular": "Exportaciones suman US$ 116.000 millones", "noticia": "x", "analisis": "y"},
+        {"seccion": "economia", "ids": [2], "titular": "Déficit sube 15% a US$ 120.300 millones", "noticia": "x", "analisis": "y"},
+        {"seccion": "mercados", "ids": [3], "titular": "El índice cierra en 8.050 puntos", "noticia": "x", "analisis": "y"}]}
+    validas, descartes = db.validar_es(datos, t, "", "Cochilco: cobre LME 5.49 usd_por_lb")
+    assert len(validas) == 2 and any("8050" in d["motivo"] for d in descartes)
+    db.validar_en({"items": [{"i": 0, "titular": "Exports total US$116 billion", "noticia": "x", "analisis": "y"},
+                             {"i": 1, "titular": "Deficit rises 15% to US$120.3 billion", "noticia": "x", "analisis": "y"}]}, validas)
+    assert all(n.en for n in validas)                                             # misma magnitud con otra escala: se acepta
