@@ -70,6 +70,16 @@ Reglas obligatorias:
 - En banca, respeta la frecuencia mensual de los datos de la CMF; si no hubo publicación nueva en la semana, dilo.
 - En derivados, relaciona curvas y tipo de cambio con valorizaciones, sensibilidades (PV01, delta) y coberturas del expediente.
 - Compara con la edición anterior y con el IPoM anterior cuando el expediente lo permita.
+- No escribas «garantiza», «sin duda», «con certeza» ni equivalentes: las proyecciones son proyecciones.
+- No califiques la política monetaria ni ninguna tasa como «neutral», «contractiva» o «expansiva» a partir de la tasa real
+  ex post: eso exige la tasa real ex ante y una estimación de la tasa neutral.
+- No atribuyas decisiones de política a causas («en respuesta a», «debido a», «producto de») salvo que el expediente cite el
+  comunicado que las explica.
+- SA-CCR es un estándar del Comité de Basilea; Chile no lo ha adoptado (la RAN 21-6 usa el equivalente de crédito).
+- No repitas una misma cifra en más de un capítulo, salvo en el resumen ejecutivo: remite al capítulo donde se analiza.
+- En cada capítulo, al menos un párrafo debe explicar un MECANISMO de transmisión hacia otra área (internacional → nacional →
+  banca → derivados) y otro debe discutir qué podría suceder hacia adelante usando las expectativas, proyecciones externas o
+  escenarios del expediente (no repitas sus tablas: interprétalas).
 - «recuadro» solo si un tema del expediente lo justifica (p. ej., el mercado del cobre con datos de Cochilco); si no, null.
 - Entre 2 y 4 párrafos por capítulo; el resumen, 3 a 5."""
 
@@ -227,6 +237,39 @@ def _noticias(noticias: list[dict] | None, exp: Expediente) -> None:
 
 
 # ---------------------------------------------------------------------------- redacción y validación
+# Afirmaciones que el control numérico no detecta y que las reglas del informe prohíben (revisión del 08-12-2026). Un párrafo con
+# alguna se descarta y queda en el registro para la revisión humana.
+_PROHIBIDAS = (
+    (re.compile(r"(?i)\bgarantiz|\bsin duda\b|\bcon certeza\b|\binevitablemente\b"), "certeza no respaldada"),
+    (re.compile(r"(?i)\b(neutral|neutrales|neutralidad)\b"), "calificación de neutralidad"),
+    (re.compile(r"(?i)\ben respuesta a\b|\bdebido a\b|\bproducto de\b|\bgracias a\b"), "causalidad no respaldada"),
+    (re.compile(r"(?i)SA-CCR (de|en) EE\.? ?UU"), "SA-CCR descrito como norma de EE. UU."),
+)
+_EXCEPCIONES_NEUTRAL = re.compile(r"(?i)(no permite|requiere|exige|no basta|sin una estimación)[^.]{0,120}neutral|neutral[^.]{0,120}(no permite|requiere|exige|no basta)")
+
+
+def afirmaciones_prohibidas(texto: str) -> list[str]:
+    salida = []
+    for patron, motivo in _PROHIBIDAS:
+        if patron.search(texto) and not (motivo == "calificación de neutralidad" and _EXCEPCIONES_NEUTRAL.search(texto)):
+            salida.append(motivo)
+    return salida
+
+
+def cifras_repetidas(capitulos: dict) -> dict[float, list[str]]:
+    """Cifras (≥ 10 o con decimales) que aparecen en más de un capítulo además del resumen: aviso de redundancia."""
+    donde: dict[float, set[str]] = {}
+    for clave, ps in capitulos.items():
+        if clave == "resumen":
+            continue
+        for p in ps:
+            for v in cifras(f"{p['tesis']} {p['texto']}"):
+                # enteros pequeños suelen ser plazos («12 meses», «10 años») y no cifras analizadas
+                if (v >= 100 or not float(v).is_integer()) and not (v.is_integer() and 1900 <= v <= 2100):
+                    donde.setdefault(v, set()).add(clave)
+    return {v: sorted(c) for v, c in donde.items() if len(c) > 1}
+
+
 def validar(datos: dict, exp: Expediente) -> tuple[dict, dict | None, list[str]]:
     """Párrafos válidos por capítulo, recuadro válido y registro de descartes."""
     disponibles = set()
@@ -249,6 +292,10 @@ def validar(datos: dict, exp: Expediente) -> tuple[dict, dict | None, list[str]]
         sin = [v for v in cifras(f"{tesis} {texto}") if not (v.is_integer() and 1900 <= v <= 2100) and v not in disponibles]
         if sin:
             descartes.append(f"{donde}: cifras fuera del expediente {sin}")
+            return None
+        prohibidas = afirmaciones_prohibidas(f"{tesis} {texto}")
+        if prohibidas:
+            descartes.append(f"{donde}: {', '.join(prohibidas)} · «{tesis[:120]}»")
             return None
         return {"tesis": tesis, "texto": texto, "naturaleza": nats or ["Interpretación"], "evidencia": evid}
 
@@ -276,9 +323,16 @@ def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _solo_evidencia_grafica(piezas: list) -> list:
-    """Con narrativa, el capítulo conserva gráficos, tablas y notas de tabla (la evidencia), no los párrafos descriptivos."""
-    return [f for f in piezas if isinstance(f, (Image, Table, KeepTogether))]
+def _solo_evidencia_grafica(piezas: list, max_graficos: int = 2, max_tablas: int = 1) -> list:
+    """Con narrativa, el capítulo conserva poca evidencia visual (hasta 2 gráficos y 1 tabla): el resto queda en el registro JSON.
+    Meta editorial de 6–10 páginas: la narrativa analiza; la evidencia ilustra."""
+    salida, g, tb = [], 0, 0
+    for f in piezas:
+        if isinstance(f, Image) and g < max_graficos:
+            salida.append(f); g += 1
+        elif isinstance(f, (Table, KeepTogether)) and tb < max_tablas:
+            salida.append(f); tb += 1
+    return salida
 
 
 # ---------------------------------------------------------------------------- construcción
@@ -374,7 +428,10 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
             piezas.append(ib.parrafo("[Proyección externa] Proyecciones del último Informe de Tendencias de Cochilco y [Observado] "
                                      "indicadores de su informe semanal (capítulo 2). Sin redacción analítica en esta edición."))
         piezas += recuadro_cobre
-    b = []; mr._anexo(lx, b, registro, limitaciones); piezas += ib.titulo_seccion("Anexo. Fuentes, metodología y limitaciones") + _sin_titulo(b)
+    b = []; mr._anexo(lx, b, registro, limitaciones)
+    if con_narrativa:     # la lista completa de series va al registro JSON: el anexo impreso queda en convenciones y limitaciones
+        b = [f for f in b if isinstance(f, Paragraph) and f.style.name not in ("seccion", "seccion_numerada")]
+    piezas += ib.titulo_seccion("Anexo. Fuentes, metodología y limitaciones") + _sin_titulo(b)
 
     import calidad_datos as q
     import lecturas as L
@@ -382,6 +439,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
         assert not q.anticipacion(L.serie(macro, n, corte), corte, n), f"dato posterior al corte en {n}"
     registro.update({"id": eid, "corte": corte.date().isoformat(), "elaborada": elaborada, "generador": GENERADOR, "estado": "borrador",
                      "redaccion": estado_redaccion, "capitulos": caps, "recuadro": recuadro, "descartes": descartes,
+                     "cifras_repetidas_entre_capitulos": {str(k): v for k, v in cifras_repetidas(caps).items()},
                      "expediente": exp.lineas, "cifras_clave": cifras_clave, "series": lx.usadas, "limitaciones": limitaciones})
     portada = [f"Semana al {ib.fecha(corte)} · fecha de corte de los datos", f"Edición {eid} · elaborada {elaborada.replace('T', ' ')}",
                "**BORRADOR para revisión manual**", f"Redacción: {estado_redaccion}.",

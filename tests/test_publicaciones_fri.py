@@ -216,3 +216,15 @@ def test_validacion_acepta_cambios_de_escala_pero_no_cifras_inventadas():
     db.validar_en({"items": [{"i": 0, "titular": "Exports total US$116 billion", "noticia": "x", "analisis": "y"},
                              {"i": 1, "titular": "Deficit rises 15% to US$120.3 billion", "noticia": "x", "analisis": "y"}]}, validas)
     assert all(n.en for n in validas)                                             # misma magnitud con otra escala: se acepta
+
+
+def test_perspectivas_descarta_afirmaciones_prohibidas_y_avisa_repeticiones():
+    import informe_perspectivas as ip
+    assert ip.afirmaciones_prohibidas("con una convergencia garantizada al 3 %") == ["certeza no respaldada"]
+    assert "calificación de neutralidad" in ip.afirmaciones_prohibidas("la tasa real se ubica próxima a niveles neutrales")
+    assert ip.afirmaciones_prohibidas("la tasa real ex post no permite calificar la política como neutral") == []
+    assert ip.afirmaciones_prohibidas("En respuesta a estas presiones, el banco mantuvo la tasa") == ["causalidad no respaldada"]
+    assert ip.afirmaciones_prohibidas("no ha adoptado el estándar SA-CCR de EE. UU.") == ["SA-CCR descrito como norma de EE. UU."]
+    caps = {"internacional": [{"tesis": "x", "texto": "EFFR en 3,89 % en 12 meses"}],
+            "nacional": [{"tesis": "y", "texto": "frente a la EFFR de 3,89 % y 12 meses"}]}
+    assert ip.cifras_repetidas(caps) == {3.89: ["internacional", "nacional"]}
