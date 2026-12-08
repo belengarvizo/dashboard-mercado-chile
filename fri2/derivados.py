@@ -13,7 +13,7 @@ import fuente_bde as b
 from fri2 import componentes as c
 from fri2 import datos as d
 
-TABS = ["Panorama", "Tipo de cambio", "Tasas de interés", "UF/CLP", "Participantes", "Valorización", "Sensibilidades", "Coberturas", "Regulación"]
+TABS = ["Panorama", "Monitor del mercado", "Tipo de cambio", "Tasas de interés", "UF/CLP", "Participantes", "Valorización", "Sensibilidades", "Coberturas", "Regulación"]
 FUENTE = "Fuente: Banco Central de Chile, SIID-TR (Base de Datos Estadísticos). Montos nocionales: tamaño del mercado, no precios."
 
 
@@ -66,7 +66,8 @@ def _mostrar(tab, cargadores):
     macro = cargadores["macro"]()
     if not any(str(n).startswith("BCCh derivados ·") for n in macro["nombre"].unique()):
         c.limite("La base no tiene las estadísticas de derivados del BCCh. Se descargan con el cron (API del BCCh, códigos en fuente_bde.py).")
-    return {"Panorama": _panorama, "Tipo de cambio": _fx, "Tasas de interés": _tasas, "UF/CLP": _uf, "Participantes": _participantes,
+    from fri2 import monitor_siid
+    return {"Panorama": _panorama, "Monitor del mercado": monitor_siid.mostrar, "Tipo de cambio": _fx, "Tasas de interés": _tasas, "UF/CLP": _uf, "Participantes": _participantes,
             "Sensibilidades": _sensibilidades, "Coberturas": _coberturas, "Regulación": _regulacion}[tab](macro)
 
 

@@ -270,7 +270,7 @@ _PROVEEDOR = {"bcch": ("API del BCCh", "actualizar_bcch.descargar_serie"), "fred
 def _desde_job(j: dict) -> Serie:
     import fuente_bde as bde
     proveedor, conector = _PROVEEDOR[j["kind"]]
-    der = next((d for d in bde.CATALOGO if d["codigo"] == j["codigo"]), None)
+    der = bde.POR_CODIGO.get(j["codigo"])
     if der:
         unidad = {"millones de USD": "mm_usd", "miles de millones de CLP": "mmm_clp", "miles de UF": "miles_uf", "CLP por UF": "clp_por_uf"}[der["unidad"]]
         return Serie(j["codigo"], j["nombre"], j["ident"], "series_macro", proveedor, conector,

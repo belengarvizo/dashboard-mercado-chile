@@ -50,7 +50,19 @@ CATALOGO = [  # generado el 03-12-2026 desde los cuadros públicos (FRI-local/fr
     {"codigo": "F029.FWD.STO.ML.D", "etiqueta": "Posición neta en derivados: con residentes no bancos", "unidad": "millones de USD", "grupo": "posicion", "tipo": "nocional", "frecuencia": "diaria", "cuadro": "DER_MON_01"},
     {"codigo": "F029.FWD.STO.ME.D", "etiqueta": "Posición neta en derivados: con no residentes", "unidad": "millones de USD", "grupo": "posicion", "tipo": "nocional", "frecuencia": "diaria", "cuadro": "DER_MON_01"},
 ]
-POR_CODIGO = {d["codigo"]: d for d in CATALOGO}
+# Monitor SIID ampliado (08-12-2026): 595 series de 37 cuadros priorizados (vencimientos, contrapartes y sectores, no
+# residentes, swaps cámara, OIS/fijo-variable/basis, posición neta diaria, instrumentos USD-CLP y derivados de productos
+# básicos). Generado desde los cuadros públicos (FRI-local/siid_catalogo_ampliado.py); clasificación completa de los 132
+# cuadros en docs/FRI/FRI2_SIID_CLASIFICACION_CUADROS.csv. Mismo conector y token; en el cron son NO críticas y semanales.
+def _ampliado() -> list[dict]:
+    import json
+    from pathlib import Path
+    ruta = Path(__file__).resolve().parent / "datos_referencia" / "siid_catalogo_ampliado.json"
+    return json.loads(ruta.read_text(encoding="utf-8"))["series"] if ruta.exists() else []
+
+
+CATALOGO_AMPLIADO = _ampliado()
+POR_CODIGO = {d["codigo"]: d for d in CATALOGO + CATALOGO_AMPLIADO}
 
 
 def nombre(d: dict) -> str:

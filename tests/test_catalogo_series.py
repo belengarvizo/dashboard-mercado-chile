@@ -60,7 +60,8 @@ def test_porcentajes_puntos_porcentuales_y_montos_no_se_confunden():
     assert all(por[i].unidad == "pct" for i in ("F022.TPM.TIN.D001.NO.Z.D", "G073.IPC.V12.2023.M", "FRED.DFF", "F049.DES.TAS.INE9.10.M"))
     assert por["G073.IPC.IND.2023.M"].unidad == "indice" and por["F073.TCO.PRE.Z.D"].unidad == "clp_por_usd"
     der = [s for s in cs.catalogo() if s.categoria == "derivados"]
-    assert len(der) == 30 and {s.tipo_dato for s in der} == {"nocional", "precio_observado"}
+    import fuente_bde as bde
+    assert len(der) == 30 + len(bde.CATALOGO_AMPLIADO) and {s.tipo_dato for s in der} == {"nocional", "precio_observado"}
     assert all(s.unidad in ("mm_usd", "mmm_clp", "miles_uf") for s in der if s.tipo_dato == "nocional")
     assert "puntos básicos" not in cs.UNIDADES["pp"].replace("no puntos básicos", "")
 
