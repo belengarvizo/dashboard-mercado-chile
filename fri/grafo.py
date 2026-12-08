@@ -124,7 +124,7 @@ _N = [
     Nodo("ran-21-1", "RAN 21-1: patrimonio efectivo", "norma", "CMF (Chile). Qué cuenta como capital regulatorio de un banco.", ("investigacion", "regulacion"), fuentes=((CMF_PAT, 1),)),
     Nodo("ran-21-8", "RAN 21-8: riesgo operacional", "norma", "CMF (Chile). Método estandarizado para activos ponderados por riesgo operacional.", ("investigacion", "regulacion"), fuentes=((CMF_OPE, 1),)),
     Nodo("cnc", "Compendio de Normas Contables (CMF)", "norma", "Criterios contables para bancos; remite a la NIIF 9 y a la NIC 39 en coberturas, sin reproducirlas.", ("investigacion", "regulacion"), fuentes=((CMF_CONT, 6), (CMF_CONT, 11))),
-    Nodo("sa-ccr", "SA-CCR (EE. UU.)", "norma", "Norma de EE. UU. para la exposición en derivados. No rige en Chile ni equivale al método del 21-6.", ("investigacion", "regulacion"), fuentes=((SACCR, 14), (SACCR, 24))),
+    Nodo("sa-ccr", "SA-CCR (estándar de Basilea; documento: regla de EE. UU.)", "norma", "Estándar del Comité de Basilea (BCBS, 2014) para la exposición en derivados. El documento citado es su implementación en EE. UU. (regla final de 2020). En Chile, la RAN 21-6 usa el equivalente de crédito (valor razonable más variación potencial futura); no se encontró adopción de SA-CCR (verificado el 08-12-2026 en el informe normativo de la CMF de octubre de 2025).", ("investigacion", "regulacion"), fuentes=((SACCR, 14), (SACCR, 24))),
     Nodo("sr-26-2", "SR 26-2: riesgo de modelo (EE. UU.)", "norma", "Guía supervisora de EE. UU. de abril de 2026 sobre gestión del riesgo de modelo; reemplaza a la SR 11-7.", ("investigacion", "regulacion"), fuentes=((FED_MOD, 1), (FED_MOD, 9))),
 ]
 NODOS: dict[str, Nodo] = {n.id: n for n in _N}
@@ -195,7 +195,7 @@ RELACIONES: list[Relacion] = [
     Relacion("ran-21-6", "ran-21-1", "regulatoria", "Los activos ponderados por riesgo se comparan con el patrimonio efectivo.", ((CMF_CRED, 1), (CMF_PAT, 1))),
     Relacion("ran-21-7", "ran-21-1", "regulatoria", "Ídem para riesgo de mercado.", ((CMF_MERC, 1), (CMF_PAT, 1))),
     Relacion("ran-21-8", "ran-21-1", "regulatoria", "Ídem para riesgo operacional.", ((CMF_OPE, 1), (CMF_PAT, 1))),
-    Relacion("ran-21-6", "sa-ccr", "regulatoria", "NO son equivalentes: el 21-6 usa valor razonable más un factor sobre el nocional; SA-CCR es la regla de EE. UU.", ((CMF_CRED, 2), (SACCR, 14))),
+    Relacion("ran-21-6", "sa-ccr", "regulatoria", "NO son equivalentes: el 21-6 usa valor razonable más un factor sobre el nocional (equivalente de crédito); SA-CCR es el estándar de Basilea (aquí, en su implementación de EE. UU.).", ((CMF_CRED, 2), (SACCR, 14))),
     Relacion("uf", "cnc", "regulatoria", "La reajustabilidad en UF de operaciones en moneda chilena autorizadas no se trata como derivado incorporado (bancos).", ((CMF_CONT, 6),)),
     Relacion("riesgo-tasa", "cnc", "regulatoria", "En coberturas, el Compendio describe la opción entre los requisitos de la NIIF 9 y los de la NIC 39, sin reproducirlos.", ((CMF_CONT, 11),)),
     Relacion("riesgo-modelo", "sr-26-2", "regulatoria", "Guía de EE. UU.: validar, vigilar y no usar un modelo fuera de su propósito. No rige en Chile.", ((FED_MOD, 1), (FED_MOD, 9))),

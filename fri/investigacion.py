@@ -27,7 +27,7 @@ OFICIALES = ["normativa_oficial", "guia_oficial_extranjera", "normativa_extranje
 FUENTES = {
     "Normativa chilena (CMF)": ({"normativa_oficial"}, "Escribe en español."),
     "Guías de EE. UU.": ({"guia_oficial_extranjera"}, "Estos documentos están en inglés: escribe los términos en inglés (por ejemplo, «currency swap pricing»)."),
-    "Norma de EE. UU. (SA-CCR)": ({"normativa_extranjera"}, "En inglés. No rige en Chile."),
+    "Implementación de EE. UU. de un estándar de Basilea (SA-CCR)": ({"normativa_extranjera"}, "En inglés. Esta implementación no rige en Chile."),
     "Todas las fuentes oficiales": (set(OFICIALES), "Mezcla español e inglés: los textos de la CMF suelen ocupar los primeros lugares."),
 }
 VERSION_EXPEDIENTE = 1

@@ -235,7 +235,7 @@ def _tab_regulacion(nombre: str, sol: dict, r: dict, macro) -> None:
                     f"({n(max(e['valor'], 0), 2)}) + {n(e['factor'] * 100, 1)} % × nocional ({n(e['nocional'], 0)}) = **{n(e['equivalente'], 2)} {e['moneda']}**. "
                     f"Factor de «{e['clase']}», {e['plazo']}.")
         st.caption("No es un cálculo regulatorio: ignora convenios de compensación, garantías, cláusulas de liquidación periódica y el ponderador de la contraparte. "
-                   "Es el método chileno; SA-CCR (EE. UU.) es distinto y no se aplica.")
+                   "Es el método chileno; SA-CCR (estándar de Basilea, citado en su implementación de EE. UU.) es distinto y Chile no lo ha adoptado.")
     st.markdown("**Contabilidad.** Para bancos, el Compendio de la CMF remite a la NIIF 9 y, en coberturas, a la opción entre NIIF 9 y NIC 39. FRI no tiene el texto de las NIIF: "
                 "no puede afirmar cómo se contabiliza esta operación.")
     st.markdown("[Abrir el Observatorio regulatorio](?s=investigacion&p=regulacion)")
