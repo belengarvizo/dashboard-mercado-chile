@@ -73,10 +73,9 @@ def portada(m: Minuta) -> list:
 
 
 def contraportada(m: Minuta) -> list:
-    return [ib.Spacer(1, 15 * ib.cm), ib.parrafo(f"**{ib.MARCA}**"), ib.parrafo(f"*{ib.FIRMA}*"),
-            ib.parrafo(f"Edición {m.id} · corte {ib.fecha(m.corte)} · **borrador para revisión manual, no aprobado**."),
-            ib.parrafo("Publicación independiente de FRI; no tiene afiliación con el Banco Central de Chile, la CMF ni otra institución. "
-                       "Cada cifra se rastrea en el registro JSON de la edición (series, fuentes, corte y supuestos).", "nota")]
+    return ib.contraportada([f"Edición {m.id} · corte {ib.fecha(m.corte)} · **borrador para revisión manual, no aprobado**.",
+                             "Publicación independiente de FRI; no tiene afiliación con el Banco Central de Chile, la CMF ni otra institución. "
+                             "Cada cifra se rastrea en el registro JSON de la edición (series, fuentes, corte y supuestos)."])
 
 
 def _destacadas(lx: "_Lector") -> list[tuple[str, str, str]]:

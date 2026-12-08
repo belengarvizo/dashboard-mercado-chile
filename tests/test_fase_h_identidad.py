@@ -113,24 +113,39 @@ def _renderizar(datos: bytes, pagina: int):
         return pix.samples, pix.width, pix.height, pix.n, len(d)
 
 
-def test_la_contraportada_con_degradado_no_se_vuelve_negra():
+def test_portada_y_contraportada_blancas_con_geometria_naranja_nunca_oscura():
+    """Maquetas editoriales: portada y contraportada sobre blanco, con la malla geométrica naranja. Medido en píxeles: no hay
+    zonas oscuras fuera del texto y la malla se ve en tonos naranjas (no se vuelve negra)."""
     piezas = ib.titulo_seccion("1. Prueba") + [ib.parrafo("Texto.")]
     datos = ib.construir_pdf(piezas, "Prueba", "Prueba", portada=ib.portada_editorial("Título", "Sub", ["Dato"]), indice=True,
-                             contraportada=[ib.parrafo("Fin.")])
-    muestras, ancho, alto, canales, paginas = _renderizar(datos, -1)
-    assert paginas == 4                                                       # portada, índice, cuerpo, contraportada
-    # zona sin texto (franja superior): todos los píxeles claros y cálidos, del naranja 100 al blanco; nunca oscuros
-    for y in range(2, alto // 3, 5):
-        for x in range(2, ancho - 2, 9):
-            r, g, b = muestras[(y * ancho + x) * canales:(y * ancho + x) * canales + 3]
-            assert min(r, g, b) > 190 and r >= b, (x, y, (r, g, b))
-    abajo = [muestras[((alto - 3) * ancho + x) * canales:((alto - 3) * ancho + x) * canales + 3] for x in range(5, ancho - 5, 15)]
-    assert all(r > 240 and 205 <= b <= 235 for r, g, b in abajo), abajo     # al pie, naranja 100 (#FFE8D4)
+                             contraportada=ib.contraportada(["Fin."]))
+    for pagina, franja in ((0, (0.80, 0.97)), (-1, (0.18, 0.42))):           # portada: malla abajo; contraportada: malla arriba
+        muestras, ancho, alto, canales, paginas = _renderizar(datos, pagina)
+        assert paginas == 4                                                   # portada, índice, cuerpo, contraportada
+        naranjas = 0
+        for y in range(int(alto * franja[0]), int(alto * franja[1]), 3):
+            for x in range(2, ancho - 2, 3):
+                r, g, b = muestras[(y * ancho + x) * canales:(y * ancho + x) * canales + 3]
+                assert max(r, g, b) > 150, (pagina, x, y, (r, g, b))        # nada oscuro en la zona de la geometría
+                naranjas += r - b > 60
+        assert naranjas > 20, pagina                                          # la malla está y es naranja
+
+
+def test_cifra_destacada_con_degradado_visible_y_texto_una_sola_vez():
+    pymupdf = pytest.importorskip("pymupdf")
+    datos = ib.construir_pdf([ib.cifras_destacadas([("TPM", "4,50", "%", "02-12-2026")], columnas=1)], "Prueba", "Prueba")
+    with pymupdf.open(stream=datos, filetype="pdf") as d:
+        texto = d[0].get_text()
+        pix = d[0].get_pixmap(dpi=72)
+    assert texto.count("4,50") == 1                                           # seleccionable y sin duplicar
+    tonos = [pix.pixel(x, y) for y in range(60, 100) for x in range(52, 102)]   # solo la cifra (la unidad y el rótulo van en negro)
+    naranjas = [t for t in tonos if t[0] > 200 and t[2] < 120]
+    assert len(naranjas) > 30 and not any(max(t) < 60 for t in tonos)         # degradado naranja, nunca negro
 
 
 def test_capitulos_numerados_en_naranja_y_sin_titulos_huerfanos():
     _, t, regla = ib.titulo_seccion("3. Riesgo de mercado")
-    assert f'<font color="{ib.NARANJA}">3.</font> Riesgo de mercado' in t.text and t.keepWithNext and regla.keepWithNext
+    assert f'<font size="30" color="{ib.NARANJA}">3.</font><br/>Riesgo de mercado' in t.text and t.keepWithNext and regla.keepWithNext
 
 
 def test_los_ejes_de_los_graficos_pdf_usan_coma_decimal():

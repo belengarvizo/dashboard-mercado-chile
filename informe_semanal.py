@@ -163,7 +163,7 @@ def grafico_lineas(series: list[tuple[str, pd.Series, str, str]], alto=4.6, anch
             if len(s):
                 ax.plot(s.index, s.values, color=color, lw=1.4, ls=estilo, label=nombre)
         if referencia:
-            ax.axhline(referencia[0], color=ROJO, lw=.8, ls=":", label=referencia[1])
+            ax.axhline(referencia[0], color=ib.G500, lw=.8, ls=":", label=referencia[1])
         if sufijo:
             ax.yaxis.set_major_formatter(lambda v, _: f"{fmt_cl(v, ',.1f')}{sufijo}")
         _estilo_ejes(ax)
@@ -235,7 +235,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
                  f"Los bonos a 5 años incorporan un diferencial nominal–real de {n(dif5.iloc[-1]) if len(dif5) else '—'} pp: compensación por inflación con primas, no la inflación esperada.")
     if len(des):
         t.append(f"**Empleo.** La desocupación desestacionalizada es {n(des.iloc[-1])} %, {n(des.iloc[-1] - (hace_un_anio(des) or des.iloc[-1]), 2, True)} pp frente a un año antes.")
-    ed.secciones.append(("Economía chilena", [p(x) for x in t] + [grafico_lineas([("IPC anual", ipc[ipc.index >= corte - pd.DateOffset(years=4)], NEGRO, "-")], 4.2, referencia=(META, "Meta 3 %"), sufijo=" %"),
+    ed.secciones.append(("Economía chilena", [p(x) for x in t] + [grafico_lineas([("IPC anual", ipc[ipc.index >= corte - pd.DateOffset(years=4)], ib.NARANJA, "-")], 4.2, referencia=(META, "Meta 3 %"), sufijo=" %"),
                                                                    nota("Inflación anual (IPC, INE vía BCCh) y meta del Banco Central (3 % a dos años).")]))
 
     # ---- 3. Política monetaria, tasas y curvas
@@ -252,7 +252,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
         t.append(f"**Curva chilena.** Pendiente 10 − 2 años de {n(pend.iloc[-1], 2, True)} pp: los plazos largos {'rinden más, lo habitual' if pend.iloc[-1] > 0 else 'rinden menos: curva invertida'}.")
     pivote = pd.concat(bcp, axis=1)
     curvas = []
-    for etiqueta, desde, color, estilo in (("Hoy", corte, NEGRO, "-"), ("Hace un mes", corte - pd.DateOffset(months=1), GRIS, "--"), ("Hace un año", corte - pd.DateOffset(years=1), ROJO, ":")):
+    for etiqueta, desde, color, estilo in (("Hoy", corte, ib.NARANJA, "-"), ("Hace un mes", corte - pd.DateOffset(months=1), ib.G500, "-"), ("Hace un año", corte - pd.DateOffset(years=1), ib.O300, "-")):
         try:
             f, c = rf.curva_en_fecha(pivote[pivote.index <= desde], desde)
             curvas.append((f"{etiqueta} ({ib.fecha(f)})", c, color, estilo))
@@ -291,7 +291,7 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
         t.append(f"**Cobre.** {n(cobre.iloc[-1])} USD/lb ({n((cobre.iloc[-1] / b[0] - 1) * 100, 1, True)} % en 12 meses).")
     base = corte - pd.DateOffset(years=1)
     indexadas = [(nombre, (x / x[x.index >= base].iloc[0] * 100)[lambda z: z.index >= base], color, estilo)
-                 for nombre, x, color, estilo in (("Dólar observado", usd, NEGRO, "-"), ("Cobre", cobre, ROJO, "-")) if len(x[x.index >= base])]
+                 for nombre, x, color, estilo in (("Dólar observado", usd, ib.NARANJA, "-"), ("Cobre", cobre, ib.G500, "-")) if len(x[x.index >= base])]
     ed.secciones.append(("Divisas y materias primas", [p(x) for x in t] + ([grafico_lineas(indexadas, 4.0), nota("Base 100 hace un año. Fuente: BCCh.")] if indexadas else [])))
 
     # ---- 5. Mercados financieros y riesgos
@@ -388,7 +388,7 @@ def paginas(datos: bytes) -> int:
 
 def pdf(ed: Edicion) -> bytes:
     marca = " · EDICIÓN DE PRUEBA, NO PUBLICADA" if ed.prueba else ""
-    piezas = [HRFlowable(width=0.9 * ib.cm, thickness=3, color=_C["rojo"], spaceAfter=8, hAlign="LEFT"),
+    piezas = [ib.Logo(18), Spacer(1, 8),
               Paragraph("Informe semanal de mercados", E["titulo"]),
               Paragraph(ib.md(f"Semana del {fecha_larga(ed.lunes)} al {fecha_larga(ed.domingo)}{marca}"), E["sub"]),
               Paragraph(ib.md(f"Datos hasta el {fecha_larga(ed.corte)} · FRI, Financial Research Intelligence · Creado por Belén Muñoz Garvizo"), E["fecha"]),

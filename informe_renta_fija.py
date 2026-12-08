@@ -546,9 +546,9 @@ def _grafico_retornos(precios: pd.DataFrame, tickers: list[str], inicio, fin):
 def _grafico_curva(curva: dict):
     def dibujar(ax):
         plazos = list(curva["fin"].index)
-        ax.plot(plazos, curva["inicio"].values, linewidth=1.3, linestyle="--", color=ib.MUTED,
+        ax.plot(plazos, curva["inicio"].values, linewidth=1.3, linestyle="-", color=ib.G500,
                 label=f"Al {ib.fecha(curva['fecha_inicio'])}")
-        ax.plot(plazos, curva["fin"].values, linewidth=1.7, color=ib.NAVY, label=f"Al {ib.fecha(curva['fecha_fin'])}")
+        ax.plot(plazos, curva["fin"].values, linewidth=1.7, color=ib.NARANJA, label=f"Al {ib.fecha(curva['fecha_fin'])}")
         ax.set_xlabel("Plazo (años)", fontsize=7.5, color=ib.INK)
         ax.set_ylabel("Tasa (%)", fontsize=7.5, color=ib.INK)
         ax.legend(fontsize=7, frameon=False)
@@ -563,9 +563,9 @@ def _grafico_atribucion(etfs: pd.DataFrame):
         posiciones = range(len(datos))
         ancho = 0.38
         ax.bar([p - ancho / 2 for p in posiciones], datos["Explicado por la duración (%)"], ancho,
-               color=ib.NAVY, label="Anticipado por la sensibilidad")
+               color=ib.G400, label="Anticipado por la sensibilidad")
         ax.bar([p + ancho / 2 for p in posiciones], datos["Retorno del período (%)"], ancho,
-               color=ib.GOLD, label="Retorno real")
+               color=ib.NARANJA, label="Retorno real")
         ax.axhline(0, color=ib.RULE, linewidth=0.8)
         ax.set_xticks(list(posiciones))
         ax.set_xticklabels(list(datos.index), fontsize=7)
@@ -1409,13 +1409,11 @@ def generar(macro: pd.DataFrame, precios: pd.DataFrame, nombre_periodo: str, fec
     etfs, curva, chile, credito = datos["etfs"], datos["curva"], datos["chile"], datos["credito"]
     fechas = datos["fechas"]
 
-    piezas = ib.portada(
-        "Renta fija: qué pasó y por qué",
-        f"Bonos del Tesoro, crédito y curva chilena · {nombre_periodo.lower()}",
-        _lineas_de_fechas(datos) + [
-            "Fuentes: Yahoo Finance (ETFs), Reserva Federal vía FRED (curva del Tesoro y spread Baa), Banco Central de Chile (BCP, BCU y TPM).",
-        ],
-    )
+    titulo, subtitulo = "Renta fija: qué pasó y por qué", f"Bonos del Tesoro, crédito y curva chilena · {nombre_periodo.lower()}"
+    lineas = _lineas_de_fechas(datos) + [
+        "Fuentes: Yahoo Finance (ETFs), Reserva Federal vía FRED (curva del Tesoro y spread Baa), Banco Central de Chile (BCP, BCU y TPM).",
+    ]
+    piezas = ib.portada(titulo, subtitulo, lineas)
 
     if etfs.empty:
         piezas.append(ib.parrafo(
@@ -1647,4 +1645,8 @@ def generar(macro: pd.DataFrame, precios: pd.DataFrame, nombre_periodo: str, fec
         "Este documento se genera automáticamente desde la base de datos del dashboard y no constituye asesoría de inversión."
     ))
 
-    return ib.construir_pdf(piezas, "Renta fija", f"Informe de renta fija — {nombre_periodo.lower()}")
+    # Fase H: publicación extensa → portada editorial (con los mismos datos de identificación), índice y contraportada.
+    piezas = piezas[len(ib.portada(titulo, subtitulo, lineas)):]
+    return ib.construir_pdf(piezas, "Renta fija", f"Informe de renta fija — {nombre_periodo.lower()}",
+                            portada=ib.portada_editorial(titulo, subtitulo, lineas), indice=True,
+                            contraportada=ib.contraportada(["Este documento se genera automáticamente desde la base de datos del dashboard y no constituye asesoría de inversión."]))

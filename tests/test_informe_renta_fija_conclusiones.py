@@ -404,7 +404,8 @@ def test_el_pdf_trae_la_lectura_la_nota_metodologica_y_los_recuadros_sin_cifras_
     assert "describe cerca de un" in texto and "casi no existe" not in texto and "se parecen más a una acción" not in texto
     assert "El spread Baa no cambió" in texto  # spread constante: ni «se amplió» ni «se comprimió»
     assert texto.count("Error frecuente") >= 3
-    assert texto.count("—") == paginas  # el único «—» del PDF es el del pie de página
+    # el único «—» del PDF es el del pie de página (Fase H: portada y contraportada no llevan pie)
+    assert texto.count("—") == texto.count("generado el") and paginas - 2 <= texto.count("generado el") <= paginas
     assert not CAUSAL.search(texto[:texto.upper().find("6. QUÉ NO DICE ESTE INFORME")].replace("No hay causas macroeconómicas", ""))
 
 

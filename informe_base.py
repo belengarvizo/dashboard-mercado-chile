@@ -43,7 +43,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
-from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Frame, HRFlowable, Image, KeepTogether, NextPageTemplate, PageBreak, PageTemplate,
+from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, HRFlowable, Image, KeepTogether, NextPageTemplate, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 from reportlab.platypus.tableofcontents import TableOfContents
 
@@ -116,11 +116,17 @@ ESTILOS = {
     "subtitulo": ParagraphStyle("subtitulo", fontName=SERIF_ITALIC, fontSize=12.5, leading=16, textColor=_C["muted"], spaceAfter=2),
     "fecha": ParagraphStyle("fecha", fontName="Helvetica", fontSize=9, leading=12, textColor=_C["muted"]),
     "seccion": ParagraphStyle("seccion", fontName=SERIF, fontSize=16, leading=20, textColor=_C["navy"], spaceBefore=16, spaceAfter=2),
+    "seccion_numerada": ParagraphStyle("seccion_numerada", fontName=SERIF, fontSize=18, leading=22, autoLeading="max", textColor=_C["navy"],
+                                       spaceBefore=22, spaceAfter=2),
+    "firma": ParagraphStyle("firma", fontName=SERIF_ITALIC, fontSize=13, leading=16, textColor=_C["ink"]),
+    "indice_numero": ParagraphStyle("indice_numero", fontName=SERIF, fontSize=15, leading=18),
+    "indice_entrada": ParagraphStyle("indice_entrada", fontName=SERIF, fontSize=12.5, leading=16, textColor=_C["ink"]),
+    "indice_pagina": ParagraphStyle("indice_pagina", fontName="Helvetica", fontSize=9.5, leading=12, textColor=_C["muted"], alignment=2),
     "subseccion": ParagraphStyle("subseccion", fontName="Helvetica-Bold", fontSize=9.8, leading=13, textColor=_C["navy"], spaceBefore=9, spaceAfter=3),
-    "portada_titulo": ParagraphStyle("portada_titulo", fontName=SERIF_BOLD, fontSize=34, leading=38, textColor=_C["navy"], spaceAfter=10),
+    "portada_titulo": ParagraphStyle("portada_titulo", fontName=SERIF, fontSize=40, leading=45, textColor=_C["navy"], spaceAfter=12),
     "portada_sub": ParagraphStyle("portada_sub", fontName=SERIF_ITALIC, fontSize=15, leading=19, textColor=_C["muted"], spaceAfter=18),
-    "portada_dato": ParagraphStyle("portada_dato", fontName="Helvetica", fontSize=10, leading=14, textColor=_C["ink"]),
-    "indice_titulo": ParagraphStyle("indice_titulo", fontName=SERIF, fontSize=22, leading=26, textColor=_C["navy"], spaceAfter=14),
+    "portada_dato": ParagraphStyle("portada_dato", fontName="Helvetica", fontSize=9.5, leading=13.5, textColor=_C["ink"], spaceAfter=2),
+    "indice_titulo": ParagraphStyle("indice_titulo", fontName=SERIF, fontSize=28, leading=32, textColor=_C["navy"], spaceAfter=20),
     "cifra_valor": ParagraphStyle("cifra_valor", fontName="Helvetica", fontSize=22, leading=25, textColor=_C["naranja"]),
     "cifra_rotulo": ParagraphStyle("cifra_rotulo", fontName="Helvetica", fontSize=7.8, leading=10, textColor=_C["muted"]),
     "texto": ParagraphStyle("texto", fontName="Helvetica", fontSize=9.2, leading=13, textColor=_C["ink"], spaceAfter=6, alignment=4),
@@ -145,24 +151,75 @@ def conclusion(texto: str) -> Paragraph:
 
 
 def titulo_seccion(texto: str) -> list:
-    """Capítulo: título serif regular; si viene numerado («3. Riesgo de mercado»), el número va en naranja. Regla fina debajo."""
+    """Capítulo editorial: si viene numerado («3. Riesgo de mercado»), número grande en naranja sobre el título serif; si no,
+    solo el título. Regla fina debajo; el título nunca queda solo al pie de página."""
     m = re.match(r"^(\d+(?:\.\d+)*)\.\s+(.*)$", texto)
-    cuerpo = (f'<font color="{NARANJA}">{m.group(1)}.</font> {md(m.group(2))}' if m else md(texto))
-    t = Paragraph(cuerpo, ESTILOS["seccion"])
-    regla = HRFlowable(width="100%", thickness=0.6, color=_C["g300"], spaceBefore=2, spaceAfter=8)
-    t.keepWithNext = regla.keepWithNext = 1    # el título nunca queda solo al pie: viaja con lo que lo sigue
-    return [CondPageBreak(5 * cm), t, regla]
+    if m:
+        cuerpo = f'<font size="30" color="{NARANJA}">{m.group(1)}.</font><br/>{md(m.group(2))}'
+        t = Paragraph(cuerpo, ESTILOS["seccion_numerada"])
+    else:
+        t = Paragraph(md(texto), ESTILOS["seccion"])
+    regla = HRFlowable(width="100%", thickness=0.5, color=_C["g300"], spaceBefore=3, spaceAfter=10)
+    t.keepWithNext = regla.keepWithNext = 1
+    return [CondPageBreak(6 * cm), t, regla]
 
 
-def cifras_destacadas(cifras: list[tuple[str, str, str]], columnas: int = 3) -> Table:
-    """Franja de cifras destacadas: (rótulo, valor ya formateado, línea de detalle). Cifras grandes en naranja."""
-    celdas = [[Paragraph(md(r), ESTILOS["cifra_rotulo"]), Paragraph(v, ESTILOS["cifra_valor"]), Paragraph(d, ESTILOS["cifra_rotulo"])]
-              for r, v, d in cifras]
+class CifraDegradada(Flowable):
+    """Cifra destacada (referencia aprobada): número grande con degradado mandarina → naranja, su unidad en negro y, debajo,
+    la referencia temporal. El degradado se pinta recortado por el propio texto (modo de recorte), así que el número sigue
+    siendo texto seleccionable (una sola vez: sin copia de respaldo que duplique la cifra al copiarla)."""
+
+    def __init__(self, rotulo: str, valor: str, unidad: str, detalle: str, tam: float = 27):
+        super().__init__()
+        self.rotulo, self.valor, self.unidad, self.detalle, self.tam = rotulo, valor, unidad, detalle, tam
+
+    def wrap(self, ancho, alto):
+        self._ancho = ancho
+        self._det = Paragraph(self.detalle, ESTILOS["cifra_rotulo"])
+        _, self._alto_det = self._det.wrap(ancho - 4, alto)
+        return ancho, 12 + self.tam * 1.12 + self._alto_det + 4
+
+    def draw(self):
+        c, tam = self.canv, self.tam
+        alto = 12 + tam * 1.12 + self._alto_det + 4
+        c.setFont("Helvetica", 7.8)
+        c.setFillColor(_C["muted"])
+        c.drawString(0, alto - 8, self.rotulo)
+        base = alto - 12 - tam * 0.92
+        ancho_valor = c.stringWidth(self.valor, "Helvetica", tam)
+        c.saveState()
+        t = c.beginText(0, base)
+        t.setFont("Helvetica", tam)
+        t.setTextRenderMode(7)                                      # el texto como recorte: el degradado se ve solo en las cifras
+        t.textOut(self.valor)
+        c.drawText(t)
+        c.linearGradient(0, base, max(ancho_valor, 1), base, (colors.HexColor(TANGERINA), colors.HexColor(O400), colors.HexColor(NARANJA)),
+                         (0, 0.45, 1), extend=True)
+        c.restoreState()
+        if self.unidad:
+            c.setFont("Helvetica", tam * 0.42)
+            c.setFillColor(_C["ink"])
+            c.drawString(ancho_valor + 2, base, self.unidad)
+        self._det.drawOn(c, 0, 0)
+
+
+def cifras_destacadas(cifras: list[tuple], columnas: int = 3) -> Table:
+    """Franja de cifras destacadas. Cada una: (rótulo, valor, detalle) o (rótulo, valor, unidad, detalle). Un valor con la
+    unidad en marcado (<font …>unidad</font>) se separa solo."""
+    celdas = []
+    for c_ in cifras:
+        if len(c_) == 4:
+            r, v, u, d = c_
+        else:
+            r, v, d = c_
+            partes = re.split(r"<font[^>]*>", v, maxsplit=1)
+            v, u = partes[0], (re.sub(r"<[^>]+>", "", partes[1]).strip() if len(partes) > 1 else "")
+        celdas.append(CifraDegradada(re.sub(r"\*\*", "", r), re.sub(r"<[^>]+>", "", v).strip(), u, d))
     filas = [celdas[i:i + columnas] + [""] * (columnas - len(celdas[i:i + columnas])) for i in range(0, len(celdas), columnas)]
     t = Table(filas, colWidths=[ANCHO_UTIL / columnas] * columnas)
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                           ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                           ("LINEBELOW", (0, 0), (-1, -1), 0.5, _C["rule"])]))
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 14),
+                           ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+                           ("LINEBELOW", (0, 0), (-1, -1), 0.4, _C["rule"])]))
     return t
 
 
@@ -271,26 +328,85 @@ def _ejes_chilenos(ax) -> None:
 
 
 plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"],
-                     "axes.prop_cycle": plt.cycler(color=[NARANJA, NEGRO, G500, O300, G300, O400])})
+                     "axes.prop_cycle": plt.cycler(color=[NARANJA, G500, O300, G400, O200, NEGRO])})
+
+
+def _mezcla(color: str, fraccion_blanco: float) -> tuple:
+    r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return tuple(x + (1 - x) * fraccion_blanco for x in (r, g, b))
+
+
+def _acabado(ax) -> None:
+    """Acabado de las referencias web aprobadas, adaptado al papel. Solo presentación: los datos, sus puntos y la forma de
+    unirlos (recta entre observaciones) no cambian.
+    - Línea principal naranja: trazo más grueso con halo suave, área degradada hasta el piso del gráfico y punto final con halo.
+    - Barras: degradado cromático lateral (del tono claro al color de la barra).
+    - Solo cuadrícula horizontal fina; sin marco."""
+    import numpy as np
+    from matplotlib import patheffects
+    from matplotlib.colors import LinearSegmentedColormap, to_hex
+    from matplotlib.patches import Rectangle
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+    principal = None
+    for linea in ax.get_lines():
+        color = to_hex(linea.get_color()).upper()
+        if color == NARANJA and len(linea.get_xdata()) > 1 and linea.get_linestyle() in ("-", "solid"):
+            linea.set_linewidth(max(linea.get_linewidth(), 2.0))
+            linea.set_path_effects([patheffects.Stroke(linewidth=linea.get_linewidth() + 4, foreground=NARANJA, alpha=0.14), patheffects.Normal()])
+            principal = principal or linea
+    if principal is not None:
+        x = np.asarray(principal.get_xdata())
+        y = np.asarray(principal.get_ydata(), dtype=float)
+        if np.issubdtype(np.asarray(x).dtype, np.datetime64):
+            from matplotlib.dates import date2num
+            x = date2num(x)
+        x = np.asarray(x, dtype=float)
+        ok = np.isfinite(x) & np.isfinite(y)
+        if ok.sum() > 1:
+            x, y = x[ok], y[ok]
+            piso = ylim[0]
+            area = ax.fill_between(x, y, piso, color="none", linewidth=0)
+            mapa = LinearSegmentedColormap.from_list("fri_area", [(1, 1, 1, 0), (*_mezcla(NARANJA, 0), 0.20)])
+            img = ax.imshow(np.linspace(0, 1, 256).reshape(-1, 1), extent=(x.min(), x.max(), piso, max(y.max(), piso)),
+                            origin="lower", aspect="auto", cmap=mapa, zorder=principal.get_zorder() - 1)
+            img.set_clip_path(area.get_paths()[0], transform=ax.transData)
+            ax.scatter([x[-1]], [y[-1]], s=70, color=NARANJA, alpha=0.16, linewidths=0, zorder=principal.get_zorder() + 1)
+            ax.scatter([x[-1]], [y[-1]], s=14, color=NARANJA, edgecolors="white", linewidths=0.8, zorder=principal.get_zorder() + 2)
+    for parche in list(ax.patches):
+        if isinstance(parche, Rectangle) and parche.get_height() != 0 and parche.get_width() > 0 and parche.get_facecolor()[3] > 0:
+            color = to_hex(parche.get_facecolor())
+            mapa = LinearSegmentedColormap.from_list("fri_barra", [_mezcla(color, 0.45), _mezcla(color, 0)])
+            x0, y0 = parche.get_x(), parche.get_y()
+            img = ax.imshow(np.linspace(0, 1, 64).reshape(1, -1), extent=(x0, x0 + parche.get_width(), min(y0, y0 + parche.get_height()),
+                            max(y0, y0 + parche.get_height())), aspect="auto", cmap=mapa, zorder=parche.get_zorder())
+            img.set_clip_path(parche)
+            parche.set_facecolor((1, 1, 1, 0))
+    ax.set_xlim(xlim)
+    ax.set_ylim(ylim)
+    for lado in ("top", "right", "left"):
+        ax.spines[lado].set_visible(False)
+    ax.spines["bottom"].set_color(G300)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="y", color=G200, linewidth=0.6)
+    ax.grid(axis="x", visible=False)
+    leyenda = ax.get_legend()
+    if leyenda is not None:
+        leyenda.set_frame_on(False)
 
 
 def grafico(dibujar, alto_cm: float = 6.5, ancho_cm: float | None = None) -> Image:
-    """Convierte un gráfico de matplotlib en una imagen para el PDF.
+    """Convierte un gráfico de matplotlib en una imagen para el PDF, con el acabado editorial de FRI (`_acabado`).
 
     `dibujar(ax)` recibe el eje y dibuja encima. La figura se cierra siempre, porque matplotlib las acumula en memoria
     y un informe con varios gráficos generado muchas veces terminaría llenándola."""
     ancho_cm = ancho_cm if ancho_cm is not None else ANCHO_UTIL / cm
-    fig, ax = plt.subplots(figsize=(ancho_cm / 2.54, alto_cm / 2.54), dpi=200)
+    fig, ax = plt.subplots(figsize=(ancho_cm / 2.54, alto_cm / 2.54), dpi=220)
     try:
         dibujar(ax)
         _ejes_chilenos(ax)
-        ax.tick_params(labelsize=7, colors=INK)
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        for lado in ("left", "bottom"):
-            ax.spines[lado].set_color(RULE)
-        ax.grid(axis="y", color=RULE, linewidth=0.5, alpha=0.8)
+        ax.tick_params(labelsize=7, colors=MUTED)
         ax.set_axisbelow(True)
+        _acabado(ax)
         fig.tight_layout(pad=0.4)
         datos = io.BytesIO()
         fig.savefig(datos, format="png", bbox_inches="tight", facecolor="white")
@@ -305,18 +421,84 @@ def grafico(dibujar, alto_cm: float = 6.5, ancho_cm: float | None = None) -> Ima
     return Image(datos, width=ancho_pt, height=ancho_pt * alto_px / ancho_px)
 
 
+def _logo(canvas, x: float, y: float, tam: float = 24) -> None:
+    """Logotipo «FRI.»: sigla serif negra con el punto naranja."""
+    canvas.saveState()
+    canvas.setFont(SERIF_BOLD, tam)
+    canvas.setFillColor(_C["ink"])
+    canvas.drawString(x, y, "FRI")
+    ancho = canvas.stringWidth("FRI", SERIF_BOLD, tam)
+    canvas.setFillColor(_C["naranja"])
+    canvas.circle(x + ancho + tam * 0.16, y + tam * 0.09, tam * 0.1, stroke=0, fill=1)
+    canvas.restoreState()
+
+
+class Logo(Flowable):
+    """El logotipo como pieza del documento (encabezado de las publicaciones breves)."""
+
+    def __init__(self, tam: float = 20):
+        super().__init__()
+        self.tam = tam
+
+    def wrap(self, ancho, alto):
+        return ancho, self.tam * 1.25
+
+    def draw(self):
+        _logo(self.canv, 0, self.tam * 0.22, self.tam)
+
+
+def _malla(canvas, x0: float, y0: float, ancho: float, alto: float, filas: int = 16, columnas: int = 34, intensidad: float = 1.0) -> None:
+    """Ilustración geométrica (referencia de la superficie aprobada): malla de líneas naranjas translúcidas en perspectiva,
+    más intensa al frente. Es una ilustración, no un dato. Vectorial."""
+    import math
+    canvas.saveState()
+    puntos = []
+    for i in range(filas):
+        t = i / (filas - 1)                                         # 0 = fondo, 1 = frente
+        fila = []
+        for j in range(columnas):
+            u = j / (columnas - 1)
+            sesgo = (1 - t) * 0.18
+            x = x0 + ancho * (sesgo + u * (1 - 2 * sesgo))
+            cresta = math.exp(-((u - 0.58) / 0.2) ** 2) * (0.55 + 0.45 * math.sin(math.pi * t))
+            y = y0 + alto * (0.62 * (1 - t) + 0.34 * cresta + 0.05 * math.sin(2 * math.pi * (u + t)))
+            fila.append((x, y))
+        puntos.append(fila)
+    canvas.setLineWidth(0.6)
+    for i, fila in enumerate(puntos):                               # líneas a lo ancho
+        t = i / (filas - 1)
+        canvas.setStrokeColor(_C["naranja"] if t > 0.5 else colors.HexColor(O300))
+        canvas.setStrokeAlpha((0.18 + 0.62 * t) * intensidad)
+        p = canvas.beginPath()
+        p.moveTo(*fila[0])
+        for pt in fila[1:]:
+            p.lineTo(*pt)
+        canvas.drawPath(p, stroke=1, fill=0)
+    canvas.setStrokeColor(colors.HexColor(O400))
+    for j in range(0, columnas, 2):                                 # líneas en profundidad
+        canvas.setStrokeAlpha(0.28 * intensidad)
+        p = canvas.beginPath()
+        p.moveTo(*puntos[0][j])
+        for i in range(1, filas):
+            p.lineTo(*puntos[i][j])
+        canvas.drawPath(p, stroke=1, fill=0)
+    canvas.restoreState()
+
+
 def _pie_de_pagina(titulo_corto: str):
-    """Cabecera y numeración discretas: marca arriba a la derecha (desde la página 2) y pie con título, hora y página."""
+    """Cabecera y numeración discretas: logotipo pequeño y marca arriba (desde la página 2); pie con título, hora y página."""
     marca_hora = reloj.marca_de_generacion()
 
     def dibujar(canvas, doc):
         canvas.saveState()
         if doc.page > 1:
+            _logo(canvas, MARGEN, letter[1] - 1.15 * cm, 10)
             canvas.setFont("Helvetica", 7)
             canvas.setFillColor(_C["muted"])
-            canvas.drawRightString(letter[0] - MARGEN, letter[1] - 1.05 * cm, MARCA)
-            canvas.setFillColor(_C["naranja"])
-            canvas.rect(letter[0] - MARGEN - canvas.stringWidth(MARCA, "Helvetica", 7) - 9, letter[1] - 1.05 * cm, 5, 5, stroke=0, fill=1)
+            canvas.drawRightString(letter[0] - MARGEN, letter[1] - 1.12 * cm, "Financial Research Intelligence")
+            canvas.setStrokeColor(_C["rule"])
+            canvas.setLineWidth(0.4)
+            canvas.line(MARGEN, letter[1] - 1.32 * cm, letter[0] - MARGEN, letter[1] - 1.32 * cm)
         canvas.setStrokeColor(_C["rule"])
         canvas.setLineWidth(0.5)
         canvas.line(MARGEN, 1.5 * cm, letter[0] - MARGEN, 1.5 * cm)
@@ -329,76 +511,94 @@ def _pie_de_pagina(titulo_corto: str):
     return dibujar
 
 
-def _geometria(canvas, x: float, y: float, escala: float = 1.0) -> None:
-    """La geometría financiera discreta de la cabecera web (fri2/estilos.GEOMETRIA): cuadros naranjas y un trazo escalonado."""
+def _pagina_portada(canvas, doc) -> None:
+    """Portada: fondo blanco, logotipo arriba y la malla geométrica naranja en la parte inferior."""
+    _logo(canvas, MARGEN, letter[1] - 2.6 * cm, 30)
+    canvas.saveState()
+    canvas.setFont("Helvetica", 8)
+    canvas.setFillColor(_C["muted"])
+    canvas.drawString(MARGEN, letter[1] - 3.15 * cm, "Financial Research Intelligence")
+    canvas.restoreState()
+    _malla(canvas, 0, 0.6 * cm, letter[0], 9.2 * cm)
+
+
+def _pagina_contraportada(canvas, doc) -> None:
+    """Contraportada: fondo blanco, geometría abstracta naranja en la mitad superior y logotipo al pie; la firma va en el
+    contenido, debajo de la geometría (sin superponerse)."""
+    _malla(canvas, letter[0] * 0.16, letter[1] * 0.58, letter[0] * 0.84, 8.0 * cm, filas=12, columnas=26, intensidad=0.85)
     canvas.saveState()
     canvas.setFillColor(_C["o100"])
-    canvas.rect(x + 108 * escala, y + 66 * escala, 54 * escala, 54 * escala, stroke=0, fill=1)
+    canvas.rect(MARGEN, letter[1] * 0.60, 1.6 * cm, 1.6 * cm, stroke=0, fill=1)
     canvas.setFillColor(_C["naranja"])
-    canvas.rect(x + 80 * escala, y + 54 * escala, 28 * escala, 28 * escala, stroke=0, fill=1)
-    canvas.setStrokeColor(_C["navy"])
-    canvas.setLineWidth(0.8)
-    p = canvas.beginPath()
-    p.moveTo(x + 8 * escala, y + 8 * escala); p.lineTo(x + 62 * escala, y + 8 * escala)
-    p.lineTo(x + 78 * escala, y + 24 * escala); p.lineTo(x + 162 * escala, y + 24 * escala)
-    canvas.drawPath(p, stroke=1, fill=0)
-    canvas.setFillColor(_C["naranja"])
-    canvas.circle(x + 78 * escala, y + 24 * escala, 2.6 * escala, stroke=0, fill=1)
+    canvas.rect(MARGEN + 1.0 * cm, letter[1] * 0.60 + 0.6 * cm, 0.8 * cm, 0.8 * cm, stroke=0, fill=1)
     canvas.restoreState()
-
-
-def _degradado(canvas, abajo: str, arriba: str) -> None:
-    """Degradado vertical suave de página completa (contraportada). Colores claros de la paleta: nunca oscuros."""
-    canvas.saveState()
-    p = canvas.beginPath()
-    p.rect(0, 0, letter[0], letter[1])
-    canvas.clipPath(p, stroke=0, fill=0)
-    canvas.linearGradient(0, 0, 0, letter[1], (colors.HexColor(abajo), colors.HexColor(arriba)), extend=False)
-    canvas.restoreState()
+    _logo(canvas, MARGEN, 3.2 * cm, 26)
 
 
 def portada(titulo: str, subtitulo: str, lineas_de_fecha: list[str]) -> list:
-    """Encabezado editorial de la primera página (publicaciones breves, sin portada aparte)."""
-    piezas = [
-        HRFlowable(width=0.9 * cm, thickness=3, color=_C["naranja"], spaceAfter=10, hAlign="LEFT"),
-        Paragraph(md(titulo), ESTILOS["titulo"]),
-        Paragraph(md(subtitulo), ESTILOS["subtitulo"]),
-        Spacer(1, 5),
-    ]
+    """Encabezado editorial de la primera página (publicaciones breves, sin portada aparte): logotipo, título y fechas."""
+    piezas = [Logo(18), Spacer(1, 10),
+              Paragraph(md(titulo), ESTILOS["titulo"]),
+              Paragraph(md(subtitulo), ESTILOS["subtitulo"]),
+              Spacer(1, 5)]
     piezas += [Paragraph(md(l), ESTILOS["fecha"]) for l in lineas_de_fecha]
-    piezas.append(HRFlowable(width="100%", thickness=0.6, color=_C["g300"], spaceBefore=10, spaceAfter=6))
+    piezas.append(HRFlowable(width="100%", thickness=0.5, color=_C["g300"], spaceBefore=12, spaceAfter=8))
     return piezas
 
 
 def portada_editorial(titulo: str, subtitulo: str, datos: list[str]) -> list:
-    """Portada de página completa para publicaciones extensas: serif bold, geometría discreta y firma."""
-    return [Spacer(1, 6.2 * cm), HRFlowable(width=1.2 * cm, thickness=3.5, color=_C["naranja"], spaceAfter=16, hAlign="LEFT"),
+    """Portada de página completa (publicaciones extensas): composición minimalista, título grande serif, fecha y datos."""
+    return [Spacer(1, 2.4 * cm), HRFlowable(width=1.2 * cm, thickness=3, color=_C["naranja"], spaceAfter=18, hAlign="LEFT"),
             Paragraph(md(titulo), ESTILOS["portada_titulo"]), Paragraph(md(subtitulo), ESTILOS["portada_sub"])] + \
-           [Paragraph(md(d), ESTILOS["portada_dato"]) for d in datos] + \
-           [Spacer(1, 1.4 * cm), Paragraph(f"<i>{FIRMA}</i>", ParagraphStyle("firma", fontName=SERIF_ITALIC, fontSize=11.5, leading=14)),
-            Paragraph(MARCA, ESTILOS["fecha"])]
+           [Paragraph(md(d), ESTILOS["portada_dato"]) for d in datos]
+
+
+def contraportada(lineas: list[str]) -> list:
+    """Contraportada minimalista: firma y las líneas de identificación de la edición."""
+    return [Spacer(1, letter[1] * 0.47), Paragraph(f"<i>{FIRMA}</i>", ESTILOS["firma"]), Spacer(1, 6),
+            Paragraph(MARCA, ESTILOS["fecha"]), Spacer(1, 14)] + [Paragraph(md(l), ESTILOS["nota"]) for l in lineas]
+
+
+class _Indice(TableOfContents):
+    """Índice editorial: número naranja, título negro, página a la derecha, separadores finos y espacios amplios (sin puntos)."""
+
+    def wrap(self, ancho, alto):
+        entradas = self._lastEntries or [(0, "…", "", None)]
+        filas = []
+        for entrada in entradas:
+            _, texto, pagina = entrada[:3]
+            m = re.match(r"^(\d+(?:\.\d+)*)\.\s*(.*)$", texto)
+            numero, titulo = (m.group(1), m.group(2)) if m else ("", texto)
+            filas.append([Paragraph(f'<font color="{NARANJA}">{numero}</font>', ESTILOS["indice_numero"]),
+                          Paragraph(md(titulo), ESTILOS["indice_entrada"]), Paragraph(str(pagina), ESTILOS["indice_pagina"])])
+        self._table = Table(filas, colWidths=[1.3 * cm, ancho - 2.9 * cm, 1.6 * cm])
+        self._table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -1), 0.4, _C["rule"]),
+                                         ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+                                         ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+        self.width, self.height = self._table.wrapOn(self.canv, ancho, alto)
+        return self.width, self.height
 
 
 class _Documento(BaseDocTemplate):
     """Documento con plantillas de página (portada, interior, contraportada) e índice automático de capítulos."""
 
     def __init__(self, salida, titulo_corto: str, primera: str = "interior", **kw):
-        super().__init__(salida, pagesize=letter, leftMargin=MARGEN, rightMargin=MARGEN, topMargin=1.7 * cm, bottomMargin=2.1 * cm, **kw)
-        marco = Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 3.8 * cm, id="cuerpo")
+        super().__init__(salida, pagesize=letter, leftMargin=MARGEN, rightMargin=MARGEN, topMargin=1.9 * cm, bottomMargin=2.1 * cm, **kw)
+        marco = Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 4.0 * cm, id="cuerpo")
         pie = _pie_de_pagina(titulo_corto)
         plantillas = [
             PageTemplate("interior", [marco], onPage=pie),
-            PageTemplate("portada", [Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 3.8 * cm, id="portada")],
-                         onPage=lambda c, d: _geometria(c, letter[0] - MARGEN - 170, letter[1] - 6.2 * cm, 1.0)),
-            PageTemplate("contraportada", [Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 3.8 * cm, id="contra")],
-                         onPage=lambda c, d: _degradado(c, O100, BLANCO)),
+            # marco de la portada: entre el borde superior de la malla (~9,8 cm) y el logotipo (~3,6 cm del borde)
+            PageTemplate("portada", [Frame(MARGEN, 9.8 * cm, ANCHO_UTIL, letter[1] - 13.4 * cm, id="portada")], onPage=_pagina_portada),
+            PageTemplate("contraportada", [Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 4.0 * cm, id="contra")], onPage=_pagina_contraportada),
         ]
         self.addPageTemplates(sorted(plantillas, key=lambda t: t.id != primera))   # la primera página usa `primera`
 
     def afterFlowable(self, f):
-        if isinstance(f, Paragraph) and f.style.name == "seccion":
-            texto = re.sub(r"<[^>]+>", "", f.text).replace("&nbsp;", " ").replace("&amp;", "&")
-            self.notify("TOCEntry", (0, texto, self.page))
+        if isinstance(f, Paragraph) and f.style.name in ("seccion", "seccion_numerada"):
+            texto = re.sub(r"<br\s*/?>", " ", f.text)
+            texto = re.sub(r"<[^>]+>", "", texto).replace("&nbsp;", " ").replace("&amp;", "&")
+            self.notify("TOCEntry", (0, " ".join(texto.split()), self.page))
 
 
 def construir_pdf(piezas: list, titulo_corto: str, titulo_documento: str, portada: list | None = None, indice: bool = False,
@@ -406,17 +606,14 @@ def construir_pdf(piezas: list, titulo_corto: str, titulo_documento: str, portad
     """Arma el PDF y devuelve sus bytes (para st.download_button, que necesita bytes y no un archivo).
 
     Publicaciones extensas: `portada` (piezas de portada_editorial) en página propia, `indice` de capítulos con su página
-    y `contraportada` (piezas sobre un degradado suave). Las breves no los llevan: el documento empieza en el interior."""
+    y `contraportada` (piezas de contraportada()). Las breves no los llevan: el documento empieza en el interior."""
     salida = io.BytesIO()
     doc = _Documento(salida, titulo_corto, primera="portada" if portada else "interior", title=titulo_documento, author="Belén Muñoz Garvizo", subject=MARCA, creator=MARCA)
     historia: list = []
     if portada:
         historia += portada + [NextPageTemplate("interior"), PageBreak()]
     if indice:
-        toc = TableOfContents()
-        toc.levelStyles = [ParagraphStyle("toc0", fontName="Helvetica", fontSize=10.5, leading=17, textColor=_C["ink"], leftIndent=0)]
-        toc.dotsMinLevel = 0
-        historia += [Paragraph("Contenido", ESTILOS["indice_titulo"]), toc, PageBreak()]
+        historia += [Paragraph("Contenido", ESTILOS["indice_titulo"]), Spacer(1, 6), _Indice(), PageBreak()]
     historia += piezas
     if contraportada is not None:
         historia += [NextPageTemplate("contraportada"), PageBreak()] + contraportada

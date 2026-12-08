@@ -63,7 +63,7 @@ def _texto(piezas) -> str:
         if hasattr(p, "_content"):
             salida.append(_texto(p._content))
         elif hasattr(p, "text"):
-            salida.append(re.sub(r"<[^>]+>", "", p.text))
+            salida.append(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", " ", p.text)))
     return " ".join(salida)
 
 

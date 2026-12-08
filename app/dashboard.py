@@ -2665,6 +2665,7 @@ def generar_pdf_brief_premercado() -> bytes:
         leftMargin=1.8 * cm, rightMargin=1.8 * cm,
     )
     story = [
+        _ib_pdf.Logo(16), Spacer(1, 8),                      # Fase H: logotipo FRI. (identidad editorial común)
         Paragraph("Financial Market", estilo_titulo),
         Paragraph(f"As of {hoy.strftime('%d/%m/%Y')}", estilo_fecha),
         HRFlowable(width="100%", thickness=1.5, color=c_gold, spaceBefore=7, spaceAfter=4),

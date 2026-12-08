@@ -298,7 +298,7 @@ def test_la_portada_distingue_corte_ventana_y_ultimo_dato_de_cada_fuente():
     assert "pueden diferir por unos días de los que muestra el dashboard" in texto
     assert "Datos de mercado al 13-11-2026" in texto
     # El único «—» del PDF es el del pie de página (lo exige también la prueba de integración con datos reales).
-    assert texto.count("—") == paginas
+    assert texto.count("—") == texto.count("generado el") and paginas - 2 <= texto.count("generado el") <= paginas   # Fase H: sin pie en portada y contraportada
 
 
 def test_la_llamada_del_dashboard_sigue_funcionando_sin_fecha_de_corte():
