@@ -417,7 +417,7 @@ def _regulacion(piezas: list, registro: dict, limitaciones: list):
                           "Texto en FRI": "sí" if pagina else "solo referencia"})
             refs.append({"tema": nodo, "relacion": "propia" if propia else "relacionada", "doc": doc, "pagina": pag, "texto_disponible": bool(pagina), "url": f["url"]})
     _agregar(piezas, _con_nota(filas, "Documentos del paquete autorizado del Knowledge Brain. «Solo referencia»: FRI no publica su texto; se cita con su "
-                                 "ficha y enlace oficial. «Norma relacionada»: otra norma que el tema usa o con la que se compara (p. ej., el APR que entra en el patrimonio efectivo). SA-CCR es norma de EE. UU. y **no rige en Chile**. FRI no calcula requerimientos de capital completos."))
+                                 "ficha y enlace oficial. «Norma relacionada»: otra norma que el tema usa o con la que se compara (p. ej., el APR que entra en el patrimonio efectivo). SA-CCR es un estándar del Comité de Basilea; el documento citado es su implementación en EE. UU. y Chile no lo ha adoptado (la RAN 21-6 usa el equivalente de crédito). FRI no calcula requerimientos de capital completos."))
     registro["referencias"] = refs
 
 
