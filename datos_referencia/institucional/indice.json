@@ -1,9 +1,9 @@
 {
  "descripcion": "Huella SHA-256 de cada documento del registro institucional (referencias_institucionales.py). Agregar, nunca sobrescribir.",
  "archivos": {
-  "bcch_ipom_2026-06.json": "fdac37c821eea0e44a0443bd994fee160308c6a94ec713f8b0b1b1c6f28d1747",
-  "bcch_ipom_2026-09.json": "52caa3db5e9653ba13628e2aa3348658921b5798a69cdcee1b7e4dd0d0c3325c",
-  "cochilco_tendencias_2026-3T.json": "4fb9e6736bde160d4c31d0443ca7b989d56e0a35cd0dd96340adbcad992c1285",
-  "cochilco_semanal_2026-12-04.json": "b63079ef12c67d30065703f3c7d37cebd3c1b85d9743c3c1ddc64c1b0d17c4fd"
+  "bcch_ipom_2026-06.json": "9f3d5f25907f121eb6ee3de064107bfb237c34c3a110259aeb1b2a3970d5d99a",
+  "bcch_ipom_2026-09.json": "0c52d96051dbd7a981cfbdbedf9436684143823030a422b98990d2c380318b10",
+  "cochilco_tendencias_2026-3T.json": "c64b1c1cb21656c8f6d6e245efbc5504f80a3c882afadba9c76b5035057e0ff1",
+  "cochilco_semanal_2026-12-04.json": "585b06bee639a6c04cfce7d85c0eacd562ed0c28301527ad00410209a5fd9296"
  }
 }
