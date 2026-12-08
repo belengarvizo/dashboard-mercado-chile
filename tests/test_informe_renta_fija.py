@@ -27,6 +27,7 @@ import informe_base as ib
 import informe_renta_fija as inf
 import renta_fija_ui as rfui
 from catalogo_renta_fija import ETFS_RENTA_FIJA
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 load_dotenv()  # no pisa una DATABASE_URL ya presente en el entorno
 
@@ -214,13 +215,31 @@ def _paginas(pdf: bytes) -> int:
         return doc.page_count
 
 
+def _textos_por_pagina(pdf: bytes) -> list[str]:
+    pymupdf = pytest.importorskip("pymupdf", reason="pymupdf no está instalado: no se puede leer el PDF")
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        return [" ".join(p.get_text().split()) for p in doc]
+
+
+PIE = "Renta fija — generado el"
+
+
 def test_el_informe_se_genera_con_datos_reales_en_los_tres_periodos(datos_reales):
+    """Diseño editorial de la fase H: portada (sin pie), índice «Contenido», páginas de contenido y contraportada (sin pie).
+    El límite original de 3 a 9 páginas se mantiene para el CONTENIDO; portada, índice y contraportada se verifican aparte."""
     macro, precios = datos_reales
     for periodo in inf.PERIODOS:
         pdf = inf.generar(macro, precios, periodo)
         assert pdf.startswith(b"%PDF"), periodo
         assert len(pdf) > 50_000, periodo  # trae los tres gráficos
-        assert 3 <= _paginas(pdf) <= 9, (periodo, _paginas(pdf))
+        paginas = _textos_por_pagina(pdf)
+        portada, indice, contraportada = paginas[0], paginas[1], paginas[-1]
+        assert "Renta fija: qué pasó y por qué" in portada and PIE not in portada, (periodo, "portada")
+        assert "Contenido" in indice and PIE in indice, (periodo, "índice")
+        assert "no constituye asesoría de inversión" in contraportada and PIE not in contraportada, (periodo, "contraportada")
+        contenido = paginas[2:-1]
+        assert 3 <= len(contenido) <= 9, (periodo, len(paginas))
+        assert all(len(t) > 500 for t in contenido), (periodo, "página de contenido casi vacía", [len(t) for t in contenido])
 
 
 def test_los_numeros_impresos_son_los_calculados(datos_reales):
@@ -245,9 +264,16 @@ def test_el_informe_no_deja_huecos_donde_deberia_haber_cifras(datos_reales):
     texto = _texto(inf.generar(macro, precios, "Último año"))
     assert not re.search(r"\b[Nn]a[Nn]\b", texto), "quedó un «nan» impreso"
     assert "None" not in texto
-    # el único «—» permitido es el del pie de página («Renta fija — generado el …»)
-    guiones = [t for t in texto.split("Renta fija — generado") if False]  # el pie se repite por página
-    assert texto.count("—") == _paginas(inf.generar(macro, precios, "Último año")), guiones
+    # En este PDF el «—» SOLO va en el pie de página («Renta fija — generado el …»): un «—» en otra parte sería una cifra
+    # faltante. Se comprueba página por página: cada página interior lleva exactamente un pie con su número, la portada y la
+    # contraportada no llevan pie (diseño de la fase H), y no queda ningún «—» fuera del pie.
+    paginas = _textos_por_pagina(inf.generar(macro, precios, "Último año"))
+    for n, t in enumerate(paginas, start=1):
+        esperado = 0 if n in (1, len(paginas)) else 1
+        assert t.count(PIE) == esperado, (n, "pie")
+        assert esperado == 0 or f"Página {n}" in t, (n, "número de página en el pie")
+        fuera_del_pie = t.replace(PIE, "").count("—")
+        assert fuera_del_pie == 0, (n, [t[max(0, i - 40):i + 20] for i in range(len(t)) if t[i] == "—" and not t.startswith(PIE, i - 11)])
 
 
 def test_el_informe_declara_sus_limites_y_no_se_presenta_como_asesoria(datos_reales):
@@ -287,13 +313,13 @@ def test_la_sensibilidad_es_simetrica_y_proporcional_a_la_duracion(datos_reales)
     etfs = inf.calcular(macro, precios, 365, "Último año")["etfs"]
     tabla = inf._tabla_sensibilidad(etfs).set_index("ETF")
     for ticker in tabla.index:
-        sube = float(tabla.loc[ticker, "+1,0 pp"].rstrip("%"))
-        baja = float(tabla.loc[ticker, "-1,0 pp"].rstrip("%"))
-        media = float(tabla.loc[ticker, "+0,5 pp"].rstrip("%"))
+        sube = leer(tabla.loc[ticker, "+1,0 pp"])
+        baja = leer(tabla.loc[ticker, "-1,0 pp"])
+        media = leer(tabla.loc[ticker, "+0,5 pp"])
         assert sube == pytest.approx(-baja, abs=0.05), ticker
         assert sube == pytest.approx(2 * media, abs=0.16), ticker  # las cifras del cuadro van redondeadas a un decimal
         # cota exacta del redondeo: el cambio va a 1 decimal (±0.05) y la sensibilidad a 2 (±0.005)
-        assert sube == pytest.approx(-float(tabla.loc[ticker, "Sensibilidad empírica (años)"]), abs=0.055 + 1e-9), ticker
+        assert sube == pytest.approx(-leer(tabla.loc[ticker, "Sensibilidad empírica (años)"]), abs=0.055 + 1e-9), ticker
 
 
 def test_sin_datos_el_informe_lo_dice_en_vez_de_mostrar_cifras_de_ejemplo():

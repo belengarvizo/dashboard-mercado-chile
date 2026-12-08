@@ -23,6 +23,7 @@ from dotenv import load_dotenv
 from streamlit.testing.v1 import AppTest
 
 import renta_fija_ui as ui
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 load_dotenv()  # no pisa una DATABASE_URL ya presente en el entorno
 
@@ -55,9 +56,11 @@ def _metrica(at: AppTest, etiqueta: str):
 
 
 def _numero(texto: str) -> float:
-    """«1,234.56%» → 1234.56 (mismo formato que las tablas de acciones: coma de miles, punto decimal)."""
-    limpio = texto.replace("%", "").replace("pp", "").replace("años", "").replace("+", "").strip()
-    return float(limpio.replace(",", ""))
+    """Cifra mostrada con el formato chileno de la fase H («1.234,56 %», «-0,82 pp», «+3,4») → 1234.56. Usa la regla única
+    del proyecto (formato_numerico.leer): coma decimal, punto de miles, signo «+», «-» o «−»; ignora unidades. Una cifra
+    con punto decimal (formato antiguo) se leería como miles y haría fallar los rangos: así se detectan formatos mezclados."""
+    from formato_numerico import leer
+    return leer(texto)
 
 
 def _tabla(at: AppTest, columna: str) -> pd.DataFrame:
@@ -171,7 +174,7 @@ def test_los_numeros_de_la_tabla_son_coherentes_con_el_riesgo_de_cada_instrument
     encabezados = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th[^>]*>(.*?)</th>", html)]
     col = {nombre: i for i, nombre in enumerate(encabezados)}
     # I-4a: TIP no se estima contra la tasa nominal; su tooltip lo declara (n. e.) en vez de mostrar una cifra
-    duracion = {t: float(re.search(r"Sensibilidad empírica = ([\d.]+) años", _fila_de_etf(html, t)).group(1))
+    duracion = {t: _numero(re.search(r"Sensibilidad empírica = ([\d.,]+) años", _fila_de_etf(html, t)).group(1))
                 for t in ui.ETFS_RENTA_FIJA if ui.usa_tasa_nominal(t)}
     for t in ui.ETFS_RENTA_FIJA:
         if not ui.usa_tasa_nominal(t):
@@ -222,7 +225,7 @@ def test_el_grafico_de_etfs_acepta_cambiar_la_seleccion_y_el_periodo():
 def test_la_valorizacion_usa_la_curva_real_y_un_bono_a_la_par_vale_100():
     at = _abrir(ui.PASOS[1])
     t = _tabla(at, "1 peso de ese plazo vale hoy")
-    factores = [float(v) for v in t["1 peso de ese plazo vale hoy"]]
+    factores = [_numero(v) for v in t["1 peso de ese plazo vale hoy"]]
     assert all(0 < f < 1 for f in factores) and factores == sorted(factores, reverse=True)  # el futuro vale cada vez menos
     compras = _tabla(at, "Retorno ETF")
     assert set(compras["ETF"]) <= {"SHY", "IEI", "IEF", "TLT"}
@@ -269,7 +272,7 @@ def test_el_banco_central_muestra_las_cuatro_tasas_el_diferencial_y_la_curva_chi
 
     curva = _tabla(at, "Tasa (%)")
     assert list(curva["Bono"]) == ["BCP (pesos)"] * 3 + ["BCU (UF, tasa real)"] * 3
-    assert all(0 < float(v) < 30 for v in curva["Tasa (%)"] if v != "—")
+    assert all(0 < _numero(v) < 30 for v in curva["Tasa (%)"] if v != "—")
     # el diferencial BCP − BCU de cada plazo es una tasa nominal menos una real: en pp y de un orden razonable (I-6b-1)
     for plazo in ("Diferencial BCP − BCU a 5 años", "Diferencial BCP − BCU a 10 años"):
         valor = _metrica(at, plazo).value

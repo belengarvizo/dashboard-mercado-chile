@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from streamlit.testing.v1 import AppTest
 
 import commodities_ui as ui
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 load_dotenv()
 
@@ -47,8 +48,11 @@ def _ir_a(at: AppTest, paso: str) -> AppTest:
 
 
 def _numero(texto: str) -> float:
-    limpio = texto.replace("%", "").replace("+", "").strip()
-    return float(limpio.replace(",", ""))
+    """Cifra mostrada con el formato chileno de la fase H («1.234,56 %», «-0,82 pp», «+3,4») → 1234.56. Usa la regla única
+    del proyecto (formato_numerico.leer): coma decimal, punto de miles, signo «+», «-» o «−»; ignora unidades. Una cifra
+    con punto decimal (formato antiguo) se leería como miles y haría fallar los rangos: así se detectan formatos mezclados."""
+    from formato_numerico import leer
+    return leer(texto)
 
 
 def _html(at: AppTest) -> str:

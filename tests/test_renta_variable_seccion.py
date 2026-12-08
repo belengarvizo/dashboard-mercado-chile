@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from streamlit.testing.v1 import AppTest
 
 import renta_variable_ui as ui
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 load_dotenv()  # no pisa una DATABASE_URL ya presente en el entorno
 
@@ -47,9 +48,11 @@ def _ir_a(at: AppTest, paso: str) -> AppTest:
 
 
 def _numero(texto: str) -> float:
-    """«1,234.56%» → 1234.56 (mismo formato que las tablas de acciones: coma de miles, punto decimal)."""
-    limpio = texto.replace("%", "").replace("pp", "").replace("+", "").strip()
-    return float(limpio.replace(",", ""))
+    """Cifra mostrada con el formato chileno de la fase H («1.234,56 %», «-0,82 pp», «+3,4») → 1234.56. Usa la regla única
+    del proyecto (formato_numerico.leer): coma decimal, punto de miles, signo «+», «-» o «−»; ignora unidades. Una cifra
+    con punto decimal (formato antiguo) se leería como miles y haría fallar los rangos: así se detectan formatos mezclados."""
+    from formato_numerico import leer
+    return leer(texto)
 
 
 def _tabla(at: AppTest, columna: str) -> pd.DataFrame:
@@ -183,7 +186,7 @@ def test_el_paso_de_sectores_nombra_el_mejor_y_el_peor_con_numeros_de_la_tabla()
     frases = [m.value for m in at.markdown if m.value.startswith("En el último")]
     assert len(frases) == 2
     for frase in frases:
-        assert re.search(r"el mejor fue \*\*[A-Z]+\*\* \([+-]\d+\.\d%\) y el peor \*\*[A-Z]+\*\* \([+-]\d+\.\d%\)", frase), frase
+        assert re.search(r"el mejor fue \*\*[A-Z]+\*\* \([+\-−]\d+,\d ?%\) y el peor \*\*[A-Z]+\*\* \([+\-−]\d+,\d ?%\)", frase), frase
     # el mejor y el peor del último año son realmente el máximo y el mínimo de la columna 1A % de los sectores
     html = _html(at)
     retornos = {t: _numero(_celdas(html, t)["1A %"]) for t in ui.SECTORES_EEUU}
@@ -196,7 +199,7 @@ def test_el_paso_de_paises_incluye_a_chile_y_dice_que_los_retornos_estan_en_dola
     html = _html(at)
     assert "Chile (ECH)" in html and "en dólares" in html
     chile = _celdas(html, "ECH")
-    assert f"beta {_numero(chile['Beta']):.2f}" in html
+    assert f"beta {fmt_cl(_numero(chile['Beta']), '.2f')}" in html
 
 
 def test_el_grafico_de_comparacion_acepta_cambiar_la_seleccion_y_el_periodo():
@@ -214,8 +217,8 @@ def test_el_riesgo_y_la_diversificacion_dibujan_el_grafico_y_dicen_la_pareja_men
     assert len(at.get("plotly_chart")) == 2  # dispersión riesgo-retorno y mapa de correlaciones
     frases = [m.value for m in at.markdown if "la pareja que menos se parece" in m.value]
     assert len(frases) == 1
-    asi = re.search(r"es \*\*([A-Z]+)\*\* y \*\*([A-Z]+)\*\*: correlación (-?\d\.\d\d)", frases[0])
-    assert asi and -1 <= float(asi.group(3)) <= 1 and asi.group(1) != asi.group(2)
+    asi = re.search(r"es \*\*([A-Z]+)\*\* y \*\*([A-Z]+)\*\*: correlación ([\-−]?\d,\d\d)", frases[0])
+    assert asi and -1 <= _numero(asi.group(3)) <= 1 and asi.group(1) != asi.group(2)
 
 
 def test_las_correlaciones_se_pueden_cambiar_y_con_menos_de_dos_etfs_avisan():
@@ -236,7 +239,7 @@ def test_la_replica_del_indice_compara_spy_y_dia_con_sus_indices_reales():
     assert list(t.index) == ["SPY", "DIA"]
     for etf, fila in t.iterrows():
         # un ETF indexado se mueve casi igual que su índice día a día…
-        assert float(fila["Correlación diaria"]) > 0.99, etf
+        assert _numero(fila["Correlación diaria"]) > 0.99, etf
         assert _numero(fila["Error de seguimiento"]) < 3, etf
         # …y la diferencia es una resta de dos columnas mostradas
         assert _numero(fila["Diferencia (pp)"]) == pytest.approx(_numero(fila["Retorno ETF"]) - _numero(fila["Retorno índice"]), abs=0.011), etf

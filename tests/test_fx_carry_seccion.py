@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from streamlit.testing.v1 import AppTest
 
 import fx_carry_ui as ui
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 load_dotenv()  # no pisa una DATABASE_URL ya presente en el entorno
 
@@ -46,9 +47,11 @@ def _ir_a(at: AppTest, paso: str) -> AppTest:
 
 
 def _numero(texto: str) -> float:
-    """«1,234.56%» → 1234.56 (mismo formato que las tablas de acciones: coma de miles, punto decimal)."""
-    limpio = texto.replace("%", "").replace("pp", "").replace("+", "").strip()
-    return float(limpio.replace(",", ""))
+    """Cifra mostrada con el formato chileno de la fase H («1.234,56 %», «-0,82 pp», «+3,4») → 1234.56. Usa la regla única
+    del proyecto (formato_numerico.leer): coma decimal, punto de miles, signo «+», «-» o «−»; ignora unidades. Una cifra
+    con punto decimal (formato antiguo) se leería como miles y haría fallar los rangos: así se detectan formatos mezclados."""
+    from formato_numerico import leer
+    return leer(texto)
 
 
 def _html(at: AppTest) -> str:
@@ -206,7 +209,7 @@ def test_el_carry_trae_las_seis_monedas_con_su_tooltip_y_avisa_cuales_no_tienen_
 
 def test_el_total_es_spot_mas_carry_y_el_diferencial_es_la_tasa_local_menos_la_de_eeuu():
     at = _abrir(ui.PASOS[1])
-    fed = float(re.search(r"tasa efectiva de fondos federales \((\d+\.\d+)%", " ".join(c.value for c in at.caption)).group(1))
+    fed = _numero(re.search(r"tasa efectiva de fondos federales \((\d+,\d+) ?%", " ".join(c.value for c in at.caption)).group(1))
     for codigo, c in _tabla_del_carry(at).items():
         assert _numero(c["Total 1A %"]) == pytest.approx(_numero(c["Spot 1A %"]) + _numero(c["Carry 1A %"]), abs=0.015), codigo
         # el diferencial es el del último tramo (tasa vigente el día anterior), así que puede diferir un poco si una tasa cambió ayer
@@ -264,8 +267,8 @@ def test_la_frase_del_peor_mes_de_la_cartera_coincide_con_la_tabla():
     at = _abrir(ui.PASOS[2])
     cartera = _celdas(_html(at), ui.ROTULO_CARTERA)
     frase = next(m.value for m in at.markdown if m.value.startswith("El peor mes de la **cartera**"))
-    peor = float(re.search(r"fue \*\*([+-]\d+\.\d)%\*\*", frase).group(1))
-    caida = float(re.search(r"fue de \*\*(\d+\.\d)%\*\*", frase).group(1))
+    peor = _numero(re.search(r"fue \*\*([+\-−]\d+,\d) ?%\*\*", frase).group(1))
+    caida = _numero(re.search(r"fue de \*\*(\d+,\d) ?%\*\*", frase).group(1))
     assert peor == pytest.approx(_numero(cartera["Peor mes %"]), abs=0.06)
     assert caida == pytest.approx(abs(_numero(cartera["Caída máx. %"])), abs=0.06)
     assert re.search(r"terminadas el \d{2}-\d{2}-\d{4}", frase)
@@ -307,7 +310,7 @@ def test_la_frase_de_la_correlacion_describe_su_fuerza_y_sentido_segun_el_numero
     at = _abrir(ui.PASOS[3])
     correlacion = _numero(_metrica(at, "Correlación dólar-cobre, último año").value)
     frase = next(c.value for c in at.caption if c.value.startswith("La correlación del último año es"))
-    mostrado = float(re.search(r"es \*\*(-?\d\.\d\d)\*\*", frase).group(1))
+    mostrado = _numero(re.search(r"es \*\*([\-−]?\d,\d\d)\*\*", frase).group(1))
     assert mostrado == pytest.approx(correlacion, abs=0.006)
     fuerza = "débil" if abs(mostrado) < 0.2 else "moderada" if abs(mostrado) < 0.5 else "fuerte"
     assert f"una relación **{fuerza}**" in frase
@@ -317,11 +320,11 @@ def test_la_frase_de_la_correlacion_describe_su_fuerza_y_sentido_segun_el_numero
 def test_el_diferencial_de_tasas_de_chile_es_la_tpm_menos_la_fed_y_la_comprobacion_de_datos_se_muestra():
     at = _abrir(ui.PASOS[3])
     frase = next(c.value for c in at.caption if c.value.startswith("Hoy la TPM de Chile"))
-    tpm, dif, fed = (float(x) for x in re.search(r"TPM de Chile \((\d+\.\d+)%\) está (\d+\.\d+) puntos .* fondos federales \((\d+\.\d+)%\)", frase).groups())
+    tpm, dif, fed = (_numero(x) for x in re.search(r"TPM de Chile \((\d+,\d+) ?%\) está (\d+,\d+) puntos .* fondos federales \((\d+,\d+) ?%\)", frase).groups())
     assert abs(abs(tpm - fed) - dif) < 0.011
     assert ("sobre" in frase) == (tpm >= fed)
     comprobacion = next(c.value for c in at.caption if c.value.startswith("Comprobación de datos"))
-    assert re.search(r"difieren [+-]\d+\.\d\d%", comprobacion) and "convención de fecha" in comprobacion
+    assert re.search(r"difieren [+\-−]\d+,\d\d ?%", comprobacion) and "convención de fecha" in comprobacion
 
 
 def test_chile_acepta_cambiar_el_periodo():

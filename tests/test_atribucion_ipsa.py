@@ -20,6 +20,7 @@ from streamlit.testing.v1 import AppTest
 
 from market_data import calcular_atribucion_ipsa, validar_atribucion_out_of_sample
 from models import get_engine
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 DASHBOARD_PATH = os.path.join(os.path.dirname(__file__), "..", "app", "dashboard.py")
 
@@ -89,14 +90,14 @@ def test_atribucion_ipsa_en_la_app_coincide_con_calculo_independiente():
     })
 
     assert "Retorno real de ECH" in metricas
-    assert metricas["Retorno real de ECH"] == f"{fila_esperada['retorno_ech']:+.2%}"
-    assert metricas["Retorno predicho (3 factores)"] == f"{fila_esperada['retorno_predicho']:+.2%}"
-    assert metricas["Residual"] == f"{fila_esperada['residual']:+.2%}"
+    assert metricas["Retorno real de ECH"] == fmt_cl(fila_esperada['retorno_ech'], '+.2%')
+    assert metricas["Retorno predicho (3 factores)"] == fmt_cl(fila_esperada['retorno_predicho'], '+.2%')
+    assert metricas["Residual"] == fmt_cl(fila_esperada['residual'], '+.2%')
 
-    assert metricas["R² (out-of-sample)"] == f"{validacion_esperada['r2_oos']:.3f}"
-    assert metricas["Correlación predicho vs. real"] == f"{validacion_esperada['correlacion_oos']:.3f}"
-    assert metricas["Días in-sample"] == f"{validacion_esperada['n_in_sample']:,}"
-    assert metricas["Días out-of-sample"] == f"{validacion_esperada['n_out_of_sample']:,}"
+    assert metricas["R² (out-of-sample)"] == fmt_cl(validacion_esperada['r2_oos'], '.3f')
+    assert metricas["Correlación predicho vs. real"] == fmt_cl(validacion_esperada['correlacion_oos'], '.3f')
+    assert metricas["Días in-sample"] == fmt_cl(validacion_esperada['n_in_sample'], ',')
+    assert metricas["Días out-of-sample"] == fmt_cl(validacion_esperada['n_out_of_sample'], ',')
 
     # El grafico de barras apiladas y el de historial del residual deben
     # existir (st.plotly_chart) dentro de la pestaña.

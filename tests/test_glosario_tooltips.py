@@ -31,6 +31,7 @@ from streamlit.testing.v1 import AppTest
 from constants import TICKERS_IPSA, TICKERS_DOW_JONES
 from glosario import NOMBRE_COMPLETO_POR_TICKER
 from tests._html_table_utils import parsear_tabla_heatmap, tooltip_html_de_ticker
+from formato_numerico import fmt_cl, leer  # noqa: E402  (fase H: formato chileno, regla única del proyecto)
 
 
 def _texto_plano(contenido_html: str) -> str:
@@ -109,14 +110,14 @@ def test_heatmap_ipsa_completo_con_tooltips_y_atribucion():
     for ticker in ["LTM", "SQM-B", "CHILE", "FALABELLA", "COPEC"]:
         fila = df_ipsa.loc[ticker]
         contenido = tooltip_html_de_ticker(html_ipsa, ticker)
-        sharpe_valor = float(fila["Sharpe"])
-        treynor_valor = float(fila["Treynor (%)"].rstrip("%"))
-        assert f"Sharpe = {sharpe_valor:.2f}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
-        assert f"Treynor = {treynor_valor:+.2f}%" in contenido, f"{ticker}: Treynor del tooltip no coincide con la fila"
+        sharpe_valor = leer(fila["Sharpe"])
+        treynor_valor = leer(fila["Treynor (%)"])
+        assert f"Sharpe = {fmt_cl(sharpe_valor, '.2f')}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
+        assert f"Treynor = {fmt_cl(treynor_valor, '+.2f')}%" in contenido, f"{ticker}: Treynor del tooltip no coincide con la fila"
         if fila["Beta MCO"] != "—":                               # H3-B: β, Ke y α de la regresión, o «No disponible»
-            assert f"Beta MCO = {float(fila['Beta MCO']):.2f}" in contenido, f"{ticker}: Beta del tooltip no coincide"
-            assert f"Ke CAPM = {float(fila['Ke CAPM (%)'].rstrip('%')):.2f}%" in contenido, f"{ticker}: Ke no coincide"
-            assert f"Alfa de Jensen = {float(fila['Alfa Jensen (%, anual)'].rstrip('%')):+.2f}%" in contenido, f"{ticker}: alfa no coincide"
+            assert f"Beta MCO = {fmt_cl(leer(fila['Beta MCO']), '.2f')}" in contenido, f"{ticker}: Beta del tooltip no coincide"
+            assert f"Ke CAPM = {fmt_cl(leer(fila['Ke CAPM (%)']), '.2f')}%" in contenido, f"{ticker}: Ke no coincide"
+            assert f"Alfa de Jensen = {fmt_cl(leer(fila['Alfa Jensen (%, anual)']), '+.2f')}%" in contenido, f"{ticker}: alfa no coincide"
         else:
             assert "Beta no disponible" in contenido
 
@@ -159,11 +160,11 @@ def test_heatmap_dow_jones_completo_con_tooltips_sin_atribucion():
     for ticker in ["AAPL", "JPM", "WMT"]:
         fila = df_dow.loc[ticker]
         contenido = tooltip_html_de_ticker(html_dow, ticker)
-        assert f"Sharpe = {float(fila['Sharpe']):.2f}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
+        assert f"Sharpe = {fmt_cl(leer(fila['Sharpe']), '.2f')}" in contenido, f"{ticker}: Sharpe del tooltip no coincide con la fila"
         if fila["Beta MCO"] != "—":
-            assert f"Beta MCO = {float(fila['Beta MCO']):.2f}" in contenido, f"{ticker}: Beta del tooltip no coincide"
-            assert f"Ke CAPM USD = {float(fila['Ke CAPM USD (%)'].rstrip('%')):.2f}%" in contenido, f"{ticker}: Ke no coincide"
-            assert f"Alfa de Jensen = {float(fila['Alfa Jensen (%, anual)'].rstrip('%')):+.2f}%" in contenido, f"{ticker}: alfa no coincide"
+            assert f"Beta MCO = {fmt_cl(leer(fila['Beta MCO']), '.2f')}" in contenido, f"{ticker}: Beta del tooltip no coincide"
+            assert f"Ke CAPM USD = {fmt_cl(leer(fila['Ke CAPM USD (%)']), '.2f')}%" in contenido, f"{ticker}: Ke no coincide"
+            assert f"Alfa de Jensen = {fmt_cl(leer(fila['Alfa Jensen (%, anual)']), '+.2f')}%" in contenido, f"{ticker}: alfa no coincide"
 
 
 def test_tooltips_no_mencionan_lo_explicitamente_excluido():
