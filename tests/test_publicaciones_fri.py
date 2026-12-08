@@ -228,3 +228,30 @@ def test_perspectivas_descarta_afirmaciones_prohibidas_y_avisa_repeticiones():
     caps = {"internacional": [{"tesis": "x", "texto": "EFFR en 3,89 % en 12 meses"}],
             "nacional": [{"tesis": "y", "texto": "frente a la EFFR de 3,89 % y 12 meses"}]}
     assert ip.cifras_repetidas(caps) == {3.89: ["internacional", "nacional"]}
+
+
+def test_revision_determinista_tema_sensibles_y_agrupacion():
+    t = db.numerar([{"fuente": "WSJ", "titulo": "Famous investor dies at 96", "link": "https://news.google.com/x", "fecha_publicacion": datetime(2026, 12, 8),
+                     "resumen": None, "solo_titular": True},
+                    {"fuente": "Cooperativa", "titulo": "IPC aumentó 0,6% en noviembre", "link": "https://a", "fecha_publicacion": datetime(2026, 12, 7),
+                     "resumen": None, "solo_titular": True},
+                    {"fuente": "INE", "titulo": "IPC de noviembre presentó una variación mensual de 0,6%", "link": "https://b",
+                     "fecha_publicacion": datetime(2026, 12, 7), "resumen": None, "solo_titular": True}])
+    validas, _ = db.validar_es({"noticias": [
+        {"seccion": "mercados", "ids": [1], "titular": "Fallece reconocido inversionista", "noticia": "x", "analisis": "y"},
+        {"seccion": "chile", "ids": [2, 3], "titular": "El IPC sube 0,6% en noviembre", "noticia": "x", "analisis": "y"}]}, t, "")
+    revisadas, descartes = db.revisar(validas, t)
+    assert [n.seccion for n in revisadas] == ["economia"] and "afirmación sensible" in descartes[0]["motivo"]
+    assert any("Agrupación" in nota for nota in revisadas[0].notas)
+    assert db.tipo_enlace("https://news.google.com/rss/x") != db.tipo_enlace("https://www.df.cl/x")
+    doc = db.documento(revisadas, "2026-12-08", descartes, [], "prueba", "2026-12-08T13:54-03:00", "2026-12-08T12:00-03:00")
+    assert doc["edicion"] == "posterior a la apertura bursátil"
+    assert db.documento([], "2026-12-08", [], [], "p", "2026-12-08T08:10-03:00")["edicion"] == "preapertura"
+
+
+def test_perspectivas_sin_etiquetas_literales_y_con_conexion_baa():
+    import pandas as pd
+
+    import informe_perspectivas as ip
+    p = ip._parrafos_pdf([{"tesis": "Tesis", "texto": "Texto con <signos>", "naturaleza": ["Observado"], "evidencia": ["E1"]}])[0]
+    assert "&lt;signos&gt;" in p.text and '<font size="7"' in p.text and "&lt;font" not in p.text

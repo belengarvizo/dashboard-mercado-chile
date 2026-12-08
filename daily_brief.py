@@ -87,6 +87,8 @@ class Noticia:
     fuentes: list[dict]           # [{medio, fecha (ISO), enlace, titulo_original}]
     en: dict | None = None        # {titular, noticia, analisis} validado
     nota_en: str = ""
+    notas: list | None = None     # advertencias de verificación (agrupación no verificada, etc.)
+    en_candidato: dict | None = None   # traducción rechazada por el control de cifras (solo auditoría; no se publica)
 
 
 # ---------------------------------------------------------------------------- prompts
@@ -237,6 +239,7 @@ def validar_en(datos: dict, noticias: list[Noticia]) -> list[str]:
         en = sorted(magnitudes(f"{it['titular']} {it['noticia']} {it['analisis']}", "en"))
         if es != en:
             n.nota_en = "English version withheld: its figures did not match the Spanish text."
+            n.en_candidato = {c: it[c] for c in ("titular", "noticia", "analisis")}
             obs.append(f"#{i}: cifras distintas ES {es} / EN {en}")
             continue
         n.en = {c: it[c].strip() for c in ("titular", "noticia", "analisis")}
@@ -302,9 +305,57 @@ def pd_ts(valor) -> float:
     return pd.Timestamp(valor).timestamp()
 
 
+# ---------------------------------------------------------------------------- revisión determinista (08-12-2026)
+_TEMA_ECONOMIA = re.compile(r"(?i)\b(ipc|inflaci[oó]n|imacec|pib|desempleo|desocupaci[oó]n|empleo|laboral(?:es)?|avisos de trabajo|remuneraciones|salarios|exportaciones|importaciones|"
+                            r"d[eé]ficit comercial|cpi|inflation|gdp|payrolls|jobs report)\b")
+_TEMA_LEGISLATIVO = re.compile(r"(?i)\b(proyecto de ley|congreso|senado|c[aá]mara de diputados|indicaciones|tramitaci[oó]n|cfa)\b")
+_SENSIBLE = re.compile(r"(?i)\b(muere|muri[oó]|fallec\w*|dies|died|death|renuncia\w*|resign\w*|quiebra|bankrupt\w*|arrest\w*|"
+                       r"detenid\w*|ataque|attack\w*|impeach\w*|acusaci[oó]n constitucional|default)\b")
+
+
+def revisar(noticias: list[Noticia], titulares: list[dict]) -> tuple[list[Noticia], list[dict]]:
+    """Reglas que no dependen de cifras:
+    - TEMA: una noticia de indicadores económicos (IPC, Imacec, empleo, comercio exterior…) va en «economía», salvo que sea
+      sobre su tramitación legislativa.
+    - SENSIBLES (muertes, renuncias, quiebras, detenciones, ataques, impagos): con solo titulares, exigen al menos DOS medios
+      distintos; si no, se descartan (quedan en el registro).
+    - AGRUPACIÓN: si una noticia reúne varios titulares sin descripción, se advierte que la identidad del hecho se infirió de
+      los titulares (p. ej., «MK4» y «proyecto de la casa propia»)."""
+    por_n = {t["n"]: t for t in titulares}
+    salida, descartes = [], []
+    for n in noticias:
+        texto_fuentes = " ".join(por_n[i]["titulo"] for i in n.ids if i in por_n)
+        redaccion = f"{n.titular} {n.noticia}"
+        n.notas = list(n.notas or [])
+        if n.seccion == "chile" and _TEMA_ECONOMIA.search(redaccion) and not _TEMA_LEGISLATIVO.search(redaccion):
+            n.seccion = "economia"
+        medios = {f["medio"] for f in n.fuentes}
+        if _SENSIBLE.search(redaccion + " " + texto_fuentes) and n.solo_titular and len(medios) < 2:
+            descartes.append({"motivo": f"afirmación sensible con un solo medio y solo titular ({', '.join(sorted(medios))})",
+                              "noticia": {"titular": n.titular, "noticia": n.noticia, "ids": n.ids}})
+            continue
+        if len(n.ids) > 1 and n.solo_titular:
+            n.notas.append("Agrupación de titulares de distintos medios: la identidad del hecho se infirió de los titulares, sin el "
+                           "texto de las notas.")
+        salida.append(n)
+    return salida, descartes
+
+
+def tipo_enlace(url: str) -> str:
+    return "vía Google Noticias (redirección)" if "news.google.com" in (url or "") else "enlace directo"
+
+
 # ---------------------------------------------------------------------------- empaquetado
-def documento(noticias: list[Noticia], fecha: str, descartes: list[str], obs_en: list[str], modelo: str) -> dict:
-    return {"marca": MARCA, "fecha": fecha, "modelo": modelo,
+def documento(noticias: list[Noticia], fecha: str, descartes: list, obs_en: list[str], modelo: str,
+              generado_en: str | None = None, corte_noticias: str | None = None) -> dict:
+    """`generado_en` y `corte_noticias` (hora de Santiago, ISO): el PDF distingue la hora de generación, el corte de las noticias
+    y si la edición es efectivamente preapertura (generada antes de las 09:30)."""
+    edicion = None
+    if generado_en:
+        hh = generado_en[11:16]
+        edicion = "preapertura" if hh and hh < "09:30" else "posterior a la apertura bursátil"
+    return {"marca": MARCA, "fecha": fecha, "modelo": modelo, "generado_en": generado_en, "corte_noticias": corte_noticias,
+            "edicion": edicion,
             "noticias": [n.__dict__ for n in noticias], "descartes": descartes, "observaciones_traduccion": obs_en}
 
 
@@ -373,25 +424,33 @@ def piezas_pdf(doc: dict, agregar_titulo_seccion, estilo_titular, estilo_texto, 
         if not items:
             continue
         es, en = nombres[clave]
+        antes = len(piezas)
         agregar_titulo_seccion(piezas, f"{es} · {en}")
-        for n in items:
-            bloque_es = [Paragraph(_esc(n["titular"]), estilo_titular), Paragraph(_esc(n["noticia"]), estilo_texto),
-                         Paragraph(f"<b>Análisis.</b> {_esc(n['analisis'])}", estilo_texto)]
+        encabezado = [f for f in piezas[antes:] if isinstance(f, (Paragraph, HRFlowable))]   # título y regla (no el salto)
+        del piezas[antes + len(piezas[antes:]) - len(encabezado):]
+        for k, n in enumerate(items):
+            bloque = [Paragraph(_esc(n["titular"]), estilo_titular), Paragraph(_esc(n["noticia"]), estilo_texto),
+                      Paragraph(f"<b>Análisis.</b> {_esc(n['analisis'])}", estilo_texto)]
             if n["solo_titular"]:
-                bloque_es.append(Paragraph(AVISO_SOLO_TITULAR, estilo_nota))
-            piezas.append(KeepTogether(bloque_es))
+                bloque.append(Paragraph(AVISO_SOLO_TITULAR, estilo_nota))
+            for nota in n.get("notas") or []:
+                bloque.append(Paragraph(_esc(nota), estilo_nota))
             if n.get("en"):
-                bloque_en = [Paragraph(_esc(n["en"]["titular"]), estilo_en_tit), Paragraph(_esc(n["en"]["noticia"]), estilo_en),
-                             Paragraph(f"<b>Analysis.</b> {_esc(n['en']['analisis'])}", estilo_en)]
+                bloque += [Paragraph(_esc(n["en"]["titular"]), estilo_en_tit), Paragraph(_esc(n["en"]["noticia"]), estilo_en),
+                           Paragraph(f"<b>Analysis.</b> {_esc(n['en']['analisis'])}", estilo_en)]
                 if n["solo_titular"]:
-                    bloque_en.append(Paragraph(AVISO_SOLO_TITULAR_EN, estilo_nota))
-                piezas.append(KeepTogether(bloque_en))
+                    bloque.append(Paragraph(AVISO_SOLO_TITULAR_EN, estilo_nota))
             elif n.get("nota_en"):
-                piezas.append(Paragraph(_esc(n["nota_en"]), estilo_nota))
+                bloque.append(Paragraph(_esc(n["nota_en"]), estilo_nota))
             fuentes = "; ".join(f'{_esc(f["medio"])}, {_fecha_dmy(f["fecha"])} — <link href="{_esc(f["enlace"])}" color="{ib.NARANJA}">'
-                                f'enlace original</link>' for f in n["fuentes"])
-            piezas.append(Paragraph(f"Fuente / Source: {fuentes}", estilo_nota))
-            piezas.append(HRFlowable(width="100%", thickness=0.3, color=ib._C["rule"], spaceBefore=2, spaceAfter=6))
+                                f'{tipo_enlace(f["enlace"])}</link>' for f in n["fuentes"])
+            bloque.append(Paragraph(f"Fuente / Source: {fuentes}", estilo_nota))
+            bloque.append(HRFlowable(width="100%", thickness=0.3, color=ib._C["rule"], spaceBefore=2, spaceAfter=6))
+            # cada noticia (español, inglés y fuente) queda junta; el título de la sección, junto a su primera noticia
+            if k == 0:
+                piezas.append(KeepTogether(encabezado + bloque))   # el título nunca queda solo al pie de la página
+            else:
+                piezas.append(KeepTogether(bloque))
         piezas.append(Spacer(1, 4))
     if not piezas:
         piezas.append(Paragraph("No hubo noticias que superaran la validación hoy. · No news items passed validation today.", estilo_nota))

@@ -551,6 +551,16 @@ def texto_institucional() -> str:
     return "\n".join(lineas)
 
 
+def _horas(titulares: list[dict]) -> tuple[str, str | None]:
+    """(hora de generación, hora del titular más reciente), en hora de Santiago. Los titulares vienen en UTC (feedparser)."""
+    from zoneinfo import ZoneInfo
+    stgo = ZoneInfo("America/Santiago")
+    ahora = datetime.now(stgo).isoformat(timespec="minutes")
+    fechas = [pd.Timestamp(t["fecha_publicacion"]) for t in titulares if t.get("fecha_publicacion") is not None]
+    corte = max(fechas).tz_localize("UTC").tz_convert(stgo).isoformat(timespec="minutes") if fechas else None
+    return ahora, corte
+
+
 def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str, str]:
     """(markdown para la web, documento JSON para el PDF). Llamada 1 crítica; llamada 2 (inglés) no crítica."""
     titulares = db.numerar(obtener_titulares_daily(session))
@@ -563,9 +573,11 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         _registrar_error_actualizacion("brief", categoria, type(e).__name__, diagnostico_error_gemini(e))
         print(f"Gemini no disponible ({categoria}: {diagnostico_error_gemini(e)}); el Daily Brief sale con titulares y descripciones, sin análisis.")
         noticias = db.sin_redaccion(titulares)
-        doc = db.documento(noticias, date.today().isoformat(), [], [f"sin redacción con IA ({categoria})"], "sin IA")
+        doc = db.documento(noticias, date.today().isoformat(), [], [f"sin redacción con IA ({categoria})"], "sin IA", *_horas(titulares))
         return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
     noticias, descartes = db.validar_es(db.leer_json(respuesta), titulares, ind_txt, inst)
+    noticias, descartes_revision = db.revisar(noticias, titulares)       # tema, afirmaciones sensibles y agrupaciones
+    descartes += descartes_revision
     if not noticias:
         raise BriefBloqueadoError(f"ninguna noticia superó la validación ({len(descartes)} descartadas)")
     obs = []
@@ -577,7 +589,7 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         for n in noticias:
             n.nota_en = "English version not available today."
         obs = [f"traducción no generada ({categoria})"]
-    doc = db.documento(noticias, date.today().isoformat(), descartes, obs, MODELO_GEMINI)
+    doc = db.documento(noticias, date.today().isoformat(), descartes, obs, MODELO_GEMINI, *_horas(titulares))
     if descartes:
         print(f"Daily Brief: {len(descartes)} noticias descartadas por validación: {[x['motivo'] for x in descartes[:5]]}")
     return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)

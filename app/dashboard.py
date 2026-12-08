@@ -2587,6 +2587,16 @@ _PDF_NEGATIVO = _ib_pdf.NEGRO
 
 
 @st.cache_data(ttl=3600)
+def _daily_horas(doc: dict) -> str:
+    """Hora de generación, corte de las noticias y tipo de edición (revisión del 08-12-2026: una muestra generada a las 13:54
+    no puede declararse «preparada antes de la apertura»)."""
+    def _f(iso):
+        return pd.Timestamp(iso).strftime("%d-%m-%Y %H:%M") if iso else "no registrada"
+    edicion = doc.get("edicion") or "no determinada"
+    return (f"Generado: {_f(doc.get('generado_en'))} · Noticias hasta: {_f(doc.get('corte_noticias'))} (hora de Santiago) · "
+            f"Edición {edicion} — ")
+
+
 def generar_pdf_brief_premercado() -> bytes:
     """Arma un PDF con el mismo contenido de la pestaña "Brief Premercado"
     (Key Indicators, calendario, resumen del día, titulares) -- reusa las
@@ -2683,7 +2693,8 @@ def generar_pdf_brief_premercado() -> bytes:
                                                   if doc_daily else ""), estilo_fecha),
         HRFlowable(width="100%", thickness=1.5, color=c_gold, spaceBefore=7, spaceAfter=4),
         Paragraph(
-            f"Prepared before the Santiago Stock Exchange opens — {_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
+            (_daily_horas(doc_daily) if doc_daily else "Prepared before the Santiago Stock Exchange opens — ")
+            + f"{_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
             estilo_tagline,
         ),
         Spacer(1, 10),
@@ -2699,8 +2710,15 @@ def generar_pdf_brief_premercado() -> bytes:
         _agregar_titulo_seccion(story, "Key Indicators")
         filas = [["Indicator", "Value", "Change", "As of"]]
         colores_delta = []  # (fila, color) — solo para las filas con dato real
+        sin_dato = []
         for ind in indicadores:
             etiqueta_en = ETIQUETA_EN_POR_ES.get(ind["etiqueta"], ind["etiqueta"])
+            if doc_daily is not None and etiqueta_en == "IPSA (ECH proxy)":
+                # Revisión 08-12-2026: ECH es un ETF en USD que replica acciones chilenas, NO el IPSA; se nombra como lo que es.
+                etiqueta_en = "ECH (iShares MSCI Chile ETF, USD; not the IPSA)"
+            if doc_daily is not None and not ind["resultado"]:
+                sin_dato.append(etiqueta_en)          # Daily Brief: las filas sin dato no se muestran (se listan abajo)
+                continue
             if ind["resultado"]:
                 valor, cambio_pct, fecha, cambio_absoluto = ind["resultado"]
                 unidad_en = ind["unidad"].replace("barril", "barrel")
@@ -2754,6 +2772,9 @@ def generar_pdf_brief_premercado() -> bytes:
         tabla = Table(filas, hAlign="LEFT", colWidths=[6.5 * cm, 3.2 * cm, 2.5 * cm, 2.8 * cm])
         tabla.setStyle(TableStyle(comandos_tabla))
         story.append(tabla)
+        if sin_dato:
+            story.append(Paragraph("Sin dato en la base de esta edición (no se estiman ni se sustituyen) · Not available in this "
+                                   "edition's database: " + "; ".join(sin_dato) + ".", estilo_italic))
 
         # H3-01: 2s10s de la curva H.15 (10 y 2 años en la misma fecha); si no hay fecha común, se dice.
         spread_2s10s = rfui.pendiente_2s10s(df_macro)

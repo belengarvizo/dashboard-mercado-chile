@@ -311,16 +311,121 @@ def validar(datos: dict, exp: Expediente) -> tuple[dict, dict | None, list[str]]
 
 
 def _parrafos_pdf(parrafos: list[dict]) -> list:
+    """Párrafo con tesis en negrita y, al final, su naturaleza y evidencias en letra pequeña. Se arma el marcado de ReportLab
+    directamente (ib.parrafo escapa los «<», por eso las etiquetas aparecían literales en la revisión del 08-12-2026)."""
     salida = []
     for p in parrafos:
         nat = " · ".join(p["naturaleza"])
-        salida.append(ib.parrafo(f"**{_esc(p['tesis'])}** {_esc(p['texto'])} <font size=7 color='{ib.MUTED}'>[{nat}; "
-                                 f"{', '.join(p['evidencia'])}]</font>"))
+        marca = f'<font size="7" color="{ib.MUTED}">[{_esc(nat)}; {_esc(", ".join(p["evidencia"]))}]</font>'
+        salida.append(Paragraph(f"<b>{_esc(p['tesis'])}</b> {_esc(p['texto'])} {marca}", ib.ESTILOS["texto"]))
     return salida
 
 
 def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _evidencia(piezas: list) -> list:
+    """Con narrativa, el capítulo conserva TODA su evidencia cuantitativa (tablas, notas de tabla y gráficos) y omite los
+    párrafos descriptivos que la narrativa reemplaza. Revisión del 08-12-2026: el recorte anterior perdía CET1, nivel 1,
+    apalancamiento, ROAE, holguras, escenarios completos, volatilidades y referencias regulatorias."""
+    return [f for f in piezas if isinstance(f, (Image, Table, KeepTogether))]
+
+
+# ---------------------------------------------------------------------------- conexiones y gráficos (deterministas)
+def _serie_id(lx, ident: str) -> pd.Series:
+    import catalogo_series as cs
+    s = cs.por_id(ident)
+    return lx.s(s.nombre) if s else pd.Series(dtype=float)
+
+
+def conexion_baa(lx, exp: "Expediente") -> list:
+    """Rendimiento Baa implícito = Treasury 10 años (H.15) + spread Baa−Treasury (BAA10Y), en la MISMA fecha, hoy y hace 12
+    meses. Muestra la tensión entre un spread que baja y una tasa base que sube. Cálculo FRI; no es el costo de ningún emisor."""
+    import renta_fija_ui as rfui
+    ust, spread = _serie_id(lx, "FRED.DGS10"), lx.s(rfui.NOMBRE_BAA10Y)
+    comun = ust.index.intersection(spread.index)
+    if len(comun) < 2:
+        return []
+    f1 = comun.max()
+    previas = comun[comun <= f1 - pd.DateOffset(months=12)]
+    if not len(previas):
+        return []
+    f0 = previas.max()
+    filas = []
+    for f in (f0, f1):
+        filas.append({"Fecha (común)": ib.fecha(f), "Treasury 10 años": f"{ib.num(ust[f], 2)} %", "Spread Baa (pp)": ib.num(spread[f], 2),
+                      "Rendimiento Baa implícito": f"{ib.num(ust[f] + spread[f], 2)} %"})
+    cambio = (ust[f1] + spread[f1]) - (ust[f0] + spread[f0])
+    exp.agregar("internacional", "Cálculo FRI",
+                f"Rendimiento Baa implícito (Treasury 10a + spread Baa) {ib.num(ust[f0] + spread[f0], 2)} % al {ib.fecha(f0)} y "
+                f"{ib.num(ust[f1] + spread[f1], 2)} % al {ib.fecha(f1)} ({ib.num(cambio * 100, 0, True)} pb): el spread pasó de "
+                f"{ib.num(spread[f0], 2)} a {ib.num(spread[f1], 2)} pp y la tasa base de {ib.num(ust[f0], 2)} % a {ib.num(ust[f1], 2)} %",
+                "FRED: DGS10 (H.15) y BAA10Y (Moody's)", ib.fecha(f1))
+    return [ib.con_su_nota(mr._tabla(filas), "[Cálculo FRI] Suma del Treasury a 10 años y el spread Baa en la misma fecha (convención "
+                                             "de FRED: BAA10Y = rendimiento Baa de Moody's − Treasury 10 años). Aproxima el rendimiento de "
+                                             "un bono corporativo Baa; no es el costo de financiamiento de un emisor específico.")]
+
+
+def cochilco_vs_ipom(corte: date, exp: "Expediente") -> list:
+    """Precio del cobre: supuestos del IPoM vigente frente a las proyecciones de Cochilco, con sus fechas (proyecciones externas)."""
+    ipom, _ = ri.vigente("Banco Central de Chile", corte, "Informe de Política Monetaria")
+    coch, _ = ri.vigente("Cochilco", corte, "Informe de Tendencias")
+    if not ipom or not coch:
+        return []
+    filas = []
+    for anio in ("2026", "2027"):
+        a, b = ri.cifra(ipom, "Precio del cobre BML", anio), ri.cifra(coch, "Precio del cobre (promedio anual)", anio)
+        if a and b:
+            filas.append({"Año": anio, f"IPoM ({ipom.fecha_publicacion:%d-%m-%Y})": f"{ib.num(a.valor / 100, 2)} USD/lb",
+                          f"Cochilco ({coch.fecha_publicacion:%d-%m-%Y})": f"{ib.num(b.valor, 2)} USD/lb",
+                          "Diferencia": f"{ib.num(b.valor - a.valor / 100, 2, True)} USD/lb"})
+            exp.agregar("perspectivas", "Proyección externa",
+                        f"Cobre {anio}: supuesto IPoM {ib.num(a.valor / 100, 2)} USD/lb ({ri.cita(ipom)}) frente a Cochilco "
+                        f"{ib.num(b.valor, 2)} USD/lb ({ri.cita(coch)}); diferencia {ib.num(b.valor - a.valor / 100, 2, True)} USD/lb")
+    if not filas:
+        return []
+    return [ib.con_su_nota(mr._tabla(filas), "[Proyección externa] Supuesto del escenario central del IPoM (cierre estadístico "
+                                             "02-09-2026) y proyección de Cochilco (publicada el 30-10-2026, con dos meses más de "
+                                             "información). Metodologías distintas: no se promedian ni se elige una.")]
+
+
+def graficos(lx, corte) -> dict[str, list]:
+    """Pocos gráficos analíticos con series reales de la base (identidad naranja/gris; sin proyecciones ni corredores)."""
+    import renta_fija_ui as rfui
+    from informe_semanal import grafico_lineas
+    desde = corte - pd.DateOffset(years=3)
+    salida = {}
+    ust, spread = _serie_id(lx, "FRED.DGS10"), lx.s(rfui.NOMBRE_BAA10Y)
+    comun = ust.index.intersection(spread.index)
+    if len(comun) > 50:
+        baa = (ust[comun] + spread[comun])
+        salida["internacional"] = [ib.parrafo("Gráfico. Treasury 10 años y rendimiento Baa implícito (%)", "subseccion"),
+                                   grafico_lineas([("Treasury 10 años", ust[ust.index >= desde], ib.G500, "-"),
+                                                   ("Baa implícito", baa[baa.index >= desde], ib.NARANJA, "-")], alto=4.4, sufijo=" %")]
+    tpm, ipc = lx.s("tpm"), lx.s("ipc12")
+    if len(tpm) and len(ipc):
+        series = [("TPM", tpm[tpm.index >= desde], ib.NARANJA, "-"), ("IPC, 12 meses", ipc[ipc.index >= desde], ib.G500, "-")]
+        eee = lx.s(ex.POR_CODIGO["F089.IPC.V12.14.M"].nombre)
+        if len(eee):
+            series.append(("EEE: inflación en 11 meses", eee[eee.index >= desde], ib.O300, "--"))
+        salida["nacional"] = [ib.parrafo("Gráfico. Política monetaria, inflación y expectativas (%)", "subseccion"),
+                              grafico_lineas(series, alto=4.4, referencia=(3.0, "Meta 3 %"), sufijo=" %")]
+    bcp, bcu = _serie_id(lx, "F022.BCLP.TIS.AN10.NO.Z.D"), _serie_id(lx, "F022.BUF.TIS.AN10.UF.Z.D")
+    if len(bcp) and len(bcu):
+        salida.setdefault("nacional", []).extend([
+            ib.parrafo("Gráfico. Bonos del BCCh a 10 años: en pesos (BCP) y en UF (BCU) (%)", "subseccion"),
+            grafico_lineas([("BCP 10 años", bcp[bcp.index >= desde], ib.NARANJA, "-"), ("BCU 10 años", bcu[bcu.index >= desde], ib.G500, "-")],
+                           alto=4.0, sufijo=" %")])
+    usd, cobre = lx.s("usd"), lx.s("cobre")
+    if len(usd) and len(cobre):
+        d2 = corte - pd.DateOffset(years=2)
+        u, c = usd[usd.index >= d2], cobre[cobre.index >= d2]
+        if len(u) and len(c):
+            salida["derivados"] = [ib.parrafo("Gráfico. Dólar observado y cobre, índice base 100 hace dos años", "subseccion"),
+                                   grafico_lineas([("Dólar observado", u / u.iloc[0] * 100, ib.NARANJA, "-"),
+                                                   ("Cobre (BCCh)", c / c.iloc[0] * 100, ib.G500, "-")], alto=4.0)]
+    return salida
 
 
 def _solo_evidencia_grafica(piezas: list, max_graficos: int = 2, max_tablas: int = 1) -> list:
@@ -362,8 +467,9 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
 
     bloques["nacional"] += _expectativas(macro, corte, exp)
     piezas_ipom, piezas_coch, recuadro_cobre = _institucional(corte.date(), exp)
-    bloques["internacional"] += piezas_coch
-    bloques["perspectivas"] = piezas_ipom + bloques["perspectivas"]
+    bloques["internacional"] += conexion_baa(lx, exp) + piezas_coch
+    bloques["perspectivas"] = piezas_ipom + cochilco_vs_ipom(corte.date(), exp) + bloques["perspectivas"]
+    graficos_cap = graficos(lx, corte)
 
     if ultima_cmf is not None:
         sin_nueva = pd.Timestamp(ultima_cmf) < corte - pd.Timedelta(days=7)
@@ -414,7 +520,8 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
             continue
         if con_narrativa:
             piezas += _parrafos_pdf(caps.get(clave, []))
-            evidencia = _solo_evidencia_grafica(bloques[clave])
+            piezas += graficos_cap.get(clave, [])
+            evidencia = _evidencia(bloques[clave])
             if evidencia:
                 piezas.append(ib.parrafo("Evidencia del capítulo", "subseccion"))
                 piezas += evidencia

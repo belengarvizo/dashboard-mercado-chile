@@ -321,8 +321,8 @@ def _credito_liquidez_solvencia(lx: _Lector, piezas: list, res: list, limitacion
     mes_cap = solv.index[-1]
     registro["corte_cmf_capital"] = mes_cap.date().isoformat()
     filas = [{"Sistema bancario": et, "Último": _f(float(_cmf(lx, k).iloc[-1]) if len(_cmf(lx, k)) else None, 2, suf=" %"), "Hace 12 meses": _f(lx.hace(_cmf(lx, k), 12), 2, suf=" %")}
-             for et, k in (("Patrimonio efectivo / APR", "solvencia"), ("Capital nivel 1 / APR", "nivel1"), ("Capital básico / APR", "cet1"),
-                           ("Capital básico / activos totales regulatorios", "apalancamiento"), ("ROAE (12 meses, después de impuestos)", "roae"))]
+             for et, k in (("Patrimonio efectivo / APR", "solvencia"), ("Capital nivel 1 / APR", "nivel1"), ("Capital básico (CET1) / APR", "cet1"),
+                           ("Apalancamiento regulatorio: capital básico / activos totales regulatorios", "apalancamiento"), ("ROAE (12 meses, después de impuestos)", "roae"))]
     _agregar(piezas, _con_nota(filas, f"{OBS} CMF, Adecuación Consolidada de Capital ({ib.fecha(mes_cap)}) y Reporte de Información Financiera (ROAE)."))
     holguras = []
     for inst in _bancos(lx, mes_cap):
