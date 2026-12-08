@@ -87,7 +87,7 @@ def test_reintenta_solo_transitorios(monkeypatch=None):
                 self.n = 0
                 self.models = self
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 self.n += 1
                 if self.n <= 2:
                     raise _ErrorApiFalso(503, "service unavailable")
@@ -104,7 +104,7 @@ def test_reintenta_solo_transitorios(monkeypatch=None):
         class _CliCuota:
             models = property(lambda self: self)
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 raise _ErrorApiFalso(429, "RESOURCE_EXHAUSTED")
 
         try:
@@ -132,7 +132,7 @@ def test_prueba_modelos_de_respaldo_si_el_principal_agota_reintentos():
                 self.llamadas = []
                 self.models = self
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 self.llamadas.append(model)
                 if model == _gb.MODELO_GEMINI:
                     raise _ErrorApiFalso(503, "high demand")
@@ -153,7 +153,7 @@ def test_prueba_modelos_de_respaldo_si_el_principal_agota_reintentos():
             def __init__(self):
                 self.models = self
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 raise _ErrorApiFalso(503, f"high demand ({model})")
 
         try:
@@ -241,7 +241,7 @@ def test_limite_por_minuto_espera_lo_que_pide_la_api_y_reintenta_igual_modelo():
                 self.modelos_usados = []
                 self.models = self
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 self.modelos_usados.append(model)
                 if len(self.modelos_usados) == 1:
                     raise _ErrorApiFalso(429, MENSAJE_LIMITE_POR_MINUTO)
@@ -267,7 +267,7 @@ def test_cuota_diaria_sigue_sin_reintentarse():
         class _Cli:
             models = property(lambda self: self)
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 raise _ErrorApiFalso(429, MENSAJE_CUOTA_DIARIA)
 
         try:
@@ -292,7 +292,7 @@ def test_si_el_modelo_sigue_limitado_pasa_al_siguiente():
                 self.modelos_usados = []
                 self.models = self
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 self.modelos_usados.append(model)
                 if model == gb.MODELO_GEMINI:
                     raise _ErrorApiFalso(429, MENSAJE_LIMITE_POR_MINUTO)
@@ -320,7 +320,7 @@ def test_el_tiempo_total_dormido_nunca_supera_el_presupuesto():
         class _Cli:
             models = property(lambda self: self)
 
-            def generate_content(self, model, contents):
+            def generate_content(self, model, contents, config=None):
                 # el tope de espera, para forzar el peor caso
                 raise _ErrorApiFalso(
                     429, f"Please retry in {gb.TOPE_ESPERA_SUGERIDA_SEGUNDOS}s"
@@ -355,3 +355,17 @@ def test_el_watchdog_del_paso_brief_deja_lugar_a_las_esperas():
         f"tasa se pueden ir {peor_caso_esperando}s, sin contar el trabajo real"
     )
     print(f"OK: watchdog {limite}s > peor caso de espera {peor_caso_esperando}s")
+
+
+def test_afc_desactivada_y_diagnostico_sin_datos_sensibles():
+    """08-12-2026: la llamada desactiva la llamada automática a funciones (FRI no usa herramientas) y el registro de errores
+    informa el código HTTP y la causa probable, sin la clave, la URL ni cuerpos HTML."""
+    from google.genai import errors
+    import httpx
+    assert gb._CONFIG_GENERACION is not None and gb._CONFIG_GENERACION.automatic_function_calling.disable is True
+    e400 = errors.ClientError(400, {"error": {"message": "<html><title>Error 400 (Bad Request)!!1</title></html>", "status": "Bad Request"}})
+    d = gb.diagnostico_error_gemini(e400)
+    assert "HTTP 400" in d and "<html" not in d and "clave con espacios" in d and gb._clasificar_error_gemini(e400) == "solicitud_invalida"
+    assert gb._clasificar_error_gemini(httpx.ReadError("corte")) == "transitorio"
+    fuga = gb.diagnostico_error_gemini(ValueError("https://x?key=AIzaSyABCDEFGHIJKLMNOPQRSTUV&alt=json"))
+    assert "AIza" not in fuga and "[OCULTO]" in fuga

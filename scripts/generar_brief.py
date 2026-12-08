@@ -271,6 +271,38 @@ class BriefBloqueadoError(RuntimeError):
     recitation, etc.). Reintentar el mismo prompt no sirve."""
 
 
+# FRI no usa herramientas ni llamadas a funciones: la llamada automática (AFC) del SDK se desactiva explícitamente (evita el
+# aviso «Direct use of automatic function calling…» y cualquier invocación implícita). El modelo y los demás parámetros no cambian.
+try:
+    from google.genai import types as _tipos_genai
+    _CONFIG_GENERACION = _tipos_genai.GenerateContentConfig(
+        automatic_function_calling=_tipos_genai.AutomaticFunctionCallingConfig(disable=True))
+except Exception:  # noqa: BLE001 -- SDK sin esa opción: se llama como antes
+    _CONFIG_GENERACION = None
+
+_CAUSA_HTTP = {
+    400: "solicitud rechazada (400): si la respuesta es una página HTML de Google, la solicitud HTTP llegó mal formada; la causa más "
+         "común es la clave con espacios, saltos de línea o comillas",
+    401: "credencial no válida (401)", 403: "credencial sin permiso para este modelo o proyecto (403)",
+    404: "modelo no encontrado para esta clave (404)", 429: "límite de solicitudes o cuota (429)",
+}
+
+
+def diagnostico_error_gemini(exc: Exception) -> str:
+    """Texto de diagnóstico SIN datos sensibles: tipo, código HTTP, estado y causa probable. Nunca incluye la clave ni la URL, y
+    no copia cuerpos HTML."""
+    codigo = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    estado = getattr(exc, "status", None)
+    mensaje = str(getattr(exc, "message", None) or exc or "")
+    if "<html" in mensaje.lower():
+        titulo = re.search(r"<title>(.*?)</title>", mensaje, re.I | re.S)
+        mensaje = f"página HTML «{titulo.group(1).strip() if titulo else 'sin título'}»"
+    mensaje = re.sub(r"AIza[0-9A-Za-z_\-]{10,}", "[OCULTO]", mensaje)
+    mensaje = re.sub(r"(?i)((?:key|token|api_key|apikey)=)[^&\s'\"]+", r"\1[OCULTO]", mensaje)[:200]
+    causa = _CAUSA_HTTP.get(codigo, "")
+    return f"{type(exc).__name__}" + (f" HTTP {codigo}" if codigo else "") + (f" {estado}" if estado else "") +         (f" · {mensaje}" if mensaje else "") + (f" · causa probable: {causa}" if causa else "")
+
+
 def _clasificar_error_gemini(exc: Exception) -> str:
     """Clasifica un fallo de la llamada a Gemini en una categoría accionable:
     "cuota" | "transitorio" | "bloqueo" | "otro". Ver ErrorActualizacion."""
@@ -282,6 +314,10 @@ def _clasificar_error_gemini(exc: Exception) -> str:
 
     if codigo == 429 or any(k in texto for k in ("resource_exhausted", "quota", "rate limit", "too many requests")):
         return "cuota"
+    if type(exc).__name__ in ("ReadError", "ConnectError", "RemoteProtocolError", "ReadTimeout", "ConnectTimeout", "WriteError"):
+        return "transitorio"            # cortes de red de httpx: se reintentan como los 5xx
+    if codigo in (400, 401, 403, 404):
+        return {400: "solicitud_invalida", 401: "credencial", 403: "credencial", 404: "modelo"}[codigo]
     if codigo in (500, 502, 503, 504) or any(
         k in texto for k in ("timeout", "timed out", "deadline", "unavailable", "503", "502", "504", "internal error")
     ):
@@ -397,7 +433,7 @@ def _generar_contenido_brief(cliente, prompt: str) -> str:
         esperas_por_tasa = 0
         while True:
             try:
-                respuesta = cliente.models.generate_content(model=modelo, contents=prompt)
+                respuesta = cliente.models.generate_content(model=modelo, contents=prompt, config=_CONFIG_GENERACION)
                 if not es_principal:
                     print(f"  Gemini respondió con el modelo de respaldo '{modelo}'.")
                 return _texto_de_respuesta_gemini(respuesta)
@@ -523,8 +559,8 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         respuesta = _generar_contenido_brief(cliente, db.prompt_es(titulares, ind_txt, texto_institucional()))
     except Exception as e:  # noqa: BLE001 -- respaldo: titulares reales sin análisis, declarado; el error queda registrado
         categoria = _clasificar_error_gemini(e)
-        _registrar_error_actualizacion("brief", categoria, type(e).__name__, str(e))
-        print(f"Gemini no disponible ({categoria}); el Daily Brief sale con titulares y descripciones, sin análisis.")
+        _registrar_error_actualizacion("brief", categoria, type(e).__name__, diagnostico_error_gemini(e))
+        print(f"Gemini no disponible ({categoria}: {diagnostico_error_gemini(e)}); el Daily Brief sale con titulares y descripciones, sin análisis.")
         noticias = db.sin_redaccion(titulares)
         doc = db.documento(noticias, date.today().isoformat(), [], [f"sin redacción con IA ({categoria})"], "sin IA")
         return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
@@ -536,7 +572,7 @@ def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str,
         obs = db.validar_en(db.leer_json(_generar_contenido_brief(cliente, db.prompt_en(noticias))), noticias)
     except Exception as e:  # noqa: BLE001  -- el inglés no es crítico: se declara su ausencia
         categoria = _clasificar_error_gemini(e)
-        _registrar_error_actualizacion("brief_traduccion", categoria, type(e).__name__, str(e))
+        _registrar_error_actualizacion("brief_traduccion", categoria, type(e).__name__, diagnostico_error_gemini(e))
         for n in noticias:
             n.nota_en = "English version not available today."
         obs = [f"traducción no generada ({categoria})"]
@@ -611,7 +647,7 @@ def generar_brief_diario():
     except Exception as e:
         session.rollback()
         # Deja el detalle en la BD para diagnosticar sin el log de Railway.
-        _registrar_error_actualizacion("brief", _clasificar_error_gemini(e), type(e).__name__, str(e))
+        _registrar_error_actualizacion("brief", _clasificar_error_gemini(e), type(e).__name__, diagnostico_error_gemini(e))
         print(f"Error generando el brief diario: {e}")
         raise
     finally:
