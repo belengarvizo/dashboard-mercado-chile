@@ -217,6 +217,8 @@ ARCHIVOS_DE_INTEGRACION = {
 ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
     "test_eventos_series.py": "SQLite en memoria (create_engine('sqlite://')) para guardar_observaciones y la tabla de eventos; "
                               "no abre PostgreSQL ni app/dashboard.py (Fase E)",
+    "test_hotfix_cron_preflight.py": "reemplaza models.get_engine por un motor falso que lanza la excepción; las pruebas de "
+                                     "acciones y del BCCh no abren sesión (incidente del cron del 08-12-2026)",
     "test_pricing_engine_i1.py": "AppTest.from_function sobre render_derivados con datos sintéticos y llamadas al motor "
                                  "fijado (vendor/); no abre app/dashboard.py ni la base (I-1)",
     "test_pricing_engine_i2.py": "AppTest.from_function sobre pricing_ui.render_valorizacion con DataFrames vacíos y "

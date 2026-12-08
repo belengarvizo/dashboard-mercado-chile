@@ -36,6 +36,7 @@ minutos.
 
 import os
 import sys
+import time
 import threading
 import traceback
 from collections import namedtuple
@@ -194,7 +195,45 @@ def pasos_para(ahora_utc: datetime) -> list:
     return PASOS
 
 
+def clasificar_error_conexion(exc: Exception) -> str:
+    """Motivo de una falla de conexión a PostgreSQL SIN datos sensibles (nunca imprime la URL, el usuario ni la contraseña)."""
+    texto = str(exc).lower()
+    if "password authentication failed" in texto or "authentication" in texto:
+        return "autenticación rechazada (¿DATABASE_URL del servicio desactualizada tras la rotación de la contraseña?)"
+    if "could not translate host name" in texto or "name or service not known" in texto or "nodename" in texto:
+        return "nombre de host no resuelto (DNS o host de la base incorrecto)"
+    if "timeout" in texto or "timed out" in texto:
+        return "tiempo de espera agotado al conectar (red o proxy de la base)"
+    if "connection refused" in texto:
+        return "conexión rechazada (base detenida o puerto incorrecto)"
+    if "does not exist" in texto:
+        return "la base o el usuario no existen"
+    return f"{type(exc).__name__} (sin detalle: el mensaje puede contener datos de conexión)"
+
+
+def verificar_base() -> None:
+    """Verificación previa (incidente del 08-12-2026): si la base no responde, el cron falla en segundos con un motivo claro, en
+    vez de que cada paso reintente cientos de escrituras hasta agotar su límite de 45 minutos."""
+    from sqlalchemy import text
+
+    from models import get_engine
+    ultimo = None
+    for espera in (0, 5, 15):
+        time.sleep(espera)
+        try:
+            with get_engine().connect() as c:
+                c.execute(text("SELECT 1"))
+            print("Verificación previa: la base de datos responde.")
+            return
+        except Exception as e:  # noqa: BLE001
+            ultimo = e
+    motivo = clasificar_error_conexion(ultimo)
+    print(f"Verificación previa FALLIDA: no hay conexión con PostgreSQL ({motivo}). No se ejecuta ningún paso.")
+    sys.exit(1)
+
+
 def actualizar_todo():
+    verificar_base()
     resultados = []
     pasos = pasos_para(datetime.now(timezone.utc))
     if pasos is not PASOS:

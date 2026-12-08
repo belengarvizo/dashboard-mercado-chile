@@ -306,6 +306,11 @@ def _descargar_y_guardar(session, ticker, periodo, tickers_fallidos):
         return con_reintentos_db(session, _guardar_y_commitear)
     except Exception as e:
         session.rollback()
+        from sqlalchemy.exc import InterfaceError, OperationalError
+        if isinstance(e, (OperationalError, InterfaceError)):
+            # Incidente del 08-12-2026: sin base de datos, saltar ticker por ticker consumía el límite de 45 minutos del paso
+            # (217 tickers × reintentos). Una falla de conexión ya reintentada afecta a todos: se corta el paso de inmediato.
+            raise RuntimeError(f"Base de datos no disponible al guardar {ticker}: se detiene el paso ({type(e).__name__})") from None
         tickers_fallidos.append((ticker, str(e)))
         print(f"  [!] Fallo con {ticker}, se salta: {e}")
         return None
