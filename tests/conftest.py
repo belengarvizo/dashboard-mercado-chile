@@ -432,8 +432,8 @@ def _restaurar_formato_fri2():
     interfaz clásica sigan viendo los de siempre."""
     import tabla_tooltips
     from streamlit.delta_generator import DeltaGenerator
-    respaldo = (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, DeltaGenerator.plotly_chart,
-                DeltaGenerator.date_input, st.plotly_chart, st.date_input)
+    respaldo = (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
+                DeltaGenerator.plotly_chart, DeltaGenerator.date_input, st.plotly_chart, st.date_input)
     yield
-    (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, DeltaGenerator.plotly_chart,
-     DeltaGenerator.date_input, st.plotly_chart, st.date_input) = respaldo
+    (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
+     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, st.plotly_chart, st.date_input) = respaldo

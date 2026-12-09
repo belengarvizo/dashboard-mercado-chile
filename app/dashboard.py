@@ -3464,14 +3464,18 @@ if _seccion == "Acciones IPSA":
         if capm_chile.version_superada(_hoy_normalizado()):
             st.warning(f"La versión de Damodaran usada ({capm_chile.DAMODARAN.version}) tiene más de "
                        f"{capm_chile.MESES_DE_VIGENCIA_DAMODARAN} meses: puede estar superada. Revisa la actualización vigente.")
-        st.markdown(
-            _renderizar_heatmap_con_tooltips(
-                df_resumen, columnas_pct,
-                ["Volatilidad anualizada (%)", "Sharpe", "Treynor (%)", "Alfa Jensen (%, anual)", "Ke CAPM (%)"],
-                formato, _tooltip_ipsa,
-            ),
-            unsafe_allow_html=True,
-        )
+        if _MODO_FRI and fri_ui.modo_configurado() == "fri2":   # FRI 2.0: misma tabla, agrupada, con vistas, buscador y orden
+            import fri2.tabla_acciones as _tabla_acciones_fri2
+            _tabla_acciones_fri2.mostrar(df_resumen, _tooltip_ipsa, nombre_completo)
+        else:
+            st.markdown(
+                _renderizar_heatmap_con_tooltips(
+                    df_resumen, columnas_pct,
+                    ["Volatilidad anualizada (%)", "Sharpe", "Treynor (%)", "Alfa Jensen (%, anual)", "Ke CAPM (%)"],
+                    formato, _tooltip_ipsa,
+                ),
+                unsafe_allow_html=True,
+            )
         st.caption(
             "Volatilidad anualizada: rolling 21 días hábiles de retornos diarios × √252, "
             "excluyendo días de precio congelado (mismo criterio que \"Atraso\"). "
@@ -3768,14 +3772,19 @@ if _seccion == "Acciones Dow Jones":
             ])
 
         st.warning(capm_eeuu.ROTULO_PROXY)
-        st.markdown(
-            _renderizar_heatmap_con_tooltips(
-                df_resumen_dow, columnas_pct_dow,
-                ["Volatilidad anualizada (%)", "Ke CAPM USD (%)", "Sharpe", "Treynor (%)", "Alfa Jensen (%, anual)"],
-                formato_dow, _tooltip_dow,
-            ),
-            unsafe_allow_html=True,
-        )
+        if _MODO_FRI and fri_ui.modo_configurado() == "fri2":   # FRI 2.0: misma tabla que Acciones IPSA (Ke en dólares)
+            import fri2.tabla_acciones as _tabla_acciones_fri2
+            _tabla_acciones_fri2.mostrar(df_resumen_dow, _tooltip_dow, nombre_completo,
+                                         columna_ke=_tabla_acciones_fri2.KE_USD, clave="dow")
+        else:
+            st.markdown(
+                _renderizar_heatmap_con_tooltips(
+                    df_resumen_dow, columnas_pct_dow,
+                    ["Volatilidad anualizada (%)", "Ke CAPM USD (%)", "Sharpe", "Treynor (%)", "Alfa Jensen (%, anual)"],
+                    formato_dow, _tooltip_dow,
+                ),
+                unsafe_allow_html=True,
+            )
         st.caption(
             "Volatilidad anualizada: rolling 21 días hábiles de retornos diarios × √252, "
             "excluyendo días de precio congelado (mismo criterio que \"Atraso\"). "

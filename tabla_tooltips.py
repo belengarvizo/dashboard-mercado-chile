@@ -32,6 +32,8 @@ from glosario import TOOLTIP_CSS, tooltip_html
 CMAP_DIVERGENTE = LinearSegmentedColormap.from_list("rojo_verde", ["#d03b3b", "#f0efec", "#0ca30c"])
 CMAP_SECUENCIAL = LinearSegmentedColormap.from_list("azul_secuencial", ["#fcfcfb", "#2a78d6"])
 COLUMNA_ATRASADO = "_atrasado_bool"
+# FRI 2.0 (fri2.estilos.aplicar) reemplaza el dibujo por el de fri2.tablas: mismas cifras y tooltips, sin colores de fondo.
+RENDERIZADOR_ALTERNATIVO = None
 
 # I-7b: un texto que, ya formateado, es un cero con signo («+0.00%», «-0.00», «-0%», «+0.00 pp»). Todo el texto debe ser
 # eso: signo, ceros (con o sin decimales) y, a lo más, un sufijo sin dígitos (la unidad).
@@ -77,6 +79,9 @@ def tabla_con_tooltips(
     de colores se muestran sin pintar. `construir_tooltip(nombre, fila)` devuelve el HTML del tooltip de esa fila.
     `relleno_horizontal` (px) es el espacio a cada lado del texto de una celda: con tablas de más de ~10
     columnas, achicarlo es lo que decide si la tabla cabe en pantalla o se corta a la derecha."""
+    if RENDERIZADOR_ALTERNATIVO is not None:
+        return RENDERIZADOR_ALTERNATIVO(datos, columnas_divergentes, columnas_secuenciales, formatos, construir_tooltip,
+                                        titulo_primera_columna, relleno_horizontal)
     atrasado = datos[COLUMNA_ATRASADO] if COLUMNA_ATRASADO in datos else pd.Series(False, index=datos.index)
     mostradas = [c for c in datos.columns if c != COLUMNA_ATRASADO]
 

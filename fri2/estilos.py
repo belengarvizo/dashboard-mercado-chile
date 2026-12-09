@@ -93,6 +93,8 @@ def aplicar() -> None:
     _fechas_y_series_chilenas()
     import tabla_tooltips    # tablas con degradado (commodities, ETF, acciones): paleta 2.0 en vez de rojo/verde/azul
     tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL = mapas_de_tabla()
+    import fri2.tablas    # tablas de instrumentos: grupos de columnas, cifras en negro, sin degradados
+    tabla_tooltips.RENDERIZADOR_ALTERNATIVO = fri2.tablas.tabla_generica
     from fri import riesgo   # mapa de calor de correlaciones con la paleta aprobada (−1 gris · 0 blanco · +1 naranja)
     riesgo.ESCALA[:] = [[0.0, G500], [0.5, WHITE], [1.0, ORANGE]]
 
