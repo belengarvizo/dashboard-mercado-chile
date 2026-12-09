@@ -5,7 +5,6 @@ APIs directamente) para que cargue rápido sin importar quién lo abra.
 Correr localmente con: streamlit run app/dashboard.py
 """
 
-from formato_numerico import a_chileno, fmt_cl  # Fase H: separadores chilenos en textos y plantillas de tabla
 import io
 import json
 import math
@@ -20,6 +19,9 @@ from zoneinfo import ZoneInfo
 from datetime import date, datetime, timedelta
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+
+# Después de sys.path.append: en Railway `streamlit run app/dashboard.py` solo agrega app/ a la ruta (incidente 09-12-2026).
+from formato_numerico import a_chileno, fmt_cl  # Fase H: separadores chilenos en textos y plantillas de tabla
 
 import streamlit as st
 import pandas as pd
