@@ -42,6 +42,21 @@ SEPARADORES = ",."   # Plotly: coma decimal y punto de miles (formato chileno, i
 # Orden fijo de colores para series (nunca se reasigna por rango). Fase H: curvas comparativas en naranja y gris; el negro
 # queda como tercer color. Solo colores reservados para visualización.
 COLORES_SERIES = [ORANGE, G500, O300, G400, O200, BLACK]   # referencia: naranja, gris, naranja claro
+# Trazo por posición, en el mismo orden fijo: la 1.ª y la 3.ª serie (naranja / naranja claro) y la 2.ª y la 4.ª (gris /
+# gris claro) se distinguen por el trazo, no solo por el tono (sin colores fuera de la paleta).
+TRAZOS_SERIES = ["solid", "solid", "dash", "dash", "dot", "dot"]
+# Mapas de color de las tablas con degradado (tabla_tooltips y app/dashboard.py). FRI 1.0 usaba rojo/verde y azul, fuera de
+# la paleta 2.0. Variaciones: sin color por signo (el signo va escrito); la intensidad de naranja indica la magnitud.
+# Magnitudes sin signo (volatilidad, beta, R²): blanco → gris. Tonos claros: el texto negro se lee en toda la escala.
+DEGRADADO_VARIACION = [O300, WHITE, O300]
+DEGRADADO_MAGNITUD = [WHITE, G400]
+
+
+def mapas_de_tabla():
+    """(divergente, secuencial) de matplotlib con la paleta 2.0."""
+    from matplotlib.colors import LinearSegmentedColormap
+    return (LinearSegmentedColormap.from_list("fri2_variacion", DEGRADADO_VARIACION),
+            LinearSegmentedColormap.from_list("fri2_magnitud", DEGRADADO_MAGNITUD))
 
 
 def aplicar() -> None:
@@ -75,8 +90,76 @@ def aplicar() -> None:
             return original(self, formatter, subset, na_rep, precision, decimal, thousands, *a, **kw)
         formato._fri_chileno = True
         Styler.format = formato
+    _fechas_y_series_chilenas()
+    import tabla_tooltips    # tablas con degradado (commodities, ETF, acciones): paleta 2.0 en vez de rojo/verde/azul
+    tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL = mapas_de_tabla()
     from fri import riesgo   # mapa de calor de correlaciones con la paleta aprobada (−1 gris · 0 blanco · +1 naranja)
     riesgo.ESCALA[:] = [[0.0, G500], [0.5, WHITE], [1.0, ORANGE]]
+
+
+FORMATO_FECHA_CAMPO = "DD-MM-YYYY"   # campos de fecha de Streamlit (por omisión «2026/12/09»)
+# Ejes de fecha de Plotly: Plotly escribe los meses en inglés («Jan 2024»); en números no hay idioma («01-2024»).
+FORMATO_FECHA_EJE = [dict(dtickrange=[None, "M1"], value="%d-%m-%Y"), dict(dtickrange=["M1", "M12"], value="%m-%Y"),
+                     dict(dtickrange=["M12", None], value="%Y")]
+FORMATO_FECHA_DETALLE = "%d-%m-%Y"   # fecha del recuadro al pasar el mouse
+
+
+def _es_fecha(x) -> bool:
+    import datetime as dt
+    import numpy as np
+    import pandas as pd
+    if isinstance(x, (dt.date, pd.Timestamp, np.datetime64)):
+        return True
+    return isinstance(x, str) and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}([ T].*)?", x))
+
+
+def preparar_figura(fig) -> None:
+    """Formato chileno en los ejes de fecha y trazos distintos por serie. Respeta lo que el gráfico ya fija."""
+    dispersiones = [t for t in fig.data if t.type == "scatter"]
+    lineas = [t for t in dispersiones if (t.mode or "lines").startswith("lines") and t.showlegend is not False
+              and t.hoverinfo != "skip" and t.line.width != 0]
+    # Solo cuando los colores salen del orden automático (ahí se repiten los tonos): si el gráfico ya eligió colores o
+    # trazos (p. ej. la curva del Tesoro de la referencia aprobada), se respeta tal cual. Con 1–2 series el tono basta.
+    ya_elegidos = any(t.line.dash is not None for t in dispersiones) or any(t.line.color is not None for t in lineas)
+    if len(lineas) > 2 and not ya_elegidos:
+        for i, t in enumerate(lineas):
+            t.line.dash = TRAZOS_SERIES[i % len(TRAZOS_SERIES)]
+    ejes = set()
+    for t in fig.data:
+        x = getattr(t, "x", None)
+        if x is not None and len(x) and _es_fecha(x[0]):
+            ejes.add("xaxis" + (str(t.xaxis)[1:] if getattr(t, "xaxis", None) else ""))
+    for eje in ejes:
+        e = fig.layout[eje]
+        if not e.tickformat and not e.tickformatstops:
+            e.tickformatstops = FORMATO_FECHA_EJE
+        if not e.hoverformat:
+            e.hoverformat = FORMATO_FECHA_DETALLE
+
+
+def _fechas_y_series_chilenas() -> None:
+    """st.plotly_chart y st.date_input con formato chileno por omisión (solo con FRI 2.0, como Styler.format arriba)."""
+    import streamlit as st
+    from streamlit.delta_generator import DeltaGenerator
+    if getattr(DeltaGenerator.plotly_chart, "_fri_chileno", False):
+        return
+    grafico_original, fecha_original = DeltaGenerator.plotly_chart, DeltaGenerator.date_input
+
+    def plotly_chart(self, figure_or_data, *a, **kw):
+        if hasattr(figure_or_data, "data") and hasattr(figure_or_data, "layout"):
+            try:
+                preparar_figura(figure_or_data)
+            except Exception:   # solo presentación: un gráfico raro se muestra como venía
+                pass
+        return grafico_original(self, figure_or_data, *a, **kw)
+
+    def date_input(self, *a, **kw):
+        kw.setdefault("format", FORMATO_FECHA_CAMPO)
+        return fecha_original(self, *a, **kw)
+
+    plotly_chart._fri_chileno = date_input._fri_chileno = True
+    DeltaGenerator.plotly_chart, DeltaGenerator.date_input = plotly_chart, date_input
+    st.plotly_chart, st.date_input = st._main.plotly_chart, st._main.date_input
 
 
 def _base_heredada() -> str:
@@ -203,6 +286,11 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 [data-testid="stMetricValue"] {{ color: {ORANGE} !important; font-family: {SANS}; font-weight: 300; font-variant-numeric: tabular-nums; }}
 [data-testid="stExpander"] details {{ border-radius: 0 !important; border-color: {G200} !important; background: {WHITE} !important; }}
 [data-testid="stAlert"] {{ border-radius: 0 !important; }}
+/* Recuadro informativo (st.info): el celeste de Streamlit no está en la paleta; mismo aspecto que .fri2-limite */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {{ background: {O100} !important; border-left: 3px solid {ORANGE};
+  border-radius: 0 !important; color: {BLACK} !important; }}
+/* Campos de fecha: blancos como los demás campos (el tema les da el gris secundario) */
+[data-testid="stDateInput"] div {{ background-color: {WHITE} !important; }}
 [data-baseweb="select"] > div, [data-baseweb="input"], input, textarea {{ border-radius: 0 !important; background: {WHITE} !important; color: {BLACK} !important; }}
 [data-testid="stTab"] {{ font-family: {SANS}; }}
 [data-testid="stTab"][aria-selected="true"] {{ background: {WHITE} !important; box-shadow: inset 0 -3px 0 {ORANGE} !important; }}

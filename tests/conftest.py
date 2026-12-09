@@ -423,3 +423,17 @@ def cache_de_streamlit_limpia():
     yield
     st.cache_data.clear()
     st.cache_resource.clear()
+
+
+@pytest.fixture(autouse=True)
+def _restaurar_formato_fri2():
+    """fri2.estilos.aplicar() (que corre en las pruebas de AppTest de FRI 2.0) cambia los mapas de color de las tablas y
+    los valores por omisión de st.plotly_chart y st.date_input. Se restauran después de cada prueba, para que las de la
+    interfaz clásica sigan viendo los de siempre."""
+    import tabla_tooltips
+    from streamlit.delta_generator import DeltaGenerator
+    respaldo = (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, DeltaGenerator.plotly_chart,
+                DeltaGenerator.date_input, st.plotly_chart, st.date_input)
+    yield
+    (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, DeltaGenerator.plotly_chart,
+     DeltaGenerator.date_input, st.plotly_chart, st.date_input) = respaldo

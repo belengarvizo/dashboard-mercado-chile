@@ -38,7 +38,7 @@ DECISIONES DE DISEÑO
     - Sin signo «$» en los textos: Streamlit lo toma como fórmula matemática.
 """
 from __future__ import annotations
-from formato_numerico import fmt_cl  # Fase H: separadores chilenos en textos
+from formato_numerico import cifra, fmt_cl  # Fase H: separadores chilenos en textos
 
 import math
 
@@ -218,6 +218,20 @@ def _preparar_tabla(cruda: pd.DataFrame, spot: float, cuantos: int | None) -> pd
     return tabla
 
 
+# Decimales con que se muestra cada columna de la cadena (formato chileno: coma decimal y punto de miles).
+_DECIMALES_CADENA = {"Strike": 2, "Último": 2, "Bid": 2, "Ask": 2, "Volumen": 0, "Interés abierto": 0}
+
+
+def _cadena_para_mostrar(tabla: pd.DataFrame) -> pd.DataFrame:
+    """La misma tabla con las cifras escritas en formato chileno («6,41», «25.442», «18,2%»). Solo presentación: los
+    cálculos usan la tabla numérica de _preparar_tabla. Un dato vacío se muestra como «—»."""
+    vista = tabla.copy()
+    for columna, decimales in _DECIMALES_CADENA.items():
+        vista[columna] = [cifra(v, decimales) if pd.notna(v) else "—" for v in tabla[columna]]
+    vista["Vol. implícita (Yahoo)"] = [f"{cifra(v, 1)}%" if pd.notna(v) else "—" for v in tabla["Vol. implícita (Yahoo)"]]
+    return vista
+
+
 def _paso_cadena(macro: pd.DataFrame) -> None:
     st.markdown(
         "La **cadena de opciones** de hoy: todos los contratos de call y de put que se transan ahora mismo sobre "
@@ -249,10 +263,10 @@ def _paso_cadena(macro: pd.DataFrame) -> None:
     cuantos = CANTIDADES_DE_STRIKES[cuantos_nombre]
 
     st.subheader("Calls")
-    rfui._tabla(_preparar_tabla(calls, spot, cuantos), numericas=list(_COLUMNAS_CADENA.values())[1:], mostrar_todo=True)
+    rfui._tabla(_cadena_para_mostrar(_preparar_tabla(calls, spot, cuantos)), numericas=list(_COLUMNAS_CADENA.values())[1:], mostrar_todo=True)
     if puts is not None and not puts.empty:
         st.subheader("Puts")
-        rfui._tabla(_preparar_tabla(puts, spot, cuantos), numericas=list(_COLUMNAS_CADENA.values())[1:], mostrar_todo=True)
+        rfui._tabla(_cadena_para_mostrar(_preparar_tabla(puts, spot, cuantos)), numericas=list(_COLUMNAS_CADENA.values())[1:], mostrar_todo=True)
 
     st.caption(
         "**Último** = precio de la última operación cerrada (puede ser de hace rato si el contrato no se transa seguido); "
@@ -499,16 +513,26 @@ def _paso_black_scholes(macro: pd.DataFrame, precios: pd.DataFrame) -> None:
 # ---------------------------------------------------------------------------
 # Punto de entrada
 # ---------------------------------------------------------------------------
+# FRI 2.0 (fri2/derivados.py) dibuja su propia navegación y elige la subpestaña: la deja en esta clave de la sesión, en
+# la misma ejecución, justo antes de que se dibuje esta pantalla. Entonces no se repiten el título «Derivados» ni su
+# selector. Se lee y se borra (un solo uso), así la interfaz clásica nunca la ve. Sin la clave: pantalla completa.
+CLAVE_SUBPESTANA_EXTERNA = "fri2_dv_subpestana_externa"
+
+
 def render_derivados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
     """Tres subpestañas aprobadas (FRI_MASTER_SPEC §2.4): Valorización y Sensibilidades y escenarios usan el Financial
     Pricing Engine (pricing_ui.py); Mercado y volatilidad conserva los tres pasos de siempre sin cambios."""
     import pricing_ui  # import diferido: el motor solo se carga al abrir Derivados
 
-    st.header("Derivados")
     macro = rfui._recortar(df_macro)
     precios = rfui._precios_en_columnas(df_precios)
-    subpestana = st.segmented_control("Subpestaña de Derivados", pricing_ui.SUBPESTANAS, default=pricing_ui.SUBPESTANAS[0],
-                                      key="dv_subpestana", label_visibility="collapsed") or pricing_ui.SUBPESTANAS[0]
+    externa = st.session_state.pop(CLAVE_SUBPESTANA_EXTERNA, None)
+    if externa in pricing_ui.SUBPESTANAS:
+        subpestana = externa
+    else:
+        st.header("Derivados")
+        subpestana = st.segmented_control("Subpestaña de Derivados", pricing_ui.SUBPESTANAS, default=pricing_ui.SUBPESTANAS[0],
+                                          key="dv_subpestana", label_visibility="collapsed") or pricing_ui.SUBPESTANAS[0]
     # I-2b: el motor usa además la UF y el dólar observado oficiales del BCCh (fuera del recorte de Renta fija).
     import pricing_formularios as pf_form
     macro_motor = df_macro[df_macro["nombre"].isin(set(macro["nombre"]) | {pf_form.NOMBRE_UF, pf_form.NOMBRE_DOLAR_OBSERVADO})]         if df_macro is not None and not df_macro.empty else macro

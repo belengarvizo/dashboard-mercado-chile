@@ -193,6 +193,9 @@ CMAP_DIVERGENTE = LinearSegmentedColormap.from_list("rojo_verde", ["#d03b3b", "#
 CMAP_SECUENCIAL = LinearSegmentedColormap.from_list("azul_secuencial", ["#fcfcfb", "#2a78d6"])
 # Diverging azul-gris-rojo para la matriz de correlación (no es un juicio de valor bueno/malo, por eso no usa verde/rojo).
 COLORSCALE_CORRELACION = [[0.0, "#e34948"], [0.5, "#f0efec"], [1.0, "#2a78d6"]]
+if _MODO_FRI and fri_ui.modo_configurado() == "fri2":   # FRI 2.0: degradados de tabla con la paleta aprobada
+    import fri2.estilos as _estilos_fri2
+    CMAP_DIVERGENTE, CMAP_SECUENCIAL = _estilos_fri2.mapas_de_tabla()
 
 # Métricas de riesgo: ventana de volatilidad (días hábiles) y de VaR (~2 años calendario).
 VENTANA_VOLATILIDAD = 21

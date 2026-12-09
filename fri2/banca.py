@@ -121,7 +121,13 @@ def _entidades(t, inst, fecha, fecha_cap, comparar):
     for col in tabla.columns:
         if cmf.ROTULOS.get(next((k for k, v in nombres.items() if v == col), ""), ("", ""))[1] == "MM$":
             tabla[col] = tabla[col] / 1e6
-    st.dataframe(tabla.round(2), use_container_width=True, height=560)
+    # Formato chileno (coma decimal, punto de miles) solo en lo que se ve: las columnas siguen siendo numéricas, así que
+    # ordenar por un encabezado ordena por la cifra. La columna de nombres se fija a la izquierda y con ancho suficiente.
+    tabla.index.name = "Institución"
+    vista = tabla.style.format("{:.2f}", subset=list(tabla.select_dtypes("number").columns), na_rep="",
+                               decimal=",", thousands=".")
+    st.dataframe(vista, use_container_width=True, height=560,
+                 column_config={"_index": st.column_config.TextColumn("Institución", width="large", pinned=True)})
     c.nota("Montos en billones de pesos (bn); indicadores en %. Celdas vacías: la institución no informa ese indicador ese mes.")
 
 

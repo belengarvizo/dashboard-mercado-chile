@@ -23,7 +23,7 @@ def pestanas(clasica):
             def valorizar(cargadores):
                 c.texto(f"{c.etiqueta('obs')} {c.etiqueta('contr')} {c.etiqueta('sup')} {c.etiqueta('teo')} "
                         "La calculadora muestra el origen de cada insumo. Con «Comprender esta valorización» se ven el paso a paso, la metodología y la regulación.")
-                return clasica("Derivados")(cargadores)
+                return _calculadora(clasica, cargadores, 0)
             return valorizar
         if t == "Sensibilidades":
             return _sensibilidades_rutas(clasica)
@@ -31,7 +31,16 @@ def pestanas(clasica):
     return [(t, hacer(t)) for t in TABS]
 
 
-SUBPESTANA_CALCULADORA = "dv_subpestana"   # clave del selector de la calculadora original (derivados_ui.render_derivados)
+SUBPESTANA_CALCULADORA = "dv_subpestana"
+
+
+def _calculadora(clasica, cargadores, indice: int):
+    """La calculadora de Derivados en la subpestaña `indice` (0 Valorización, 1 Sensibilidades, 2 Mercado y volatilidad),
+    sin su título ni su selector propios: la navegación es la de FRI 2.0 (antes se veían dos barras de pestañas)."""
+    import derivados_ui
+    import pricing_ui
+    st.session_state[derivados_ui.CLAVE_SUBPESTANA_EXTERNA] = pricing_ui.SUBPESTANAS[indice]
+    return clasica("Derivados")(cargadores)   # clave del selector de la calculadora original (derivados_ui.render_derivados)
 
 
 def _sensibilidades_rutas(clasica):
@@ -49,7 +58,7 @@ def _sensibilidades_rutas(clasica):
             st.session_state[SUBPESTANA_CALCULADORA] = destino
         if elegido == opciones[0]:
             c.nota("Usan el mismo contrato definido en «Valorización». Si aún no defines uno, la pantalla lo indica.")
-        return clasica("Derivados")(cargadores)
+        return _calculadora(clasica, cargadores, 1 if elegido == opciones[0] else 2)
     accion.opciones, accion.clave = opciones, "fri2_der_sens"
     return accion
 
