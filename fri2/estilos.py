@@ -50,6 +50,8 @@ TRAZOS_SERIES = ["solid", "solid", "dash", "dash", "dot", "dot"]
 # Magnitudes sin signo (volatilidad, beta, R²): blanco → gris. Tonos claros: el texto negro se lee en toda la escala.
 DEGRADADO_VARIACION = [O300, WHITE, O300]
 DEGRADADO_MAGNITUD = [WHITE, G400]
+# Matriz de correlación (Plotly): negativa en gris, cero en blanco, positiva en naranjo (no es un juicio bueno/malo).
+ESCALA_CORRELACION = [[0.0, G500], [0.5, WHITE], [1.0, ORANGE]]
 
 
 def mapas_de_tabla():
@@ -291,6 +293,16 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 /* Recuadro informativo (st.info): el celeste de Streamlit no está en la paleta; mismo aspecto que .fri2-limite */
 [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {{ background: {O100} !important; border-left: 3px solid {ORANGE};
   border-radius: 0 !important; color: {BLACK} !important; }}
+/* Avisos (st.warning, st.error) y confirmaciones (st.success): sin amarillo, rosado ni verde. Aviso = naranjo 100 con borde
+   naranjo; error = naranjo 200 (más intenso); confirmación = gris 100 con borde negro. Texto siempre negro. */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{ background: {O100} !important;
+  border-left: 3px solid {ORANGE}; border-radius: 0 !important; color: {BLACK} !important; }}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {{ background: {O200} !important;
+  border-left: 3px solid {ORANGE}; border-radius: 0 !important; color: {BLACK} !important; }}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {{ background: {G100} !important;
+  border-left: 3px solid {BLACK}; border-radius: 0 !important; color: {BLACK} !important; }}
+[data-testid="stAlertContainer"] [data-testid^="stAlertContent"], [data-testid="stAlertContainer"] [data-testid^="stAlertContent"] * {{
+  color: {BLACK} !important; }}
 /* Campos de fecha: blancos como los demás campos (el tema les da el gris secundario) */
 [data-testid="stDateInput"] div {{ background-color: {WHITE} !important; }}
 [data-baseweb="select"] > div, [data-baseweb="input"], input, textarea {{ border-radius: 0 !important; background: {WHITE} !important; color: {BLACK} !important; }}

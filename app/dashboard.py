@@ -193,9 +193,13 @@ CMAP_DIVERGENTE = LinearSegmentedColormap.from_list("rojo_verde", ["#d03b3b", "#
 CMAP_SECUENCIAL = LinearSegmentedColormap.from_list("azul_secuencial", ["#fcfcfb", "#2a78d6"])
 # Diverging azul-gris-rojo para la matriz de correlación (no es un juicio de valor bueno/malo, por eso no usa verde/rojo).
 COLORSCALE_CORRELACION = [[0.0, "#e34948"], [0.5, "#f0efec"], [1.0, "#2a78d6"]]
-if _MODO_FRI and fri_ui.modo_configurado() == "fri2":   # FRI 2.0: degradados de tabla con la paleta aprobada
+# Histograma de retornos (barras) y curva normal superpuesta.
+COLOR_HISTOGRAMA, COLOR_CURVA_NORMAL = "#2a78d6", "#e34948"
+if _MODO_FRI and fri_ui.modo_configurado() == "fri2":   # FRI 2.0: degradados, correlación e histogramas con la paleta aprobada
     import fri2.estilos as _estilos_fri2
     CMAP_DIVERGENTE, CMAP_SECUENCIAL = _estilos_fri2.mapas_de_tabla()
+    COLORSCALE_CORRELACION = _estilos_fri2.ESCALA_CORRELACION
+    COLOR_HISTOGRAMA, COLOR_CURVA_NORMAL = _estilos_fri2.O300, _estilos_fri2.BLACK
 
 # Métricas de riesgo: ventana de volatilidad (días hábiles) y de VaR (~2 años calendario).
 VENTANA_VOLATILIDAD = 21
@@ -3915,11 +3919,11 @@ if _seccion == "Riesgo":
                     fig_hist = go.Figure()
                     fig_hist.add_trace(go.Histogram(
                         x=r, histnorm="probability density", name="Real",
-                        marker_color="#2a78d6", opacity=0.75,
+                        marker_color=COLOR_HISTOGRAMA, opacity=0.75,
                     ))
                     fig_hist.add_trace(go.Scatter(
                         x=xs, y=normal_pdf, mode="lines", name="Normal",
-                        line=dict(color="#e34948", width=2),
+                        line=dict(color=COLOR_CURVA_NORMAL, width=2),
                     ))
                     fig_hist.update_layout(
                         title=nombre, showlegend=False, height=280,
