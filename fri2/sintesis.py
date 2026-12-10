@@ -57,7 +57,7 @@ def mostrar(cargadores: dict) -> None:
         c.cifra_serie("IPC, variación anual", s["ipc"], "%", 1, mensual=True, var_unidad="pp"),
         c.cifra_serie("Imacec, variación anual", s["imacec"], "%", 1, mensual=True, var_unidad="pp"),
         _usd(s["usd"]),
-        c.cifra_serie("Unidad de fomento", s["uf"], "$", 2, var_unidad="$"),
+        c.cifra_serie("Unidad de fomento", s["uf"], "CLP", 2, var_unidad="CLP"),
         c.cifra_serie("Desocupación", s["des"], "%", 1, mensual=True, var_unidad="pp"),
     ])
     c.seccion("Entorno internacional", "Fuentes: Reserva Federal (FRED), BCCh y, si está autorizado, Yahoo Finance")
@@ -125,7 +125,7 @@ def _usd(s: pd.Series) -> str:
     if s.empty:
         return c.cifra("Dólar observado", "No disponible", na=True)
     v = _pct(s, 365)
-    return c.cifra("Dólar observado", c.n(s.iloc[-1], 2), "$", c.variacion(v, 1, "%", "12 meses"), negativa=False,
+    return c.cifra("Dólar observado", c.n(s.iloc[-1], 2), "CLP", c.variacion(v, 1, "%", "12 meses"), negativa=False,
                    meta=f"Dato de {s.index[-1]:%d-%m-%Y} · publicado por el BCCh (operaciones del día hábil anterior)")
 
 

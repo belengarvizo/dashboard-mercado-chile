@@ -233,11 +233,11 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-cifra .valor {{ font-family: {SANS}; font-weight: {TIPO['cifra'][1]}; font-size: {TIPO['cifra'][0]}px; letter-spacing: -0.8px;
   color: {ORANGE}; line-height: 1.05; margin: 6px 0 4px 0; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }}
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {{
-  .fri2-cifra .valor .num, [data-testid="stMetricValue"] div, .fri-kpi .valor, .fri-kpi .v {{ background-image: {DEGRADADO_CIFRA};
+  .fri2-cifra .valor .num, .fri2-cifra .valor small, [data-testid="stMetricValue"] div, .fri-kpi .valor, .fri-kpi .v {{ background-image: {DEGRADADO_CIFRA};
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: {ORANGE};
     filter: drop-shadow(0 1px 1px rgba({int(ORANGE[1:3],16)},{int(ORANGE[3:5],16)},{int(ORANGE[5:7],16)},.10)); }}
 }}
-.fri2-cifra .valor small {{ font-size: {TIPO['cifra_unidad'][0]}px; font-weight: 400; color: {BLACK}; -webkit-text-fill-color: {BLACK}; margin-left: 4px; letter-spacing: 0; }}
+.fri2-cifra .valor small {{ font-size: {TIPO['cifra_unidad'][0]}px; font-weight: 400; color: {ORANGE}; margin-left: 4px; letter-spacing: 0; }}   /* unidad pequeña con el mismo degradado de la cifra */
 .fri2-cifra .var {{ font-size: 13px; color: {BLACK}; font-variant-numeric: tabular-nums; }}
 .fri2-cifra .var .flecha, .chip {{ color: {BLACK} !important; font-weight: 600; }}
 .fri2-cifra .meta {{ font-size: 11.5px; color: {TEXTO_3}; margin-top: 4px; }}
