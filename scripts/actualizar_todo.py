@@ -51,6 +51,7 @@ from scripts.actualizar_noticias import actualizar_todas_las_noticias
 from scripts.generar_brief import generar_brief_diario
 from scripts import publicar_informe_semanal as semanal
 from scripts.actualizar_cmf import actualizar_estadisticas_cmf
+from scripts.actualizar_cochilco import actualizar as actualizar_cochilco
 import politica_fuentes as pf  # M-Y1
 
 # `fuente` es la clave que el paso usa al registrar en errores_actualizacion
@@ -65,6 +66,7 @@ PASOS = [
     Paso("Series del BCCh", actualizar_todas_las_series, True, "bcch"),
     Paso("Acciones del IPSA", actualizar_todas_las_acciones, True, "yfinance"),
     Paso("Estadísticas bancarias (CMF)", actualizar_estadisticas_cmf, False, "cmf"),   # FRI 2.0 · Banca; no crítico
+    Paso("Producción de cobre (Cochilco, lunes)", actualizar_cochilco, False, "cochilco"),   # 10-12-2026; no crítico y semanal
 ]
 # Informe semanal: solo con FRI_INFORME_SEMANAL_AUTOMATICO=si (apagado por defecto). Va PRIMERO para publicar a las 10:00 de
 # Santiago y no después de la descarga diaria, que puede tardar más de una hora. Es no crítico y por sí solo no hace nada fuera del
@@ -95,6 +97,7 @@ LIMITE_SEGUNDOS_POR_FUENTE = {
     # tener éxito.
     "brief": 10 * 60,
     "informe_semanal": 5 * 60,
+    "cochilco": 5 * 60,
     "cmf": 10 * 60,
     "bcch": 45 * 60,
     "yfinance": 45 * 60,

@@ -37,7 +37,7 @@ def pestanas(clasica, v1, original, varias, rotulos, apartados):
         "Panorama de mercados": v1("mercados", "Panorama general"),
         "Acciones IPSA": clasica("Acciones IPSA"), "Atribución IPSA": clasica("Atribución IPSA"),
         "ETF y renta variable": clasica("Renta Variable y ETFs"), "Divisas y carry trade": clasica("FX y Carry Trade"),
-        "Materias primas": clasica("Commodities"),
+        "Materias primas": varias(_produccion_cobre, clasica("Commodities")),
         "Panorama de riesgo del IPSA": v1("riesgo", "Panorama general"),
         "VaR, volatilidad y stress test": clasica("Riesgo"),
         "Correlaciones y carteras": (original("Abrir el Laboratorio Financiero completo (original): CAPM, alfa de Jensen, restricciones sectoriales, "
@@ -69,6 +69,23 @@ def _curvas_chile(cargadores) -> None:
     from fri import grafo
     grafo.bloque(["curva-soberana", "curva-derivados", "tasa-real"])
     st.divider()
+
+
+def _produccion_cobre(cargadores) -> None:
+    """Producción chilena de cobre de mina (Cochilco, mensual desde 2014), antes de las materias primas de siempre (10-12-2026)."""
+    import fuente_cochilco as fc
+    s = d.serie(cargadores["macro"](), fc.NOMBRE_PRODUCCION)
+    c.seccion("Producción chilena de cobre", "Cochilco · mensual, miles de toneladas de cobre fino")
+    if s.empty:
+        c.limite("Aún no hay datos de producción de Cochilco en la base: el cron los carga los lunes (paso no crítico).")
+        return
+    a, b = st.columns([1, 2.4], gap="large")
+    with a:
+        c.cifras([c.cifra_serie("Producción de cobre de mina", s, "mil t", 1, mensual=True, var_unidad="mil t")])
+    with b:
+        c.grafico([("Producción mensual", s)], " mil t", 300, 1, barras=True)
+    c.nota(f"Fuente: {fc.FUENTE}, «Producción de Cobre Mina por Empresa Mensual» (total Chile, cobre fino comerciable). "
+           "La variación compara con el mismo mes del año anterior, porque la producción tiene estacionalidad.")
 
 
 def _aviso_stress(_cargadores) -> None:

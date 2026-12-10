@@ -26,7 +26,8 @@ def test_el_catalogo_es_exactamente_lo_que_descarga_el_cron():
     import actualizar_acciones as aa
     import actualizar_bcch as a
     macro = {s.id for s in cs.catalogo() if s.tabla == "series_macro" and not s.id.startswith("CMF.")}
-    assert macro == {j["codigo"] for j in a._construir_jobs()} | {a.CODIGO_UST10, a.CODIGO_UST2}
+    import fuente_cochilco as fc
+    assert macro == {j["codigo"] for j in a._construir_jobs()} | {a.CODIGO_UST10, a.CODIGO_UST2} | set(fc.SERIES_EXCEL)
     assert {s.id for s in cs.catalogo() if s.tabla == "precios_acciones"} == set(aa.TICKERS_A_DESCARGAR)
     import fuente_cmf as cmf
     assert {s.id for s in cs.catalogo() if s.id.startswith("CMF.")} == {f"CMF.{k}.*" for k in cmf.ROTULOS}

@@ -49,12 +49,13 @@ UNIDADES = {
     "mm_eur_encadenados": "millones de euros encadenados (volumen real)",
     "precio": "precio de cierre en la moneda de cotización del instrumento",
     "nivel_indice_bursatil": "puntos de índice bursátil",
+    "miles_toneladas": "miles de toneladas métricas",
 }
 
 # Claves de la matriz de licencias (C3: docs/FRI/FRI2_FASE_C3_LICENCIAS.md). Aquí solo se asignan; el estado se decide allá.
 LICENCIAS = ("bcch", "bcch_siid", "ine_via_bcch", "cmf", "fred_fed_junta", "fred_fed_ny", "fred_fed_chicago", "fred_bls",
              "fred_bea", "fred_dol", "fred_moodys", "fred_ocde", "fred_eurostat", "fred_bce", "fred_boe", "fred_derivada",
-             "fred_ice", "yahoo", "damodaran")
+             "fred_ice", "yahoo", "damodaran", "cochilco")
 
 # Clase y condición resumida de cada licencia según la auditoría C3 (consulta 2026-12-04). A = respaldada por condiciones
 # verificables; B = sujeta a condiciones; C = permiso no confirmado; D = restringida; E = descartada. No es opinión jurídica.
@@ -81,6 +82,8 @@ CONDICIONES = {
     "fred_moodys": ("D", "Moody's prohíbe copiar o reproducir su información sin consentimiento escrito previo."),
     "yahoo": ("D", "Los términos de Yahoo prohíben la descarga automatizada, el uso comercial y la redistribución."),
     "damodaran": ("B", "Uso informal permitido con reconocimiento; sin licencia formal."),
+    "cochilco": ("B", "Organismo público chileno; incorporado como fuente oficial de FRI por decisión de la propietaria (08-12-2026). "
+                      "No se encontraron términos de reproducción en las páginas leídas: se cita la fuente."),
 }
 
 
@@ -330,9 +333,22 @@ def _precios() -> list[Serie]:
     return salida
 
 
+def _cochilco() -> list[Serie]:
+    """Producción chilena de cobre de mina de Cochilco (fuente_cochilco.SERIES_EXCEL), mensual desde 2014. No reemplaza al BCCh."""
+    import fuente_cochilco as fc
+    salida = []
+    for codigo, (pagina, titulo, columna, unidad, factor, nombre) in fc.SERIES_EXCEL.items():
+        salida.append(Serie(codigo, nombre, f"Excel «{titulo}», columna «{columna}»", "series_macro", "Cochilco (Excel público)",
+                            "actualizar_cochilco.actualizar", fc.FUENTE, "mensual", "produccion", "Chile",
+                            "miles de toneladas métricas de cobre fino", unidad, "no aplica", "no aplica", "total del mes", "cochilco",
+                            fc.PAGINAS_EXCEL[pagina],
+                            notas="Archivo histórico mensual; su continuidad depende de que Cochilco lo actualice (al 10-12-2026 llega a sep-2026)."))
+    return salida
+
+
 @lru_cache(maxsize=1)
 def catalogo() -> tuple[Serie, ...]:
-    return tuple([_desde_job(j) for j in _jobs()] + _cmf() + _precios())
+    return tuple([_desde_job(j) for j in _jobs()] + _cmf() + _precios() + _cochilco())
 
 
 def por_id(i: str) -> Serie | None:
