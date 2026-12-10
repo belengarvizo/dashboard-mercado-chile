@@ -12,7 +12,7 @@ import html
 import pandas as pd
 
 from formato_numerico import a_chileno
-from fri2.estilos import BLACK, G100, G200, G400, G500, ORANGE, SANS, TEXTO_2, TEXTO_3
+from fri2.estilos import BLACK, G100, G200, G400, G500, ORANGE, SANS, TEXTO_2, TEXTO_3, WHITE
 
 # Grupo de cada encabezado (los cortos que ya usan las secciones). Lo que no está aquí va sin grupo.
 GRUPO_POR_COLUMNA = {
@@ -49,6 +49,9 @@ CSS = f"""
 .fri2-tb-al_dia {{ background:{ORANGE}; }}
 .fri2-tb-rezago {{ background:{G500}; }}
 .fri2-tb-atrasado {{ background:transparent; border:1.5px solid {G500}; width:7px; height:7px; }}
+.fri2-tb-desplazable {{ overflow-y: auto; border: 1px solid {G200}; }}
+.fri2-tb-desplazable .fri2-tb {{ border: none !important; }}
+.fri2-tb-desplazable thead th {{ position: sticky; top: 0; background: {WHITE} !important; z-index: 1; }}
 .fri2-tb-pie {{ display:flex; flex-wrap:wrap; gap:8px 28px; align-items:center; font-family:{SANS}; font-size:13px;
   color:{TEXTO_2}; margin:12px 2px 4px; }}
 .fri2-tb-pie .fri2-tb-conteo {{ margin-left:auto; color:{BLACK}; }}
@@ -136,3 +139,78 @@ def tabla_generica(datos: pd.DataFrame, _divergentes, _secuenciales, formatos: d
 
     return (TOOLTIP_CSS + CSS + '<table class="fri2-tb">' + encabezados(columnas, titulo_primera_columna, izquierda=[c for c in mostradas if c not in numericas])
             + "<tbody>" + "".join(filas) + "</tbody></table>")
+
+
+# ---- Tablas simples de FRI 1.0 (st.dataframe) con el mismo estilo ----
+MAX_FILAS_COMO_HTML = 200
+PARAMETROS_COMPATIBLES = {"use_container_width", "width", "height", "hide_index"}
+
+
+def _texto_plano(valor) -> str:
+    from formato_numerico import cifra
+    if valor is None or (not isinstance(valor, str) and pd.api.types.is_scalar(valor) and pd.isna(valor)):
+        return "—"
+    if isinstance(valor, bool):
+        return "Sí" if valor else "No"
+    if isinstance(valor, (int,)) or (hasattr(valor, "dtype") and pd.api.types.is_integer_dtype(getattr(valor, "dtype", None))):
+        return cifra(float(valor), 0)
+    if isinstance(valor, float) or pd.api.types.is_float(valor):
+        return cifra(float(valor), 2)
+    if isinstance(valor, pd.Timestamp):
+        return valor.strftime("%d-%m-%Y")
+    return html.escape(str(valor))
+
+
+FILAS_SIN_DESPLAZAMIENTO = 12   # más filas: alto máximo con desplazamiento interno y encabezado fijo (como st.dataframe)
+
+
+def con_desplazamiento(contenido: str, filas: int, alto=None) -> str:
+    if isinstance(alto, (int, float)) and alto > 0:
+        maximo = int(alto)
+    elif filas > FILAS_SIN_DESPLAZAMIENTO:
+        maximo = 38 * FILAS_SIN_DESPLAZAMIENTO + 50
+    else:
+        return contenido
+    return f'<div class="fri2-tb-desplazable" style="max-height:{maximo}px">{contenido}</div>'
+
+
+def tabla_desde_dataframe(data, hide_index=None, derecha=()) -> str | None:
+    """HTML con el estilo de FRI 2.0 para un DataFrame o un Styler de pandas, o None si conviene dejar st.dataframe
+    (tabla larga, columnas de varios niveles, u otro tipo de datos). Con un Styler se usan sus textos ya formateados."""
+    from pandas.io.formats.style import Styler
+    estilo = data if isinstance(data, Styler) else None
+    df = estilo.data if estilo is not None else data
+    if not isinstance(df, pd.DataFrame) or df.empty or len(df) > MAX_FILAS_COMO_HTML:
+        return None
+    if isinstance(df.columns, pd.MultiIndex) or isinstance(df.index, pd.MultiIndex):
+        return None
+    ocultas = set(getattr(estilo, "hidden_columns", []) or []) if estilo is not None else set()
+    posiciones = [j for j in range(df.shape[1]) if j not in ocultas]
+    if hide_index is None:
+        hide_index = isinstance(df.index, pd.RangeIndex) or bool(estilo is not None and getattr(estilo, "hide_index_", [False])[0])
+    numericas = {j for j in posiciones if pd.api.types.is_numeric_dtype(df.dtypes.iloc[j]) and not pd.api.types.is_bool_dtype(df.dtypes.iloc[j])}
+    numericas |= {j for j in posiciones if df.columns[j] in set(derecha)}   # cifras ya formateadas como texto
+
+    def texto(i, j):
+        valor = df.iat[i, j]
+        if estilo is not None:
+            try:
+                return str(estilo._display_funcs[(i, j)](valor))
+            except Exception:   # noqa: BLE001
+                pass
+        return _texto_plano(valor)
+
+    filas = []
+    for i in range(len(df)):
+        celdas = [] if hide_index else [f'<td class="fri2-tb-izq fri2-tb-ticker">{html.escape(str(df.index[i]))}</td>']
+        for j in posiciones:
+            clase = "" if j in numericas else "fri2-tb-izq"
+            celdas.append(f'<td class="{clase}">{texto(i, j)}</td>')
+        filas.append("<tr>" + "".join(celdas) + "</tr>")
+    titulos = [str(df.columns[j]) for j in posiciones]
+    izquierda = [str(df.columns[j]) for j in posiciones if j not in numericas]
+    if hide_index:   # sin columna de índice: el primer encabezado es el de la primera columna
+        cab = encabezados([("", t) for t in titulos[1:]], titulos[0], izquierda=izquierda) if titulos else ""
+    else:
+        cab = encabezados([("", t) for t in titulos], str(df.index.name or ""), izquierda=izquierda)
+    return CSS + '<table class="fri2-tb">' + cab + "<tbody>" + "".join(filas) + "</tbody></table>"

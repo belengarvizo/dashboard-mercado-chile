@@ -97,6 +97,19 @@ def aplicar() -> None:
     tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL = mapas_de_tabla()
     import fri2.tablas    # tablas de instrumentos: grupos de columnas, cifras en negro, sin degradados
     tabla_tooltips.RENDERIZADOR_ALTERNATIVO = fri2.tablas.tabla_generica
+    import renta_fija_ui  # tablas simples (bonos, curvas, cadena de opciones): mismo estilo; cifras ya vienen como texto
+    if not getattr(renta_fija_ui._tabla, "_fri2", False):
+        original_tabla = renta_fija_ui._tabla
+
+        def _tabla(datos, numericas=(), mostrar_todo: bool = False):
+            import streamlit as st
+            contenido = fri2.tablas.tabla_desde_dataframe(datos, True, numericas)
+            if contenido is None:
+                return original_tabla(datos, numericas, mostrar_todo)
+            st.markdown(contenido if mostrar_todo else fri2.tablas.con_desplazamiento(contenido, len(datos)), unsafe_allow_html=True)
+
+        _tabla._fri2 = True
+        renta_fija_ui._tabla = _tabla
     from fri import riesgo   # mapa de calor de correlaciones con la paleta aprobada (−1 gris · 0 blanco · +1 naranja)
     riesgo.ESCALA[:] = [[0.0, G500], [0.5, WHITE], [1.0, ORANGE]]
 
@@ -141,17 +154,48 @@ def preparar_figura(fig) -> None:
             e.hoverformat = FORMATO_FECHA_DETALLE
 
 
+# Colores de FRI 1.0 que siguen escritos a mano en gráficos heredados (renta fija, Laboratorio Financiero, atribución, grupos de
+# ETF, correlaciones): cada uno pasa a un color de la paleta, elegido para que las series de un mismo gráfico sigan distinguiéndose.
+TRADUCCION_COLORES = {
+    "#2a78d6": ORANGE, "blue": ORANGE,                                      # azules → naranjo institucional
+    "#e34948": BLACK, "#d03b3b": BLACK, "#2b2b2b": BLACK, "red": BLACK,      # rojos → negro
+    "#0ca30c": G500, "#1baf7a": G500, "green": G500,                         # verdes → gris 500
+    "#8a8f98": G500, "#898781": G500, "#8a8a8a": G400,                       # grises fuera de la paleta → grises de la paleta
+    "#eda100": O300, "#eb6834": O400, "#d68a2a": O400, "#e87ba4": O200, "#4a3aa7": G400,
+    "#f0efec": WHITE, "#f5f5f2": WHITE, "#fcfcfb": WHITE,                    # centros de escalas divergentes → blanco
+}
+
+
+def _traducir(valor):
+    if isinstance(valor, str):
+        return TRADUCCION_COLORES.get(valor.strip().lower(), valor)
+    if isinstance(valor, dict):
+        return {k: _traducir(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return type(valor)(_traducir(v) for v in valor)
+    return valor
+
+
+def recolorear(fig):
+    """La misma figura con los colores de FRI 1.0 traducidos a la paleta (devuelve una figura nueva solo si cambió algo)."""
+    import plotly.graph_objects as go
+    original = fig.to_dict()
+    traducida = _traducir(original)
+    return go.Figure(traducida) if traducida != original else fig
+
+
 def _fechas_y_series_chilenas() -> None:
     """st.plotly_chart y st.date_input con formato chileno por omisión (solo con FRI 2.0, como Styler.format arriba)."""
     import streamlit as st
     from streamlit.delta_generator import DeltaGenerator
     if getattr(DeltaGenerator.plotly_chart, "_fri_chileno", False):
         return
-    grafico_original, fecha_original = DeltaGenerator.plotly_chart, DeltaGenerator.date_input
+    grafico_original, fecha_original, tabla_original = DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe
 
     def plotly_chart(self, figure_or_data, *a, **kw):
         if hasattr(figure_or_data, "data") and hasattr(figure_or_data, "layout"):
             try:
+                figure_or_data = recolorear(figure_or_data)
                 preparar_figura(figure_or_data)
             except Exception:   # solo presentación: un gráfico raro se muestra como venía
                 pass
@@ -161,9 +205,24 @@ def _fechas_y_series_chilenas() -> None:
         kw.setdefault("format", FORMATO_FECHA_CAMPO)
         return fecha_original(self, *a, **kw)
 
-    plotly_chart._fri_chileno = date_input._fri_chileno = True
-    DeltaGenerator.plotly_chart, DeltaGenerator.date_input = plotly_chart, date_input
-    st.plotly_chart, st.date_input = st._main.plotly_chart, st._main.date_input
+    def dataframe(self, data=None, *a, **kw):
+        # Tablas simples de FRI 1.0 con el estilo de FRI 2.0. Las que usan selección, configuración de columnas u otras
+        # opciones (o son largas) siguen siendo st.dataframe, para no perder funciones.
+        if not a and set(kw) <= tablas_fri2.PARAMETROS_COMPATIBLES:
+            try:
+                contenido = tablas_fri2.tabla_desde_dataframe(data, kw.get("hide_index"))
+            except Exception:   # noqa: BLE001  solo presentación
+                contenido = None
+            if contenido is not None:
+                filas = len(getattr(data, "data", data))
+                alto = kw.get("height") if isinstance(kw.get("height"), (int, float)) else None
+                return self.markdown(tablas_fri2.con_desplazamiento(contenido, filas, alto), unsafe_allow_html=True)
+        return tabla_original(self, data, *a, **kw)
+
+    import fri2.tablas as tablas_fri2
+    plotly_chart._fri_chileno = date_input._fri_chileno = dataframe._fri_chileno = True
+    DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe = plotly_chart, date_input, dataframe
+    st.plotly_chart, st.date_input, st.dataframe = st._main.plotly_chart, st._main.date_input, st._main.dataframe
 
 
 def _base_heredada() -> str:
@@ -295,6 +354,13 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 .stButton button[kind="primary"], [data-testid="stDownloadButton"] button[kind="primary"] {{ background: {ORANGE} !important; border-color: {ORANGE} !important; color: {WHITE} !important; }}
 [data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 0 !important; border-color: {G200} !important; background: {WHITE} !important; box-shadow: none !important; }}
 [data-testid="stMetricValue"] {{ color: {ORANGE} !important; font-family: {SANS}; font-weight: 300; font-variant-numeric: tabular-nums; }}
+/* Recuadros de cifras de FRI 1.0 (st.metric) con el aspecto de las tarjetas de FRI 2.0 (.fri2-cifra) */
+[data-testid="stMetric"] {{ padding: 16px 16px 12px 16px !important; border: 1px solid {G200} !important; border-radius: 6px !important;
+  background: {WHITE} !important; box-shadow: 0 1px 2px rgba(0,0,0,.03) !important; }}
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] p {{ font-size: 14px !important; color: {BLACK} !important; }}
+[data-testid="stMetricValue"] {{ font-size: 40px !important; letter-spacing: -0.8px; line-height: 1.1; }}
+[data-testid="stMetricDelta"] {{ color: {BLACK} !important; }}
+[data-testid="stMetricDelta"] svg {{ fill: {BLACK} !important; color: {BLACK} !important; }}
 [data-testid="stExpander"] details {{ border-radius: 0 !important; border-color: {G200} !important; background: {WHITE} !important; }}
 [data-testid="stAlert"] {{ border-radius: 0 !important; }}
 /* Recuadro informativo (st.info): el celeste de Streamlit no está en la paleta; mismo aspecto que .fri2-limite */
@@ -310,6 +376,9 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
   border-left: 3px solid {BLACK}; border-radius: 0 !important; color: {BLACK} !important; }}
 [data-testid="stAlertContainer"] [data-testid^="stAlertContent"], [data-testid="stAlertContainer"] [data-testid^="stAlertContent"] * {{
   color: {BLACK} !important; }}
+/* Títulos grandes de las secciones de FRI 1.0 (st.title / st.header): el menú ya indica la sección (10-12-2026).
+   Los subtítulos de cada bloque (st.subheader, h3) se mantienen. */
+[data-testid="stHeading"]:has(h1), [data-testid="stHeading"]:has(h2) {{ display: none !important; }}
 /* Campos de fecha: blancos como los demás campos (el tema les da el gris secundario) */
 [data-testid="stDateInput"] div {{ background-color: {WHITE} !important; }}
 [data-baseweb="select"] > div, [data-baseweb="input"], input, textarea {{ border-radius: 0 !important; background: {WHITE} !important; color: {BLACK} !important; }}

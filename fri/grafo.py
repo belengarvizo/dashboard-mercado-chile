@@ -244,10 +244,12 @@ def lineas(nodo: Nodo, macro=None, tipos: tuple[str, ...] | None = None) -> list
     return salida
 
 
-def bloque(ids: list[str], macro=None, titulo: str = "Conexiones: con qué se relaciona") -> None:
+def bloque(ids: list[str], macro=None, titulo: str = "Conexiones: con qué se relaciona", conservar_en_fri2: bool = False) -> None:
     """Desplegable con las conexiones de los conceptos de una pantalla financiera (texto y enlaces; nunca un diagrama)."""
     import os
     fri2 = os.environ.get("FRI_INTERFAZ", "").strip().lower() == "fri2"   # FRI 2.0: misma información, sin exponer la red
+    if fri2 and not conservar_en_fri2:   # 10-12-2026: en FRI 2.0 no se muestra (salvo Banca, que se mantiene); los conceptos
+        return                          # ya se explican en el cuadro al pasar el cursor
     if fri2 and titulo == "Conexiones: con qué se relaciona":
         titulo = "Conceptos relacionados"
     with st.expander(titulo):

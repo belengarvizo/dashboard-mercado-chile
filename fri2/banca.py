@@ -210,7 +210,7 @@ def _solvencia(t, inst, fecha, fecha_cap, comparar):
            "Pilar II («una estimación acorde a las instrucciones entregadas a cada entidad», según la propia CMF) y colchones de conservación y "
            "contracíclico (RAN 21-11, 21-12, 21-13). Un índice agregado no prueba que cada banco cumpla todos sus requerimientos.")
     from fri import grafo
-    grafo.bloque(["ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8"])
+    grafo.bloque(["ran-21-1", "ran-21-6", "ran-21-7", "ran-21-8"], conservar_en_fri2=True)   # Banca se mantiene (10-12-2026)
 
 
 def _riesgos(t, inst, fecha, fecha_cap, comparar):
@@ -231,7 +231,7 @@ def _riesgos(t, inst, fecha, fecha_cap, comparar):
     c.seccion("Gasto en pérdidas crediticias", "acumulado del año, billones de pesos")
     _historia(t, "perdidas_crediticias", inst, comparar, " bn", 2, 1e6)
     from fri import grafo
-    grafo.bloque(["riesgo-contraparte", "ran-21-6"])
+    grafo.bloque(["riesgo-contraparte", "ran-21-6"], conservar_en_fri2=True)
 
 
 def _regulacion(t, inst, fecha, fecha_cap, comparar):

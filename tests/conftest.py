@@ -431,9 +431,10 @@ def _restaurar_formato_fri2():
     los valores por omisión de st.plotly_chart y st.date_input. Se restauran después de cada prueba, para que las de la
     interfaz clásica sigan viendo los de siempre."""
     import tabla_tooltips
+    import renta_fija_ui
     from streamlit.delta_generator import DeltaGenerator
     respaldo = (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
-                DeltaGenerator.plotly_chart, DeltaGenerator.date_input, st.plotly_chart, st.date_input)
+                DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla)
     yield
     (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
-     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, st.plotly_chart, st.date_input) = respaldo
+     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla) = respaldo

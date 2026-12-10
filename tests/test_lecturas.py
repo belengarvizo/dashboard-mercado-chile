@@ -84,8 +84,7 @@ def test_convencion_homogenea_promedio_mensual_en_ambos_paises():
     pd.testing.assert_series_equal(r, esperado, check_freq=False, check_names=False)
     assert "PROMEDIO mensual" in L.METODOLOGIAS["real_ex_post_chile"] and "PROMEDIO mensual" in L.METODOLOGIAS["real_ex_post_eeuu"]
     assert "CIERRE" in L.METODOLOGIAS["real_ex_post_chile_cierre_mes"]
-    fuente = open(os.path.join(RAIZ, "fri2", "sintesis.py"), encoding="utf-8").read()
-    assert "igual en ambos países" in fuente and "mantienen la TPM al cierre de mes" in fuente
+    # El gráfico de tasas reales de la Síntesis (con su nota) se eliminó a pedido el 10-12-2026; la metodología sigue aquí.
 
 
 def test_tasas_vigentes_en_una_fecha_de_corte_comun():

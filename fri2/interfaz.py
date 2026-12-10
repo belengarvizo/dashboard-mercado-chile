@@ -149,7 +149,7 @@ def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | No
     if seccion not in CLAVES:
         seccion = "sintesis"
     _barra(seccion, _actualizacion(cargar_ultima_actualizacion))
-    _cabecera(seccion, autora)
+    # 10-12-2026: sin cabecera grande (título, bajada y firma): el menú de arriba ya dice en qué sección se está.
     from fri.interfaz import _aviso_base_local
     _aviso_base_local()
     pestanas = _pestanas()[seccion]

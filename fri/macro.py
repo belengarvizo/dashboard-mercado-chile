@@ -215,8 +215,10 @@ def lectura(parrafos: list[str], mecanismos: list[str]) -> None:
 
 
 def aprender(texto: str, faltantes: str) -> None:
-    with st.expander("Comprender estos indicadores"):
-        st.markdown(texto)
+    import os
+    if os.environ.get("FRI_INTERFAZ", "").strip().lower() != "fri2":   # FRI 2.0 (10-12-2026): las definiciones ya están en el
+        with st.expander("Comprender estos indicadores"):              # cuadro que aparece al pasar el cursor por cada concepto
+            st.markdown(texto)
     st.caption(f"No disponible en la base: {faltantes}. No se reemplaza con otra cosa.")
 
 

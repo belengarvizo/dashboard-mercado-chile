@@ -229,7 +229,7 @@ def test_cada_pantalla_de_fri_2_se_dibuja_sin_errores(seccion, pestana):
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
     texto = " ".join(m.value for m in at.markdown)
-    assert "fri2-barra" in texto and "Creado por" in texto if seccion == "sintesis" else "fri2-barra" in texto
+    assert "fri2-barra" in texto and "class=\"fri2-cabecera\"" not in texto   # 10-12-2026: sin cabecera grande; el menú indica la sección
 
 
 def test_las_secciones_clasicas_se_devuelven_al_dashboard():
@@ -338,15 +338,44 @@ def test_fri_1_conserva_su_mapa_de_conceptos():
     assert not at.exception and at.get("plotly_chart")
 
 
-def test_sintesis_muestra_el_extracto_del_ultimo_brief_sin_llamar_a_gemini():
+def test_sintesis_muestra_el_resumen_completo_del_ultimo_brief_sin_llamar_a_gemini():
+    """Pedido del 10-12-2026: el resumen de noticias del Brief se muestra entero (no un extracto en un desplegable)."""
     at = _correr_ruta("sintesis", "", {}, yahoo=True)
     textos = " ".join(m.value for m in at.markdown)
-    assert any(e.label == "Leer el extracto" for e in at.expander)
-    assert "Edición del 03-12-2026" in textos and "Global Overview" in textos and "\\$5" in textos
+    assert not any(e.label == "Leer el extracto" for e in at.expander)
+    assert "Edición del 03-12-2026, solo en inglés" in textos and "Global Overview" in textos and "\\$5" in textos
+    assert "x" * 3000 in textos                                               # completo, sin cortar
     fuente = open(os.path.join(RAIZ, "fri2", "sintesis.py"), encoding="utf-8").read()
     assert "genai" not in fuente and "generar_brief" not in fuente
     at = _correr_ruta("sintesis", "", {}, yahoo=False)                       # misma regla que la sección original
-    assert not any(e.label == "Leer el extracto" for e in at.expander)
+    assert "Global Overview" not in " ".join(m.value for m in at.markdown)
+
+
+def test_el_brief_se_muestra_en_espanol_con_su_estructura_y_sin_el_glosario():
+    from fri2.sintesis import resumen_en_espanol
+    texto = resumen_en_espanol("## Global Overview <<<ES>>> Panorama Global\n- Stocks rose 1.2%. <<<ES>>> Las acciones subieron 1,2%.\n\n"
+                               "### Chile <<<ES>>> Chile\n- Congress passed X. <<<ES>>> El Congreso aprobó X.\n"
+                               "## Glossary <<<ES>>> Glosario\n- **GDP** — PIB — definición")
+    assert texto == "## Panorama Global\n- Las acciones subieron 1,2%.\n\n### Chile\n- El Congreso aprobó X."
+
+
+def test_sintesis_en_el_orden_pedido_sin_condiciones_monetarias_ni_coyuntura():
+    import re
+    at = _correr_ruta("sintesis", "", {}, yahoo=True)
+    textos = " ".join(m.value for m in at.markdown)
+    assert "Condiciones monetarias" not in textos and ">Coyuntura<" not in textos
+    titulos = re.findall(r'<div class="t">([^<]+)</div>', textos)                 # títulos de sección de la página
+    assert "Chile en cifras" not in titulos and "Entorno internacional" not in titulos and "Chile y el mundo en cifras" in titulos
+    for rotulo in ("Dow Jones", "Nasdaq Composite", "VIX", "Petróleo WTI", "Cobre", "Treasury a 10 años"):
+        assert rotulo in textos, rotulo
+    orden = [textos.index(t) for t in ("Chile y el mundo en cifras", "Brief Premercado", ">Noticias<")]
+    assert orden == sorted(orden) and textos.rindex("Titular") > textos.index(">Noticias<")
+
+
+def test_nacional_sin_agenda_ni_comprender_ni_conceptos_relacionados():
+    at = _correr_ruta("nacional", "actividad", {})
+    etiquetas = [e.label for e in at.expander]
+    assert "Comprender estos indicadores" not in etiquetas and "Conceptos relacionados" not in etiquetas
 
 
 def test_el_aviso_de_fuente_no_disponible_conserva_su_contraste_en_fri_2():

@@ -239,7 +239,9 @@ def panorama_macro(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
     st.markdown(f'<div class="fri-nota">Cada tarjeta muestra su fecha real y su fuente; el cambio es contra el dato anterior de la '
                 f'misma serie (diario o mensual según la serie). El análisis interpretativo («Análisis FRI») está pendiente.</div>',
                 unsafe_allow_html=True)
-    agenda_semanal(df_macro)
+    import os
+    if os.environ.get("FRI_INTERFAZ", "").strip().lower() != "fri2":   # FRI 2.0: la agenda está en la Síntesis (10-12-2026)
+        agenda_semanal(df_macro)
 
 
 # ---------------------------------------------------------------------------

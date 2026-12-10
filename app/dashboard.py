@@ -2481,7 +2481,8 @@ if _MODO_FRI:
         import fri2.interfaz as fri2_ui
         _seccion = fri2_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                    cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
-                                               "briefs": cargar_briefs_historicos, "noticias": cargar_noticias})
+                                               "briefs": cargar_briefs_historicos, "brief": cargar_brief_diario,
+                                               "noticias": cargar_noticias})
     else:
         _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                   cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
