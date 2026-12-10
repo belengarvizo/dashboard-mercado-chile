@@ -438,7 +438,9 @@ def _restaurar_formato_fri2():
     import renta_fija_ui
     from streamlit.delta_generator import DeltaGenerator
     respaldo = (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
-                DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla)
+                DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla,
+                DeltaGenerator.subheader, DeltaGenerator.caption, DeltaGenerator.info, st.subheader, st.caption, st.info)
     yield
     (tabla_tooltips.CMAP_DIVERGENTE, tabla_tooltips.CMAP_SECUENCIAL, tabla_tooltips.RENDERIZADOR_ALTERNATIVO,
-     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla) = respaldo
+     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe, st.plotly_chart, st.date_input, st.dataframe, renta_fija_ui._tabla,
+     DeltaGenerator.subheader, DeltaGenerator.caption, DeltaGenerator.info, st.subheader, st.caption, st.info) = respaldo

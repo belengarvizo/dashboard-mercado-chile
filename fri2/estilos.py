@@ -184,6 +184,39 @@ def recolorear(fig):
     return go.Figure(traducida) if traducida != original else fig
 
 
+# Plantilla de página (10-12-2026): las notas metodológicas largas de las secciones heredadas no interrumpen la lectura; se
+# guardan mientras se dibuja la página y se muestran juntas al final, en «Metodología y supuestos», bajo el título del bloque al
+# que pertenecen. Las notas cortas (fuente, fecha, unidad) se quedan en su lugar. Solo FRI 2.0.
+LARGO_NOTA_DIFERIDA = 250
+_NOTAS = {"titulo": "", "lista": []}
+
+
+def reiniciar_notas() -> None:
+    _NOTAS["titulo"], _NOTAS["lista"] = "", []
+
+
+def es_nota_metodologica(texto, tipo: str) -> bool:
+    t = str(texto or "").strip()
+    if tipo == "info":
+        return t.lstrip("*_ ").lower().startswith("nota metodológica")
+    return len(t) > LARGO_NOTA_DIFERIDA
+
+
+def volcar_metodologia() -> None:
+    """Al final de la página: el desplegable con las notas guardadas (si hay)."""
+    import streamlit as st
+    if not _NOTAS["lista"]:
+        return
+    with st._main.expander("Metodología y supuestos"):
+        anterior = None
+        for titulo, texto in _NOTAS["lista"]:
+            if titulo and titulo != anterior:
+                st.markdown(f"**{titulo}**")
+                anterior = titulo
+            st.markdown(texto)
+    reiniciar_notas()
+
+
 def _fechas_y_series_chilenas() -> None:
     """st.plotly_chart y st.date_input con formato chileno por omisión (solo con FRI 2.0, como Styler.format arriba)."""
     import streamlit as st
@@ -223,6 +256,29 @@ def _fechas_y_series_chilenas() -> None:
     plotly_chart._fri_chileno = date_input._fri_chileno = dataframe._fri_chileno = True
     DeltaGenerator.plotly_chart, DeltaGenerator.date_input, DeltaGenerator.dataframe = plotly_chart, date_input, dataframe
     st.plotly_chart, st.date_input, st.dataframe = st._main.plotly_chart, st._main.date_input, st._main.dataframe
+
+    subtitulo_original, nota_original, info_original = DeltaGenerator.subheader, DeltaGenerator.caption, DeltaGenerator.info
+
+    def subheader(self, body, *a, **kw):
+        _NOTAS["titulo"] = str(body)
+        return subtitulo_original(self, body, *a, **kw)
+
+    def caption(self, body, *a, **kw):
+        if es_nota_metodologica(body, "caption"):
+            _NOTAS["lista"].append((_NOTAS["titulo"], str(body)))
+            return None
+        return caption_original(self, body, *a, **kw)
+
+    def info(self, body, *a, **kw):
+        if es_nota_metodologica(body, "info"):
+            _NOTAS["lista"].append((_NOTAS["titulo"], str(body)))
+            return None
+        return info_original(self, body, *a, **kw)
+
+    caption_original = nota_original
+    subheader._fri_chileno = caption._fri_chileno = info._fri_chileno = True
+    DeltaGenerator.subheader, DeltaGenerator.caption, DeltaGenerator.info = subheader, caption, info
+    st.subheader, st.caption, st.info = st._main.subheader, st._main.caption, st._main.info
 
 
 def _base_heredada() -> str:

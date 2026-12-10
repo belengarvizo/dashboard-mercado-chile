@@ -8902,3 +8902,7 @@ if _seccion == "Defensa Top-Down":
     render_defensa_topdown()
 
 
+# FRI 2.0 · plantilla de página: al final, las notas metodológicas largas en un solo desplegable (fri2.estilos).
+if _MODO_FRI and fri_ui.modo_configurado() == "fri2":
+    import fri2.estilos as _estilos_fri2_final
+    _estilos_fri2_final.volcar_metodologia()

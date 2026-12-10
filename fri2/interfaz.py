@@ -147,6 +147,7 @@ def _slug(t: str) -> str:
 
 def navegar(cargar_ultima_actualizacion, autora: str = "", cargadores: dict | None = None) -> str | None:
     estilos.aplicar()
+    estilos.reiniciar_notas()
     c.reiniciar()
     st.markdown(estilos.css(), unsafe_allow_html=True)
     seccion = str(st.query_params.get("s", "sintesis"))
