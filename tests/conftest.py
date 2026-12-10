@@ -215,6 +215,8 @@ ARCHIVOS_DE_INTEGRACION = {
 
 # Archivos que mencionan la base pero verificadamente no se conectan.
 ARCHIVOS_SIN_CONEXION_VERIFICADOS = {
+    "test_cron_series_tolerantes.py": "SQLite en memoria (create_engine('sqlite://')) con actualizar_bcch.get_session "
+                                       "reemplazado y descargas simuladas; sin red ni PostgreSQL (incidente del cron del 10-12-2026)",
     "test_cochilco_excel.py": "planillas sintéticas en memoria y AppTest.from_function sobre fri2.interfaz con cargadores "
                               "falsos; no abre app/dashboard.py ni la base (Cochilco, 10-12-2026)",
     "test_eventos_series.py": "SQLite en memoria (create_engine('sqlite://')) para guardar_observaciones y la tabla de eventos; "

@@ -397,6 +397,38 @@ DIAS_VENTANA_INCREMENTAL = {"diaria": 180, "semanal": 300, "mensual": 500}
 # día lento se trunca y rota en vez de acumular tiempo.
 PRESUPUESTO_REFRESH_SEG = 200
 
+# Tolerancia a fallas de descarga (10-12-2026). El 10-12 un 404 momentáneo de FRED en una serie secundaria (SONIA, IUDSOIA)
+# cortó el paso entero y dejó 51 series sin actualizar. Ahora cada descarga se reintenta una vez; si vuelve a fallar se registra
+# y se sigue con las demás. El paso se marca fallido solo si falla una serie CENTRAL del BCCh (las de SERIES_A_DESCARGAR: TPM,
+# dólar, UF, IPC, Imacec, cobre, BCP/BCU, desocupación…) o si fallan demasiadas a la vez (señal de una caída general).
+# Los errores al GUARDAR en la base siguen deteniendo el paso: indican un problema general, no de una serie.
+ESPERA_REINTENTO_SEG = 5
+MAX_FALLAS_SECUNDARIAS = 10
+
+
+def es_central(job: dict) -> bool:
+    return job["kind"] == "bcch" and job["codigo"] in SERIES_A_DESCARGAR
+
+
+def _descargar_con_reintento(job: dict, incremental: bool) -> list[dict]:
+    try:
+        return _descargar_job(job, incremental)
+    except Exception as e:  # noqa: BLE001 -- un reintento ante cualquier falla de descarga (red, HTTP, respuesta)
+        print(f"  [!] {type(e).__name__} al descargar {job['codigo']}; se reintenta en {ESPERA_REINTENTO_SEG} s.")
+        time.sleep(ESPERA_REINTENTO_SEG)
+        return _descargar_job(job, incremental)
+
+
+def _registrar_fallas(session, fallas: list[str]) -> None:
+    """Una sola fila en errores_actualizacion con el resumen (best-effort: si falla, no tapa el resultado del paso)."""
+    try:
+        from models import ErrorActualizacion
+        session.add(ErrorActualizacion(fuente="bcch", ocurrido_en=datetime.now(), categoria="transitorio", tipo_excepcion="varias",
+                                       mensaje=(f"{len(fallas)} serie(s) secundaria(s) sin actualizar: " + "; ".join(fallas))[:4000]))
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+
 
 def _first_date_incremental(frecuencia: str) -> str:
     dias = DIAS_VENTANA_INCREMENTAL.get(frecuencia, 180)
@@ -486,12 +518,24 @@ def actualizar_todas_las_series(refresh_completo=False):
         con_reintentos_db(session, _hacerlo)
 
     try:
-        # --- Fase 1: ventana incremental para todas las series ---
+        # --- Fase 1: ventana incremental para todas las series (una falla de descarga no corta las demás) ---
+        fallas_centrales, fallas_secundarias = [], []
         for job in jobs:
             print(f"Descargando {job['nombre']} ({job['codigo']})...")
-            observaciones = _descargar_job(job, incremental=True)
+            try:
+                observaciones = _descargar_con_reintento(job, incremental=True)
+            except Exception as e:  # noqa: BLE001
+                detalle = f"{job['codigo']}: {type(e).__name__}: {str(e)[:160]}"
+                (fallas_centrales if es_central(job) else fallas_secundarias).append(detalle)
+                print(f"  -> FALLA tras el reintento ({'CENTRAL' if es_central(job) else 'secundaria'}): {detalle}")
+                continue
             _guardar_y_commitear(job["codigo"], job["nombre"], job["frecuencia"], observaciones)
             print(f"  -> {len(observaciones)} observaciones (ventana reciente)")
+        if fallas_secundarias:
+            _registrar_fallas(session, fallas_secundarias)
+        if fallas_centrales or len(fallas_secundarias) > MAX_FALLAS_SECUNDARIAS:
+            raise RuntimeError(f"{len(fallas_centrales)} serie(s) central(es) y {len(fallas_secundarias)} secundaria(s) sin "
+                               f"actualizar; p. ej.: {(fallas_centrales or fallas_secundarias)[0]}")
 
         # --- Fase 2: re-sync de historia completa, offset rotativo + presupuesto ---
         if refresh_completo:
@@ -507,7 +551,11 @@ def actualizar_todas_las_series(refresh_completo=False):
                 print(f"  Presupuesto agotado; {len(objetivo) - i} serie(s) quedan para la próxima rotación.")
                 break
             print(f"Re-sync completo {job['nombre']} ({job['codigo']})...")
-            observaciones = _descargar_job(job, incremental=False)
+            try:   # la re-sincronización de historia es de mejor esfuerzo: una falla no corta el resto
+                observaciones = _descargar_job(job, incremental=False)
+            except Exception as e:  # noqa: BLE001
+                print(f"  -> re-sync omitido: {type(e).__name__}")
+                continue
             _guardar_y_commitear(job["codigo"], job["nombre"], job["frecuencia"], observaciones)
             print(f"  -> {len(observaciones)} observaciones (historia completa)")
 
@@ -521,7 +569,8 @@ def actualizar_todas_las_series(refresh_completo=False):
             session.commit()
 
         con_reintentos_db(session, _guardar_metadata)
-        print("Actualización del BCCh completada.")
+        print("Actualización del BCCh completada." + (f" {len(fallas_secundarias)} serie(s) secundaria(s) sin actualizar hoy "
+                                                     "(registradas en errores_actualizacion)." if fallas_secundarias else ""))
 
     except Exception as e:
         session.rollback()
