@@ -191,6 +191,13 @@ p, li, label, .stMarkdown {{ color: {BLACK}; }}
 div[style*="background:#2a2517"] p, div[style*="background: rgb(42, 37, 23)"] p {{ color: inherit !important; }}
 a {{ color: {BLACK}; text-decoration-color: {ORANGE}; text-underline-offset: 3px; }}
 a:hover {{ color: {ORANGE}; }}
+/* Links del contenido: Streamlit los pinta azules con una regla más específica (y celestes si ya se visitaron); el azul no
+   está en la paleta. Negro con subrayado naranjo; naranjo al pasar el mouse. */
+[data-testid="stMarkdownContainer"] a, [data-testid="stMarkdownContainer"] a:visited, [data-testid="stCaptionContainer"] a,
+[data-testid="stCaptionContainer"] a:visited, [data-testid="stAlertContainer"] a, [data-testid="stExpander"] a, .stMarkdown a {{
+  color: {BLACK} !important; text-decoration: underline; text-decoration-color: {ORANGE}; text-underline-offset: 3px; }}
+[data-testid="stMarkdownContainer"] a:hover, [data-testid="stCaptionContainer"] a:hover, [data-testid="stAlertContainer"] a:hover,
+[data-testid="stExpander"] a:hover, .stMarkdown a:hover {{ color: {ORANGE} !important; }}
 
 /* ---- Barra superior ---- */
 .fri2-barra {{ display: flex; align-items: center; gap: 28px; padding: 18px 0 14px 0; border-bottom: 1px solid {BLACK}; flex-wrap: wrap; }}
@@ -200,7 +207,7 @@ a:hover {{ color: {ORANGE}; }}
 .fri2-marca .nombre {{ font-size: 12.5px; color: {TEXTO_3}; letter-spacing: .3px; }}
 .fri2-nav {{ display: flex; gap: 26px; flex-wrap: wrap; flex: 1; }}
 .fri2-nav a {{ font-size: 15.5px; color: {BLACK} !important; text-decoration: none !important; padding: 6px 0 8px 0; border-bottom: 3px solid transparent; }}
-.fri2-nav a:hover {{ border-bottom-color: {O200}; }}
+.fri2-nav a:hover {{ border-bottom-color: {O200}; color: {BLACK} !important; }}
 .fri2-nav a.activo {{ border-bottom-color: {ORANGE}; }}
 .fri2-nav a:focus-visible, .fri2-util a:focus-visible, .fri2-marca:focus-visible {{ outline: 2px solid {ORANGE}; outline-offset: 3px; }}
 .fri2-util {{ display: flex; gap: 18px; font-size: 13.5px; flex-wrap: wrap; }}
