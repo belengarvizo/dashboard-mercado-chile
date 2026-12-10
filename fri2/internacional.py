@@ -76,7 +76,7 @@ def _anual(s, per=12):
 # ---------------------------------------------------------------------------
 def _eeuu(tab, s, macro, cargadores, clasica, v1, original, varias, rotulos):
     if tab == "Panorama":
-        c.seccion("Estados Unidos en cifras", "FRED · Reserva Federal, BEA, BLS")
+        # 10-12-2026: sin el título «Estados Unidos en cifras»; las tarjetas van directo bajo la geografía elegida.
         c.cifras([c.cifra_serie("Fondos federales (efectiva)", s["fed"]), c.cifra_serie("SOFR", s["sofr"]),
                   c.cifra_serie("Treasury 10 años", d.serie(macro, ust("10 años"))), c.cifra_serie("Real 10 años (TIPS)", s["dfii10"]),
                   c.cifra_serie("Inflación implícita 10 años", s["t10yie"]), c.cifra_serie("IPC, variación anual", _anual(s["cpi"]), dec=1, mensual=True),
@@ -133,7 +133,8 @@ def _eeuu(tab, s, macro, cargadores, clasica, v1, original, varias, rotulos):
         st.divider()
         return clasica("Renta Variable y ETFs", "Acciones Dow Jones", "Benchmark", rotulos=rotulos)(cargadores)
     if tab == "Riesgo":
-        opciones = ["Condiciones financieras y crédito", "Correlaciones entre activos", "Laboratorio Financiero (S&P 500)"]
+        from fri2.interfaz import LABORATORIO_VISIBLE
+        opciones = ["Condiciones financieras y crédito", "Correlaciones entre activos"] + (["Laboratorio Financiero (S&P 500)"] if LABORATORIO_VISIBLE else [])
         sub = st.segmented_control("Herramienta", opciones, default=opciones[0], key="fri2_int_riesgo", label_visibility="collapsed") or opciones[0]
         if sub == opciones[0]:
             _riesgo_internacional(s, macro)

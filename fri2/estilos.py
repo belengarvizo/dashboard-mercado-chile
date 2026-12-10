@@ -379,6 +379,22 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 /* Títulos grandes de las secciones de FRI 1.0 (st.title / st.header): el menú ya indica la sección (10-12-2026).
    Los subtítulos de cada bloque (st.subheader, h3) se mantienen. */
 [data-testid="stHeading"]:has(h1), [data-testid="stHeading"]:has(h2) {{ display: none !important; }}
+/* Textos grises de contexto (10-12-2026): la línea «Datos: … · Investigación económica…» bajo el menú y la bajada gris de cada
+   título de sección no se muestran en ninguna sección. */
+.fri2-meta, .fri2-seccion > span {{ display: none !important; }}
+/* Brief Premercado en la Síntesis: una tarjeta por sección del resumen, en dos columnas (10-12-2026) */
+.fri2-brief {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 6px 0 10px 0; align-items: start; }}
+.fri2-brief-tarjeta {{ border: 1px solid {G200}; border-top: 3px solid {ORANGE}; border-radius: 6px; background: {WHITE};
+  padding: 16px 18px 10px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }}
+.fri2-brief-tarjeta .titulo {{ font-family: {SERIF}; font-size: 20px; color: {BLACK}; margin-bottom: 10px; }}
+.fri2-brief-tarjeta .sub {{ font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: {ORANGE};
+  margin: 12px 0 4px 0; }}
+.fri2-brief-tarjeta ul {{ list-style: none; padding-left: 0; margin: 0 0 6px 0; }}
+.fri2-brief-tarjeta li {{ position: relative; padding: 0 0 9px 18px; font-size: 14.5px; line-height: 1.55; color: {BLACK}; }}
+.fri2-brief-tarjeta li::before {{ content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; background: {ORANGE}; }}
+.fri2-brief-tarjeta p, .fri2-brief-entrada p {{ font-size: 14.5px; line-height: 1.55; margin: 0 0 8px 0; }}
+.fri2-brief-entrada {{ margin: 4px 0 10px 0; }}
+@media (max-width: 900px) {{ .fri2-brief {{ grid-template-columns: 1fr; }} }}
 /* Campos de fecha: blancos como los demás campos (el tema les da el gris secundario) */
 [data-testid="stDateInput"] div {{ background-color: {WHITE} !important; }}
 [data-baseweb="select"] > div, [data-baseweb="input"], input, textarea {{ border-radius: 0 !important; background: {WHITE} !important; color: {BLACK} !important; }}

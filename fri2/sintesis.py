@@ -43,7 +43,7 @@ def mostrar(cargadores: dict) -> None:
 
     # Un solo bloque de cifras: Chile, entorno internacional y los indicadores clave del Brief Premercado que no estaban
     # (Dow Jones, Nasdaq, VIX, petróleo WTI). El «IPSA (proxy ECH)» del Brief no se agrega: ECH no se presenta como IPSA.
-    c.seccion("Chile y el mundo en cifras", "Último dato de cada serie, con su fecha · BCCh, INE, FRED y, si está autorizado, Yahoo Finance")
+    c.seccion("Key Indicators", "Último dato de cada serie, con su fecha · BCCh, INE, FRED y, si está autorizado, Yahoo Finance")
     c.cifras([
         c.cifra_serie("Tasa de política monetaria", s["tpm"], "%", 2, var_unidad="pp"),
         c.cifra_serie("IPC, variación anual", s["ipc"], "%", 1, mensual=True, var_unidad="pp"),
@@ -61,15 +61,8 @@ def mostrar(cargadores: dict) -> None:
 
     c.seccion("Brief Premercado", "Resumen de noticias de la última edición guardada · generado por IA en su fecha (no se genera al abrir esta página)")
     _brief(cargadores)
-    c.seccion("Publicaciones", "Informe semanal, Brief Premercado y archivo")
-    _publicaciones()
-    c.seccion("Financial Knowledge Brain", "Conceptos, biblioteca, Observatorio regulatorio y expedientes")
-    c.texto('<a href="?s=investigacion&p=investigador" target="_self">Explorar conceptos y conexiones</a> · '
-            '<a href="?s=investigacion&p=regulacion" target="_self">Observatorio regulatorio</a> · '
-            '<a href="?s=investigacion&p=investigaciones" target="_self">Expedientes técnicos</a> · '
-            '<a href="?s=investigacion&p=explorador" target="_self">Explorador de datos</a>')
-
-    # Al final: la agenda económica y, después, los titulares (enlaces a las fuentes).
+    # 10-12-2026: sin Publicaciones ni Financial Knowledge Brain (siguen en Informes e Investigación). Al final, la agenda
+    # económica y después los titulares (enlaces a las fuentes).
     try:
         from fri.panoramas import agenda_semanal
         agenda_semanal(macro)
@@ -158,7 +151,6 @@ def resumen_en_espanol(bilingue: str) -> str:
 def _brief(cargadores) -> None:
     """Resumen de noticias completo de la última edición del Brief Premercado ya guardada (brief_diario), en español cuando la
     edición tiene su versión bilingüe. No llama a Gemini: solo lee la publicación."""
-    import re
     import politica_fuentes as pf   # misma regla que la sección original: el Brief puede citar precios de Yahoo
     if not pf.seccion_disponible("Brief Premercado"):
         st.markdown(pf.html_no_disponible("El Brief Premercado puede citar precios de Yahoo Finance."), unsafe_allow_html=True)
@@ -184,22 +176,55 @@ def _brief(cargadores) -> None:
         texto = str(ultima["contenido"])
         c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}, solo en inglés: esta edición no tiene su traducción al español guardada. "
                "Generada por IA en su fecha y sin revisión posterior.")
-    # Títulos del Brief un nivel más chicos que los de la página (## → ####, ### → #####); «$» escapado para Markdown.
-    texto = re.sub(r"(?m)^(#{2,3})\s", lambda m: "#" * (len(m.group(1)) + 2) + " ", texto)
-    st.markdown(texto.replace("$", "\\$"))
-    c.texto('<a href="?s=informes&p=especializados" target="_self">Brief con indicadores y PDF</a> · '
-            '<a href="?s=informes&p=archivo" target="_self">Ediciones anteriores</a>')
+    st.markdown(brief_html(texto), unsafe_allow_html=True)   # sin enlaces a Informes al pie (10-12-2026)
 
 
-def _publicaciones() -> None:
-    import archivo_semanal
-    integras = [e for e, ok in archivo_semanal.ediciones() if ok]
-    if integras:
-        e = integras[0]
-        c.texto(f"<b>Informe semanal:</b> semana del {pd.Timestamp(e.lunes):%d-%m} al {pd.Timestamp(e.domingo):%d-%m-%Y}"
-                f"{' (edición de prueba)' if e.prueba else ''}. {e.resumen[0].replace('**', '') if e.resumen else ''} "
-                '<a href="?s=informes&p=informe" target="_self">Leer el informe</a>')
-    else:
-        c.texto("<b>Informe semanal:</b> aún no hay ediciones publicadas.")
-    c.texto('<a href="?s=informes&p=especializados" target="_self">Brief Premercado e informes especializados</a> · '
-            '<a href="?s=informes&p=archivo" target="_self">Archivo histórico de publicaciones</a>')
+def _en_linea(texto: str) -> str:
+    """Markdown de una línea del Brief a HTML seguro: **negrita**, *cursiva* y [enlace](url); «$» como entidad (sin LaTeX)."""
+    import html
+    import re
+    t = html.escape(texto.strip(), quote=False)
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: f'<a href="{m.group(2)}" target="_blank" rel="noopener">{m.group(1)}</a>', t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<i>\1</i>", t)
+    return t.replace("$", "&#36;")
+
+
+def brief_html(texto: str) -> str:
+    """El resumen del Brief en tarjetas: una por sección (##), con sus subtítulos (###) y viñetas; el texto suelto antes de
+    la primera sección va como entradilla. Solo presentación: el contenido es el de la edición guardada, completo."""
+    import re
+    secciones, entrada = [], []
+    for linea in texto.splitlines():
+        if not linea.strip():
+            continue
+        if (m := re.match(r"\s*##\s+(.*)", linea)) and not re.match(r"\s*###", linea):
+            secciones.append({"titulo": m.group(1), "partes": []})
+            continue
+        destino = secciones[-1]["partes"] if secciones else entrada
+        if m := re.match(r"\s*###\s+(.*)", linea):
+            destino.append(("sub", m.group(1)))
+        elif m := re.match(r"\s*(?:[-*]|\d+\.)\s+(.*)", linea):
+            destino.append(("item", m.group(1)))
+        else:
+            destino.append(("parrafo", linea))
+
+    def cuerpo(partes) -> str:
+        salida, lista = [], []
+        for tipo, contenido in partes + [("fin", "")]:
+            if tipo == "item":
+                lista.append(contenido)
+                continue
+            if lista:
+                salida.append("<ul>" + "".join(f"<li>{_en_linea(x)}</li>" for x in lista) + "</ul>")
+                lista = []
+            if tipo == "sub":
+                salida.append(f'<div class="sub">{_en_linea(contenido)}</div>')
+            elif tipo == "parrafo":
+                salida.append(f"<p>{_en_linea(contenido)}</p>")
+        return "".join(salida)
+
+    tarjetas = "".join(f'<div class="fri2-brief-tarjeta"><div class="titulo">{_en_linea(s["titulo"])}</div>{cuerpo(s["partes"])}</div>'
+                       for s in secciones)
+    inicio = f'<div class="fri2-brief-entrada">{cuerpo(entrada)}</div>' if entrada else ""
+    return f'{inicio}<div class="fri2-brief">{tarjetas}</div>'

@@ -249,14 +249,12 @@ RUTAS = [  # (sección, pestaña, valores de los selectores, sección clásica q
     ("nacional", "mercados", {"fri2_nac_mercados": "Divisas y carry trade"}, "FX y Carry Trade"),
     ("nacional", "mercados", {"fri2_nac_mercados": "Materias primas"}, "Commodities"),
     ("nacional", "mercados", {"fri2_nac_mercados": "VaR, volatilidad y stress test"}, "Riesgo"),
-    ("nacional", "mercados", {"fri2_nac_mercados": "Correlaciones y carteras", LAB: True}, "Laboratorio Financiero"),
     ("nacional", "estabilidad", {"fri2_nac_estabilidad": "Stress testing y peor escenario (IPSA)"}, "Riesgo"),
     ("nacional", "tasas", {}, "Renta Fija"),
     ("internacional", "actividad", {"fri2_orig_Modelo de Recesión EEUU": True}, "Modelo de Recesión EEUU"),
     ("internacional", "mercados", {}, "Renta Variable y ETFs"),
     ("internacional", "mercados", {"fri2_ap_Renta _Accion_Benchm": "Acciones Dow Jones"}, "Acciones Dow Jones"),
     ("internacional", "mercados", {"fri2_ap_Renta _Accion_Benchm": "Comparación internacional"}, "Benchmark"),
-    ("internacional", "riesgo", {"fri2_int_riesgo": "Laboratorio Financiero (S&P 500)", LAB: True}, "Laboratorio Financiero"),
     ("derivados", "valorizacion", {}, "Derivados"),
     ("derivados", "sensibilidades", {}, "Derivados"),
     ("derivados", "sensibilidades", {"fri2_der_sens": "Mercado y volatilidad (cadena de opciones)"}, "Derivados"),
@@ -264,6 +262,7 @@ RUTAS = [  # (sección, pestaña, valores de los selectores, sección clásica q
     ("informes", "especializados", {"fri2_orig_Brief Premercado": True}, "Brief Premercado"),
 ]
 OCULTAS = ("Divisas", "Simulación Mesa de Dinero", "Defensa Top-Down")
+SIN_RUTA_EN_FRI2 = {"Laboratorio Financiero"}   # oculto a pedido (10-12-2026); ver LABORATORIO_VISIBLE en fri2/interfaz.py
 
 
 def _correr_ruta(seccion, pestana, valores, yahoo=True):
@@ -288,8 +287,20 @@ def test_las_rutas_cubren_todas_las_secciones_publicas_y_ninguna_privada():
     todas = re.findall(r'"([^"]+)"', re.search(r"SECCIONES_TODAS = \[(.*?)\]", codigo, re.S).group(1))
     ocultas = tuple(re.findall(r'"([^"]+)"', re.search(r"SECCIONES_FUERA_DEL_SELECTOR = \((.*?)\)", codigo, re.S).group(1)))
     assert ocultas == OCULTAS                                               # restricciones originales intactas
-    publicas = set(todas) - set(ocultas)
+    publicas = set(todas) - set(ocultas) - SIN_RUTA_EN_FRI2
     assert {r[3] for r in RUTAS} == publicas, publicas ^ {r[3] for r in RUTAS}
+
+
+def test_el_laboratorio_financiero_no_se_ofrece_pero_su_codigo_sigue(monkeypatch):
+    """10-12-2026: la autora pidió quitarlo de FRI 2.0 sin borrarlo. Oculto por omisión; con el interruptor vuelve a sus rutas."""
+    import fri2.interfaz
+    assert fri2.interfaz.LABORATORIO_VISIBLE is False
+    at = _correr_ruta("nacional", "mercados", {"fri2_nac_mercados": "Correlaciones y carteras"})
+    assert at.session_state["_devuelta"] is None and not any("Laboratorio" in t.label for t in at.toggle)
+    monkeypatch.setattr(fri2.interfaz, "LABORATORIO_VISIBLE", True)
+    for seccion, pestana, valores in (("nacional", "mercados", {"fri2_nac_mercados": "Correlaciones y carteras", LAB: True}),
+                                      ("internacional", "riesgo", {"fri2_int_riesgo": "Laboratorio Financiero (S&P 500)", LAB: True})):
+        assert _correr_ruta(seccion, pestana, valores).session_state["_devuelta"] == "Laboratorio Financiero"
 
 
 def test_las_sensibilidades_abren_la_subpestana_de_la_calculadora():
@@ -343,7 +354,7 @@ def test_sintesis_muestra_el_resumen_completo_del_ultimo_brief_sin_llamar_a_gemi
     at = _correr_ruta("sintesis", "", {}, yahoo=True)
     textos = " ".join(m.value for m in at.markdown)
     assert not any(e.label == "Leer el extracto" for e in at.expander)
-    assert "Edición del 03-12-2026, solo en inglés" in textos and "Global Overview" in textos and "\\$5" in textos
+    assert "Edición del 03-12-2026, solo en inglés" in textos and "Global Overview" in textos and "&#36;5" in textos
     assert "x" * 3000 in textos                                               # completo, sin cortar
     fuente = open(os.path.join(RAIZ, "fri2", "sintesis.py"), encoding="utf-8").read()
     assert "genai" not in fuente and "generar_brief" not in fuente
@@ -365,11 +376,25 @@ def test_sintesis_en_el_orden_pedido_sin_condiciones_monetarias_ni_coyuntura():
     textos = " ".join(m.value for m in at.markdown)
     assert "Condiciones monetarias" not in textos and ">Coyuntura<" not in textos
     titulos = re.findall(r'<div class="t">([^<]+)</div>', textos)                 # títulos de sección de la página
-    assert "Chile en cifras" not in titulos and "Entorno internacional" not in titulos and "Chile y el mundo en cifras" in titulos
+    assert "Chile en cifras" not in titulos and "Entorno internacional" not in titulos and "Key Indicators" in titulos
     for rotulo in ("Dow Jones", "Nasdaq Composite", "VIX", "Petróleo WTI", "Cobre", "Treasury a 10 años"):
         assert rotulo in textos, rotulo
-    orden = [textos.index(t) for t in ("Chile y el mundo en cifras", "Brief Premercado", ">Noticias<")]
+    orden = [titulos.index(t) for t in ("Key Indicators", "Brief Premercado", "Noticias")]
     assert orden == sorted(orden) and textos.rindex("Titular") > textos.index(">Noticias<")
+    for quitado in ("Publicaciones", "Financial Knowledge Brain"):   # pedido 10-12-2026
+        assert quitado not in titulos and quitado not in textos, quitado
+    assert textos.index("Agenda económica de la semana</div>") < textos.index('<div class="t">Noticias</div>')   # agenda antes de noticias
+    assert "Cobertura incompleta" not in textos                            # sin ese aviso (10-12-2026)
+
+
+def test_el_brief_va_en_tarjetas_por_seccion_con_subtitulos_y_vinetas():
+    from fri2.sintesis import brief_html
+    h = brief_html("## Panorama Global\n- Sube **1,2%** y cuesta $5\n\n## Eventos políticos\n### Chile\n- El Congreso aprobó X\n"
+                   "### Global\n- [Fuente](https://example.org) dice algo")
+    assert h.count('class="fri2-brief-tarjeta"') == 2 and '<div class="titulo">Panorama Global</div>' in h
+    assert '<div class="sub">Chile</div>' in h and '<div class="sub">Global</div>' in h
+    assert "<li>Sube <b>1,2%</b> y cuesta &#36;5</li>" in h and '<a href="https://example.org"' in h
+    assert "<script" not in brief_html("## T\n- <script>alert(1)</script>")      # el texto se escapa
 
 
 def test_nacional_sin_agenda_ni_comprender_ni_conceptos_relacionados():

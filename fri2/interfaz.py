@@ -90,6 +90,11 @@ def v1(cual: str, pestana: str = "") -> Callable:
     return accion
 
 
+# 10-12-2026: el Laboratorio Financiero no se muestra en FRI 2.0 (pedido de la autora); su código sigue intacto. Para volver a
+# ofrecerlo en Internacional → Riesgo y en Nacional → Mercados → Correlaciones y carteras, basta con poner True.
+LABORATORIO_VISIBLE = False
+
+
 def original(rotulo: str, seccion: str, antes: Callable | None = None) -> Callable:
     def accion(cargadores):
         if antes:

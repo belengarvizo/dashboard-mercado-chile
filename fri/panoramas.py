@@ -289,8 +289,10 @@ def agenda_semanal(df_macro: pd.DataFrame) -> None:
     avisos = ag.advertencias_de_cobertura(lunes, hoy)
     incompleta = ag.cobertura_incompleta(lunes)
     titulo = "Cobertura incompleta." if incompleta else "Cobertura."
-    st.markdown(f'<div class="fri-agenda-aviso"><b>{titulo}</b> ' + " ".join(html.escape(a) for a in avisos) + "</div>",
-                unsafe_allow_html=True)
+    import os
+    if os.environ.get("FRI_INTERFAZ", "").strip().lower() != "fri2":   # FRI 2.0: sin el recuadro de cobertura (10-12-2026)
+        st.markdown(f'<div class="fri-agenda-aviso"><b>{titulo}</b> ' + " ".join(html.escape(a) for a in avisos) + "</div>",
+                    unsafe_allow_html=True)
 
     fechas_por_serie = {}
     if df_macro is not None and not df_macro.empty:

@@ -49,6 +49,9 @@ def _mm(v) -> str:
     return c.n(v / 1_000_000, 1) + " bn"      # MM$ → billones de pesos (10^12)
 
 
+PESTANAS_CON_COMPARACION = ("Estados financieros", "Rentabilidad", "Crédito", "Liquidez", "Solvencia", "Riesgos")
+
+
 def _mostrar(tab: str, cargadores: dict):
     macro = cargadores["macro"]()
     t = _datos(macro)
@@ -58,11 +61,15 @@ def _mostrar(tab: str, cargadores: dict):
     fechas_fin = sorted(t.loc[t["indicador"] == "activos", "fecha"].unique(), reverse=True)
     fechas_cap = sorted(t.loc[t["indicador"] == "solvencia", "fecha"].unique(), reverse=True)
     instituciones = sorted(set(t["institucion"]) - {cmf.SISTEMA})
-    a, b, e = st.columns([1.4, 1, 1.6])
+    # «Comparar con» solo agrega bancos a los gráficos históricos: se muestra únicamente en las pestañas que los tienen (10-12-2026).
+    con_comparacion = tab in PESTANAS_CON_COMPARACION
+    a, b, e = st.columns([1.4, 1, 1.6]) if con_comparacion else (*st.columns([1.4, 1, 1.6])[:2], None)
     inst = a.selectbox("Institución", [cmf.SISTEMA] + instituciones, key="fri2_banca_inst")
     fecha = b.selectbox("Mes", fechas_fin, format_func=lambda f: pd.Timestamp(f).strftime("%m-%Y"), key="fri2_banca_mes")
     comparar = e.multiselect("Comparar con", [x for x in instituciones if x != inst], key="fri2_banca_comp",
-                             default=[x for x in ("Banco de Chile", "Banco Santander-Chile", "Banco de Crédito e Inversiones") if x != inst and x in instituciones][:2])
+                             placeholder="Elige bancos para comparar en los gráficos",
+                             default=[x for x in ("Banco de Chile", "Banco Santander-Chile", "Banco de Crédito e Inversiones") if x != inst and x in instituciones][:2]) \
+        if con_comparacion else []
     fecha = pd.Timestamp(fecha)
     fecha_cap = next((pd.Timestamp(f) for f in fechas_cap if pd.Timestamp(f) <= fecha), None)
     c.nota(f"{FUENTE} Cifras a fin de cada mes (fecha económica); la CMF las publica semanas después. Montos en billones de pesos (bn = 10¹² CLP).")

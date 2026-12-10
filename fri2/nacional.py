@@ -21,6 +21,8 @@ V1 = {"Actividad": "Actividad", "Inflación": "Inflación", "Empleo": "Mercado l
 
 
 def pestanas(clasica, v1, original, varias, rotulos, apartados):
+    from fri2.interfaz import LABORATORIO_VISIBLE
+
     def panorama(cargadores):
         c.enlaces(INSTITUCIONALES)
         return v1("macro", "Panorama general")(cargadores)
@@ -38,8 +40,9 @@ def pestanas(clasica, v1, original, varias, rotulos, apartados):
         "Materias primas": clasica("Commodities"),
         "Panorama de riesgo del IPSA": v1("riesgo", "Panorama general"),
         "VaR, volatilidad y stress test": clasica("Riesgo"),
-        "Correlaciones y carteras": original("Abrir el Laboratorio Financiero completo (original): CAPM, alfa de Jensen, restricciones sectoriales, "
-                                             "Nelson-Siegel y exportaciones", "Laboratorio Financiero", antes=v1("correlaciones", "Correlaciones y diversificación")),
+        "Correlaciones y carteras": (original("Abrir el Laboratorio Financiero completo (original): CAPM, alfa de Jensen, restricciones sectoriales, "
+                                              "Nelson-Siegel y exportaciones", "Laboratorio Financiero", antes=v1("correlaciones", "Correlaciones y diversificación"))
+                                     if LABORATORIO_VISIBLE else v1("correlaciones", "Correlaciones y diversificación")),
     }, "fri2_nac_mercados")
     acciones["Estabilidad financiera"] = apartados({
         "Indicadores de estabilidad": varias(_estabilidad, v1("macro_detalle", "Condiciones financieras")),
