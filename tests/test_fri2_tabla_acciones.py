@@ -1,4 +1,5 @@
 """FRI 2.0: tabla de acciones del IPSA (solo presentación: vistas, búsqueda, orden, estado de la fecha, sin colores de variación)."""
+import _guardia_bd  # noqa: F401  (debe ir primero: protege la base de producción)
 import re
 
 import pandas as pd
