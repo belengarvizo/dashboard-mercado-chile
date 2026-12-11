@@ -439,3 +439,11 @@ def test_el_panorama_de_mercados_no_muestra_el_bloque_vacio_del_ipsa():
     import inspect
     from fri import panoramas
     assert '_titulo_panel("IPSA: evolución y volumen")' in inspect.getsource(panoramas.panorama_mercados)
+
+
+def test_todas_las_pantallas_llevan_el_aviso_de_derechos_de_autor():
+    from fri2 import estilos
+    texto = estilos.aviso_derechos("Autora")
+    assert texto.startswith("© 2026 Autora. Todos los derechos reservados.")
+    codigo = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
+    assert "pie_derechos(AUTORA)" in codigo.split("_estilos_fri2_final.volcar_metodologia()")[1]   # al final de cada pantalla

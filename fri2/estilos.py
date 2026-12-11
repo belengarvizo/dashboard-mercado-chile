@@ -217,6 +217,22 @@ def volcar_metodologia() -> None:
     reiniciar_notas()
 
 
+ANIO_INICIO_PROYECTO = 2026   # primer commit: 17-08-2026
+
+
+def aviso_derechos(autora: str) -> str:
+    """Texto del aviso de derechos de autor (pie de todas las pantallas de FRI 2.0)."""
+    return (f"© {ANIO_INICIO_PROYECTO} {autora}. Todos los derechos reservados. "
+            "Prohibida su reproducción total o parcial sin autorización de la autora.")
+
+
+def pie_derechos(autora: str) -> None:
+    import html as _html
+    import streamlit as st
+    if autora:
+        st._main.markdown(f'<div class="fri2-derechos">{_html.escape(aviso_derechos(autora))}</div>', unsafe_allow_html=True)
+
+
 def _fechas_y_series_chilenas() -> None:
     """st.plotly_chart y st.date_input con formato chileno por omisión (solo con FRI 2.0, como Styler.format arriba)."""
     import streamlit as st
@@ -438,6 +454,9 @@ button:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid {ORANGE} 
 /* Textos grises de contexto (10-12-2026): la línea «Datos: … · Investigación económica…» bajo el menú y la bajada gris de cada
    título de sección no se muestran en ninguna sección. */
 .fri2-meta, .fri2-seccion > span {{ display: none !important; }}
+/* Pie con el aviso de derechos de autor (11-12-2026) */
+.fri2-derechos {{ margin: 36px 0 8px 0; padding-top: 12px; border-top: 1px solid {G200}; font-size: 12px; color: {TEXTO_3};
+  text-align: center; }}
 /* Brief Premercado en la Síntesis: una tarjeta por sección del resumen, en dos columnas (10-12-2026) */
 .fri2-brief {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 6px 0 10px 0; align-items: start; }}
 .fri2-brief-tarjeta {{ border: 1px solid {G200}; border-top: 3px solid {ORANGE}; border-radius: 6px; background: {WHITE};

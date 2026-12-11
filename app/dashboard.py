@@ -8906,3 +8906,4 @@ if _seccion == "Defensa Top-Down":
 if _MODO_FRI and fri_ui.modo_configurado() == "fri2":
     import fri2.estilos as _estilos_fri2_final
     _estilos_fri2_final.volcar_metodologia()
+    _estilos_fri2_final.pie_derechos(AUTORA)   # aviso de derechos de autor al pie de todas las pantallas
