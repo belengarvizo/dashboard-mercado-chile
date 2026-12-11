@@ -365,10 +365,16 @@ def panorama_mercados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
         tarjeta("Tasa 10 años Chile (BCP)", bcp10, "BCCh", sufijo=" %", variacion="pb", invertir=True, perfil=_perfil(rfui.NOMBRE_BCP10)),
         tarjeta("USD/CLP (dólar observado)", dolar, "BCCh", invertir=True, perfil=_perfil(NOMBRE_TIPO_DE_CAMBIO_OBSERVADO)),
     ]) + "</div>", unsafe_allow_html=True)
-    izq, der = st.columns([1.55, 1], gap="medium")
-    with izq, st.container(border=True):
-        _titulo_panel("IPSA: evolución y volumen")
-        _vacio(MOTIVO_IPSA + " El volumen tampoco se inventa: requiere una fuente propia.")
+    import os
+    if os.environ.get("FRI_INTERFAZ", "").strip().lower() == "fri2":
+        # FRI 2.0 (10-12-2026): sin el bloque «IPSA: evolución y volumen», que solo mostraba «No disponible» (no hay una serie
+        # verificada del índice); el aviso queda en la tarjeta del IPSA y la curva ocupa todo el ancho.
+        der = st.container()
+    else:
+        izq, der = st.columns([1.55, 1], gap="medium")
+        with izq, st.container(border=True):
+            _titulo_panel("IPSA: evolución y volumen")
+            _vacio(MOTIVO_IPSA + " El volumen tampoco se inventa: requiere una fuente propia.")
     with der, st.container(border=True):
         _titulo_panel("Curva de tasas soberanas de Chile", "BCP · tasa (%) por plazo")
         curva = _curva_bcp(df_macro)
@@ -392,8 +398,12 @@ def panorama_mercados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
             st.markdown('<div class="fri-nota">Fuente: Banco Central de Chile (BCP 2, 5 y 10 años). Cada curva usa una sola fecha con los '
                         f'tres plazos (renta_fija.curva_en_fecha): la actual es del {_fecha(f1)}.{nota_previa}</div>', unsafe_allow_html=True)
     # La clave marca esta fila para que, en pantallas angostas, pase a una grilla de 2×2 (fri/estilos.py, F4-c). Solo presentación.
+    fri2 = os.environ.get("FRI_INTERFAZ", "").strip().lower() == "fri2"
     with st.container(key="fri_fila_tablas"):
-        t1, t2, t3, t4 = st.columns([1.1, 1, 1.15, 1], gap="medium")
+        if fri2:   # FRI 2.0 (10-12-2026): sin el recuadro «Comentario pendiente»; tres tablas en la fila
+            t1, t2, t3 = st.columns([1.1, 1, 1.15], gap="medium")
+        else:
+            t1, t2, t3, t4 = st.columns([1.1, 1, 1.15, 1], gap="medium")
     with t1, st.container(border=True):
         _titulo_panel("Principales índices")
         st.markdown(_tabla_instrumentos([(n, serie_precio(df_precios, t), frescura.perfil_de_instrumento(t)) for t, n in INDICES]), unsafe_allow_html=True)
@@ -408,10 +418,11 @@ def panorama_mercados(df_macro: pd.DataFrame, df_precios: pd.DataFrame) -> None:
                   for t, datos in COMMODITIES.items()][:5]
         st.markdown(_tabla_instrumentos(filas), unsafe_allow_html=True)
         st.markdown('<div class="fri-nota">Futuros continuos (Yahoo Finance): los cambios de contrato pueden generar saltos.</div>', unsafe_allow_html=True)
-    with t4, st.container(border=True):
-        st.markdown(f'<div class="fri-comentario"><div class="h4">{c.icono("documento", 22)} Panorama de mercados</div>'
-                    f'<p>Comentario interpretativo pendiente: se redactará con datos verificados y fuentes visibles.</p>'
-                    f'<span class="estado estado-pendiente">PENDIENTE</span></div>', unsafe_allow_html=True)
+    if not fri2:
+        with t4, st.container(border=True):
+            st.markdown(f'<div class="fri-comentario"><div class="h4">{c.icono("documento", 22)} Panorama de mercados</div>'
+                        f'<p>Comentario interpretativo pendiente: se redactará con datos verificados y fuentes visibles.</p>'
+                        f'<span class="estado estado-pendiente">PENDIENTE</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="fri-nota">Var.: cambio contra el dato ANTERIOR de cada serie (calcular_cambio_reciente); no es necesariamente '
                 'un cambio de un día (fines de semana, feriados o huecos). 1A: retorno de los últimos '
                 '12 meses (renta_fija.retorno_ultimo_anio). Cada tabla usa la última fecha disponible de su propia serie.</div>', unsafe_allow_html=True)

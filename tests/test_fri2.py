@@ -428,3 +428,14 @@ def test_las_posiciones_netas_del_mcf_usan_la_nomenclatura_oficial_de_contrapart
     et = {d["codigo"]: d["etiqueta"] for d in bde.CATALOGO}
     assert et["F029.FWD.STO.ML.D"].endswith("con residentes no bancos") and et["F029.FWD.STO.ME.D"].endswith("con no residentes")
     assert not any("mercado local" in e or "mercado externo" in e for e in et.values())
+
+
+def test_el_panorama_de_mercados_no_muestra_el_bloque_vacio_del_ipsa():
+    """10-12-2026: el bloque «IPSA: evolución y volumen» solo decía «No disponible»; en FRI 2.0 se quita (FRI 1.0 lo conserva)."""
+    at = _correr_ruta("nacional", "mercados", {"fri2_nac_mercados": "Panorama de mercados"})
+    textos = " ".join(m.value for m in at.markdown)
+    assert "IPSA: evolución y volumen" not in textos and "IPSA (Chile)" in textos      # el aviso sigue en la tarjeta
+    assert "Comentario interpretativo pendiente" not in textos and "Principales índices" in textos
+    import inspect
+    from fri import panoramas
+    assert '_titulo_panel("IPSA: evolución y volumen")' in inspect.getsource(panoramas.panorama_mercados)
