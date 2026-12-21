@@ -10,7 +10,7 @@ FLUJO (scripts/generar_brief.py; las mismas dos llamadas diarias a Gemini de ant
     4. Llamada 2 (inglés): traducción completa de cada noticia. `validar_en` exige las MISMAS cifras en ambas versiones; si no
        coinciden, la versión en inglés se omite y se declara.
     5. Fuente, fecha y enlace salen de la base, nunca del modelo.
-SIN glosarios, tablas de vocabulario ni ejercicios. La tabla de indicadores va al final del PDF (app/dashboard.py).
+SIN glosarios, tablas de vocabulario ni ejercicios. El PDF lo arma brief_pdf.py.
 Las ediciones antiguas (formato inglés + <<<ES>>> + glosario) se siguen mostrando con su formato original."""
 from __future__ import annotations
 
@@ -407,51 +407,3 @@ def _fecha_dmy(iso: str) -> str:
         return f"{d}-{m}-{a}"
     except ValueError:
         return iso
-
-
-def piezas_pdf(doc: dict, agregar_titulo_seccion, estilo_titular, estilo_texto, estilo_nota) -> list:
-    """Flowables de las noticias, por sección: español, luego inglés, luego fuente con enlace. Usa los estilos del Brief."""
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import HRFlowable, KeepTogether, Paragraph, Spacer
-
-    import informe_base as ib
-    estilo_en = ParagraphStyle("brief_en", parent=estilo_texto, textColor=ib._C["muted"])
-    estilo_en_tit = ParagraphStyle("brief_en_tit", parent=estilo_titular, textColor=ib._C["muted"], spaceBefore=3)
-    piezas: list = []
-    nombres = {k: (es, en) for k, es, en in SECCIONES}
-    for clave in CLAVES_SECCION:
-        items = [n for n in doc["noticias"] if n["seccion"] == clave]
-        if not items:
-            continue
-        es, en = nombres[clave]
-        antes = len(piezas)
-        agregar_titulo_seccion(piezas, f"{es} · {en}")
-        encabezado = [f for f in piezas[antes:] if isinstance(f, (Paragraph, HRFlowable))]   # título y regla (no el salto)
-        del piezas[antes + len(piezas[antes:]) - len(encabezado):]
-        for k, n in enumerate(items):
-            bloque = [Paragraph(_esc(n["titular"]), estilo_titular), Paragraph(_esc(n["noticia"]), estilo_texto),
-                      Paragraph(f"<b>Análisis.</b> {_esc(n['analisis'])}", estilo_texto)]
-            if n["solo_titular"]:
-                bloque.append(Paragraph(AVISO_SOLO_TITULAR, estilo_nota))
-            for nota in n.get("notas") or []:
-                bloque.append(Paragraph(_esc(nota), estilo_nota))
-            if n.get("en"):
-                bloque += [Paragraph(_esc(n["en"]["titular"]), estilo_en_tit), Paragraph(_esc(n["en"]["noticia"]), estilo_en),
-                           Paragraph(f"<b>Analysis.</b> {_esc(n['en']['analisis'])}", estilo_en)]
-                if n["solo_titular"]:
-                    bloque.append(Paragraph(AVISO_SOLO_TITULAR_EN, estilo_nota))
-            elif n.get("nota_en"):
-                bloque.append(Paragraph(_esc(n["nota_en"]), estilo_nota))
-            fuentes = "; ".join(f'{_esc(f["medio"])}, {_fecha_dmy(f["fecha"])} — <link href="{_esc(f["enlace"])}" color="{ib.NARANJA}">'
-                                f'{tipo_enlace(f["enlace"])}</link>' for f in n["fuentes"])
-            bloque.append(Paragraph(f"Fuente / Source: {fuentes}", estilo_nota))
-            bloque.append(HRFlowable(width="100%", thickness=0.3, color=ib._C["rule"], spaceBefore=2, spaceAfter=6))
-            # cada noticia (español, inglés y fuente) queda junta; el título de la sección, junto a su primera noticia
-            if k == 0:
-                piezas.append(KeepTogether(encabezado + bloque))   # el título nunca queda solo al pie de la página
-            else:
-                piezas.append(KeepTogether(bloque))
-        piezas.append(Spacer(1, 4))
-    if not piezas:
-        piezas.append(Paragraph("No hubo noticias que superaran la validación hoy. · No news items passed validation today.", estilo_nota))
-    return piezas

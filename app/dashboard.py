@@ -2587,16 +2587,6 @@ _PDF_NEGATIVO = _ib_pdf.NEGRO
 
 
 @st.cache_data(ttl=3600)
-def _daily_horas(doc: dict) -> str:
-    """Hora de generación, corte de las noticias y tipo de edición (revisión del 08-12-2026: una muestra generada a las 13:54
-    no puede declararse «preparada antes de la apertura»)."""
-    def _f(iso):
-        return pd.Timestamp(iso).strftime("%d-%m-%Y %H:%M") if iso else "no registrada"
-    edicion = doc.get("edicion") or "no determinada"
-    return (f"Generado: {_f(doc.get('generado_en'))} · Noticias hasta: {_f(doc.get('corte_noticias'))} (hora de Santiago) · "
-            f"Edición {edicion} — ")
-
-
 def generar_pdf_brief_premercado() -> bytes:
     """Arma un PDF con el mismo contenido de la pestaña "Brief Premercado"
     (Key Indicators, calendario, resumen del día, titulares) -- reusa las
@@ -2611,6 +2601,24 @@ def generar_pdf_brief_premercado() -> bytes:
     con grilla azul)."""
     import io
     from datetime import datetime
+
+    # Edición en el formato nuevo (daily_brief.MARCA): PDF editorial de brief_pdf (español completo y luego inglés).
+    # Las ediciones antiguas conservan el formato de más abajo.
+    import daily_brief as _daily
+    _doc = None
+    try:
+        _fila_db = cargar_brief_diario()
+        if not _fila_db.empty and _daily.es_documento(_fila_db.iloc[0]["contenido_bilingue"]):
+            _doc = _daily.cargar(_fila_db.iloc[0]["contenido_bilingue"])
+    except Exception:  # noqa: BLE001 -- sin edición nueva legible, el PDF sigue con el formato anterior
+        _doc = None
+    if _doc:
+        import brief_pdf
+        _macro = cargar_series_macro()
+        return brief_pdf.generar(
+            _doc, calcular_resumen_mercado(_macro, cargar_precios_acciones()),
+            proximos_eventos(pd.Timestamp(_doc["fecha"]).date(), dias=7),        # la agenda parte del día de la edición
+            rfui.pendiente_2s10s(_macro), dif_bcp_bcu.ultimas_observaciones(calcular_serie_inflacion_breakeven(_macro)))
 
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
@@ -2675,32 +2683,19 @@ def generar_pdf_brief_premercado() -> bytes:
         buffer, pagesize=letter, topMargin=1.8 * cm, bottomMargin=2.2 * cm,
         leftMargin=1.8 * cm, rightMargin=1.8 * cm,
     )
-    # FRI Daily Brief (08-12-2026): si la edición del día viene en el formato nuevo (daily_brief.MARCA), el PDF lleva las
-    # noticias primero (español y luego inglés), después la agenda y al final UNA tabla de indicadores. Las ediciones antiguas
-    # conservan su formato original.
-    import daily_brief as _daily
-    doc_daily = None
-    try:
-        _fila_db = cargar_brief_diario()
-        if not _fila_db.empty and _daily.es_documento(_fila_db.iloc[0]["contenido_bilingue"]):
-            doc_daily = _daily.cargar(_fila_db.iloc[0]["contenido_bilingue"])
-    except Exception:  # noqa: BLE001 -- sin edición nueva, el PDF sigue con el formato anterior
-        doc_daily = None
     story = [
         _ib_pdf.Logo(16), Spacer(1, 8),                      # Fase H: logotipo FRI. (identidad editorial común)
-        Paragraph("FRI Daily Brief" if doc_daily else "Financial Market", estilo_titulo),
-        Paragraph(f"{hoy.strftime('%d-%m-%Y')}" + (" · Noticias y análisis en español, seguidos de su versión en inglés"
-                                                  if doc_daily else ""), estilo_fecha),
+        Paragraph("Financial Market", estilo_titulo),
+        Paragraph(f"{hoy.strftime('%d-%m-%Y')}", estilo_fecha),
         HRFlowable(width="100%", thickness=1.5, color=c_gold, spaceBefore=7, spaceAfter=4),
         Paragraph(
-            (_daily_horas(doc_daily) if doc_daily else "Prepared before the Santiago Stock Exchange opens — ")
-            + f"{_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
+            "Prepared before the Santiago Stock Exchange opens — "
+            f"{_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
             estilo_tagline,
         ),
         Spacer(1, 10),
     ]
 
-    i_indicadores = len(story)
     # --- Key indicators ---
     try:
         df_macro = cargar_series_macro()
@@ -2710,15 +2705,8 @@ def generar_pdf_brief_premercado() -> bytes:
         _agregar_titulo_seccion(story, "Key Indicators")
         filas = [["Indicator", "Value", "Change", "As of"]]
         colores_delta = []  # (fila, color) — solo para las filas con dato real
-        sin_dato = []
         for ind in indicadores:
             etiqueta_en = ETIQUETA_EN_POR_ES.get(ind["etiqueta"], ind["etiqueta"])
-            if doc_daily is not None and etiqueta_en == "IPSA (ECH proxy)":
-                # Revisión 08-12-2026: ECH es un ETF en USD que replica acciones chilenas, NO el IPSA; se nombra como lo que es.
-                etiqueta_en = "ECH (iShares MSCI Chile ETF, USD; not the IPSA)"
-            if doc_daily is not None and not ind["resultado"]:
-                sin_dato.append(etiqueta_en)          # Daily Brief: las filas sin dato no se muestran (se listan abajo)
-                continue
             if ind["resultado"]:
                 valor, cambio_pct, fecha, cambio_absoluto = ind["resultado"]
                 unidad_en = ind["unidad"].replace("barril", "barrel")
@@ -2772,10 +2760,6 @@ def generar_pdf_brief_premercado() -> bytes:
         tabla = Table(filas, hAlign="LEFT", colWidths=[6.5 * cm, 3.2 * cm, 2.5 * cm, 2.8 * cm])
         tabla.setStyle(TableStyle(comandos_tabla))
         story.append(tabla)
-        if sin_dato:
-            story.append(Paragraph("Sin dato en la base de esta edición (no se estiman ni se sustituyen) · Not available in this "
-                                   "edition's database: " + "; ".join(sin_dato) + ".", estilo_italic))
-
         # H3-01: 2s10s de la curva H.15 (10 y 2 años en la misma fecha); si no hay fecha común, se dice.
         spread_2s10s = rfui.pendiente_2s10s(df_macro)
         story.append(Spacer(1, 8))
@@ -2797,9 +2781,8 @@ def generar_pdf_brief_premercado() -> bytes:
     except Exception as e:
         story.append(Paragraph(f"Could not load key indicators: {e}", estilo_bullet))
 
-    i_agenda = len(story)
     # --- Economic calendar ---
-    _agregar_titulo_seccion(story, "Agenda económica · Economic calendar — next 7 days" if doc_daily else "Economic Calendar — Next 7 Days")
+    _agregar_titulo_seccion(story, "Economic Calendar — Next 7 Days")
     try:
         eventos_semana = proximos_eventos(hoy, dias=7)
         if not eventos_semana:
@@ -2827,20 +2810,6 @@ def generar_pdf_brief_premercado() -> bytes:
             story.append(ListFlowable(items, bulletType="bullet", leftIndent=12))
     except Exception as e:
         story.append(Paragraph(f"Could not load the economic calendar: {e}", estilo_bullet))
-
-    i_resumen = len(story)
-    if doc_daily is not None:
-        cabecera, indicadores_pdf, agenda = story[:i_indicadores], story[i_indicadores:i_agenda], story[i_agenda:i_resumen]
-        noticias_pdf = _daily.piezas_pdf(doc_daily, _agregar_titulo_seccion, estilo_subseccion, estilo_bullet, estilo_italic)
-        indicadores_pdf = [f for f in indicadores_pdf]
-        story = cabecera + noticias_pdf + agenda + [Spacer(1, 4)] + indicadores_pdf
-        story.append(Paragraph(
-            "Noticias seleccionadas y redactadas con IA (Gemini) a partir de titulares y descripciones públicas de las fuentes "
-            "citadas; cifras y fuentes verificadas automáticamente contra esas fuentes. No constituye recomendación de inversión. "
-            "· News selected and written with AI from public headlines and descriptions of the cited sources; not investment advice.",
-            estilo_italic))
-        doc.build(story, onFirstPage=_pie_pagina, onLaterPages=_pie_pagina)
-        return buffer.getvalue()
 
     # --- Today's summary (AI brief) ---
     _agregar_titulo_seccion(story, "Today's Summary")

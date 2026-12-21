@@ -63,7 +63,7 @@ def test_brief_rotula_solo_titular_y_exige_mismas_cifras_en_ingles():
     assert validas[0].en and validas[1].en is None and "did not match" in validas[1].nota_en and len(obs) == 1
 
 
-def test_brief_documento_markdown_y_pdf_sin_glosario():
+def test_brief_documento_y_markdown_sin_glosario():
     t = _titulares()
     validas, _ = db.validar_es({"noticias": [{"seccion": "chile", "ids": [3], "titular": "Senado aprueba proyecto",
                                               "noticia": "Destina US$ 1.200 millones.", "analisis": "Podría apoyar la inversión."}]}, t, "")
@@ -74,10 +74,65 @@ def test_brief_documento_markdown_y_pdf_sin_glosario():
     assert db.es_documento(texto) and "Glossary" not in texto and "Glosario" not in texto
     md = db.a_markdown(doc)
     assert md.index("Senado aprueba proyecto") < md.index("Senate passes bill") < md.index("Fuente / Source")
-    from reportlab.lib.styles import getSampleStyleSheet
-    e = getSampleStyleSheet()
-    piezas = db.piezas_pdf(doc, lambda story, txt: story.append(txt), e["Heading4"], e["Normal"], e["Italic"])
-    assert piezas[0] == "Política chilena, legislación y políticas públicas · Chilean politics, legislation and public policy"
+
+
+# ---------------------------------------------------------------------------- Daily Brief: PDF (brief_pdf, 21-12-2026)
+def _doc_pdf(cuantas: int, con_en: bool = True, medios=("Reuters",)) -> dict:
+    def noticia(i):
+        n = {"seccion": db.CLAVES_SECCION[i * len(db.CLAVES_SECCION) // cuantas], "ids": [i], "titular": f"Titular número {i} & prueba <x>",
+             "noticia": "Síntesis de la noticia. " * 8, "analisis": "Podría tener efectos en el mercado local. " * 6, "solo_titular": i % 2 == 0,
+             "fuentes": [{"medio": m, "fecha": "2026-12-08", "enlace": f"https://ej.example/{i}?a=1&b=2", "titulo_original": "t"} for m in medios],
+             "en": None, "nota_en": "", "notas": None}
+        if con_en:
+            n["en"] = {"titular": f"Headline number {i}", "noticia": "News summary. " * 8, "analisis": "It could affect the local market. " * 6}
+        return n
+    return {"marca": db.MARCA, "fecha": "2026-12-08", "modelo": "prueba", "corte_noticias": "2026-12-08T09:00-03:00",
+            "noticias": [noticia(i) for i in range(cuantas)]}
+
+
+def _indicadores(cuantos: int) -> list[dict]:
+    import market_data as md
+    return [{"etiqueta": e, "unidad": u, "cadencia": c, "badge_visible": True, "delta_sin_direccion": k == 1,
+             "resultado": (1234.5, -1.25, "2026-12-07", -0.5) if k < cuantos else None}
+            for k, (e, _t, _c, u, c, _m) in enumerate(md.INDICADORES_PREMERCADO)]
+
+
+def _texto_pdf(datos: bytes) -> list[str]:
+    import pymupdf
+    with pymupdf.open(stream=datos, filetype="pdf") as d:
+        return [" ".join(p.get_text().split()) for p in d]
+
+
+def test_pdf_diario_ordena_indicadores_agenda_espanol_e_ingles():
+    import brief_pdf
+    from calendario_economico import proximos_eventos
+    pags = _texto_pdf(brief_pdf.generar(_doc_pdf(8), _indicadores(99), proximos_eventos(date(2026, 12, 8), dias=7)))
+    todo = " ".join(pags)
+    orden = [todo.index(x) for x in ("Lo más importante de hoy", "Indicadores", "Agenda de los próximos 7 días", "Noticias y análisis", "English version", "† Redactada")]
+    assert orden == sorted(orden) and "Lo más importante de hoy" in pags[0] and "Agenda" in pags[0]
+    assert all(f"Titular número {i} & prueba <x>" in todo and f"Headline number {i}" in todo for i in range(8))
+    assert todo.count("Redactada solo a partir del titular") == 1 and "↓ 1,25 %" in todo and "sin cambio" in todo
+    assert "Reunión de Política Monetaria" in todo and "Meeting" not in todo and "© 2026 Belén Muñoz Garvizo" in pags[-1]
+    assert len(pags) <= 4
+
+
+@pytest.mark.parametrize("cuantas", [0, 1, 3, 7, 8, 9, 10, 12, 16])
+def test_pdf_diario_no_deja_paginas_vacias(cuantas):
+    import brief_pdf
+    pags = _texto_pdf(brief_pdf.generar(_doc_pdf(cuantas), _indicadores(5), []))
+    assert all(len(p) > 350 for p in pags) and "Sin dato en esta edición" in pags[0]
+
+
+def test_pdf_diario_destaca_por_numero_de_medios_y_declara_lo_que_falta():
+    import brief_pdf
+    doc = _doc_pdf(6, con_en=False)
+    doc["noticias"][4]["fuentes"] += [{**doc["noticias"][4]["fuentes"][0], "medio": m} for m in ("CNBC", "Reuters", "Diario Financiero")]
+    assert brief_pdf.destacadas(doc["noticias"])[0] is doc["noticias"][4] and len(brief_pdf._medios(doc["noticias"][4])) == 3
+    assert "English version" not in " ".join(_texto_pdf(brief_pdf.generar(doc, [], [])))
+    for n in doc["noticias"]:
+        n["analisis"] = db.SIN_ANALISIS
+    todo = " ".join(_texto_pdf(brief_pdf.generar(doc, [], [])))
+    assert "Edición sin IA" in todo and "Gemini" not in todo and "Análisis." not in todo
 
 
 def test_brief_respaldo_sin_ia_publica_solo_titulares_reales_y_lo_declara():
