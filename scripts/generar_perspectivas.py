@@ -79,6 +79,7 @@ def main() -> None:
     a.add_argument("--aprobar")
     a.add_argument("--revisora", default="")
     a.add_argument("--listar", action="store_true")
+    a.add_argument("--aviso", action="append", help="limitación de los datos que el informe debe declarar (repetible)")
     args = a.parse_args()
     archivo = ip.Archivo()
     if args.listar:
@@ -96,7 +97,7 @@ def main() -> None:
     macro = _macro(args.sqlite)
     ed = ip.construir(macro, args.corte, args.version, eventos=_eventos(args.sqlite), redactor=None if args.sin_ia else _redactor(),
                       noticias_semana=_noticias_semana(args.sqlite, args.corte), anterior=archivo.ultimo_registro(),
-                      ultima_cmf=_ultima_cmf(macro))
+                      ultima_cmf=_ultima_cmf(macro), avisos=args.aviso)
     e = archivo.guardar_borrador(ed, ip.pdf(ed))
     print(f"Borrador {e.id}: {e.paginas} páginas · {archivo.ruta / e.archivo}")
     print(f"Redacción: {ed.registro['redaccion']}")

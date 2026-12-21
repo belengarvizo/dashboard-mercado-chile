@@ -581,15 +581,17 @@ def _evidencias_por_parrafo(caps: dict, recuadro: dict | None) -> list:
 
 # ---------------------------------------------------------------------------- construcción
 def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, eventos=None, redactor=None,
-              noticias_semana: list[dict] | None = None, anterior: dict | None = None, ultima_cmf=None) -> Edicion:
+              noticias_semana: list[dict] | None = None, anterior: dict | None = None, ultima_cmf=None,
+              avisos: list[str] | None = None) -> Edicion:
     """`redactor`: función prompt -> texto (Gemini), o None. `anterior`: registro JSON de la edición previa (cifras clave).
-    `ultima_cmf`: fecha de la última publicación CMF en la base (para declarar si hubo datos nuevos en la semana)."""
+    `ultima_cmf`: fecha de la última publicación CMF en la base (para declarar si hubo datos nuevos en la semana).
+    `avisos`: limitaciones de los datos de esta edición que quien la genera conoce (p. ej., una fuente sin respuesta)."""
     corte = pd.Timestamp(corte).normalize()
     lx = mr._Lector(macro, corte)
     elaborada = datetime.now().isoformat(timespec="minutes")
     eid = f"FPM-{corte:%Y-%m-%d}-v{version}"
     exp = Expediente()
-    limitaciones: list[str] = []
+    limitaciones: list[str] = list(avisos or [])
     registro: dict = {"supuestos": [], "revisiones_conocidas": []}
     bloques = {k: [] for k, _ in CAPITULOS}
     res: list[str] = []
