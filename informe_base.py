@@ -116,8 +116,8 @@ ESTILOS = {
     "subtitulo": ParagraphStyle("subtitulo", fontName=SERIF_ITALIC, fontSize=12.5, leading=16, textColor=_C["muted"], spaceAfter=2),
     "fecha": ParagraphStyle("fecha", fontName="Helvetica", fontSize=9, leading=12, textColor=_C["muted"]),
     "seccion": ParagraphStyle("seccion", fontName=SERIF, fontSize=16, leading=20, textColor=_C["navy"], spaceBefore=16, spaceAfter=2),
-    "seccion_numerada": ParagraphStyle("seccion_numerada", fontName=SERIF, fontSize=18, leading=22, autoLeading="max", textColor=_C["navy"],
-                                       spaceBefore=22, spaceAfter=2),
+    "seccion_numerada": ParagraphStyle("seccion_numerada", fontName=SERIF, fontSize=18, leading=26, textColor=_C["navy"],
+                                       spaceBefore=16, spaceAfter=12),
     "firma": ParagraphStyle("firma", fontName=SERIF_ITALIC, fontSize=13, leading=16, textColor=_C["ink"]),
     "indice_numero": ParagraphStyle("indice_numero", fontName=SERIF, fontSize=15, leading=18),
     "indice_entrada": ParagraphStyle("indice_entrada", fontName=SERIF, fontSize=12.5, leading=16, textColor=_C["ink"]),
@@ -624,7 +624,7 @@ class _Documento(BaseDocTemplate):
 
     def __init__(self, salida, titulo_corto: str, primera: str = "interior", version: str | None = None, **kw):
         super().__init__(salida, pagesize=letter, leftMargin=MARGEN, rightMargin=MARGEN, topMargin=1.9 * cm, bottomMargin=2.1 * cm, **kw)
-        marco = Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 4.0 * cm, id="cuerpo")
+        marco = Frame(MARGEN, 2.1 * cm, ANCHO_UTIL, letter[1] - 4.0 * cm, id="cuerpo", leftPadding=0, rightPadding=0)
         pie = _pie_de_pagina(titulo_corto, version)
         plantillas = [
             PageTemplate("interior", [marco], onPage=pie),
@@ -642,18 +642,18 @@ class _Documento(BaseDocTemplate):
 
 
 def construir_pdf(piezas: list, titulo_corto: str, titulo_documento: str, portada: list | None = None, indice: bool = False,
-                  contraportada: list | None = None, version: str | None = None) -> bytes:
+                  contraportada: list | None = None, version: str | None = None, tras_indice: list | None = None) -> bytes:
     """Arma el PDF y devuelve sus bytes (para st.download_button, que necesita bytes y no un archivo).
 
     Publicaciones extensas: `portada` (piezas de portada_editorial) en página propia, `indice` de capítulos con su página
-    y `contraportada` (piezas de contraportada()). Las breves no los llevan: el documento empieza en el interior."""
+    (con `tras_indice` debajo, en la misma página) y `contraportada` (piezas de contraportada()). Las breves no los llevan: el documento empieza en el interior."""
     salida = io.BytesIO()
     doc = _Documento(salida, titulo_corto, primera="portada" if portada else "interior", version=version, title=titulo_documento, author="Belén Muñoz Garvizo", subject=MARCA, creator=MARCA)
     historia: list = []
     if portada:
         historia += portada + [NextPageTemplate("interior"), PageBreak()]
     if indice:
-        historia += [Paragraph("Contenido", ESTILOS["indice_titulo"]), Spacer(1, 6), _Indice(), PageBreak()]
+        historia += [Paragraph("Contenido", ESTILOS["indice_titulo"]), Spacer(1, 6), _Indice()] + (tras_indice or []) + [PageBreak()]
     historia += piezas
     if contraportada is not None:
         historia += [NextPageTemplate("contraportada"), PageBreak()] + contraportada

@@ -308,5 +308,66 @@ def test_perspectivas_sin_etiquetas_literales_y_con_conexion_baa():
     import pandas as pd
 
     import informe_perspectivas as ip
-    p = ip._parrafos_pdf([{"tesis": "Tesis", "texto": "Texto con <signos>", "naturaleza": ["Observado"], "evidencia": ["E1"]}])[0]
+    p = ip._parrafos_pdf([{"tesis": "Tesis", "texto": "Texto con <signos>", "naturaleza": ["Observado"], "evidencia": ["E1"]}])[0]._content[1]
+    assert "E1" not in p.text and "[Observado]" in p.text                    # los códigos de evidencia van al anexo
     assert "&lt;signos&gt;" in p.text and '<font size="7"' in p.text and "&lt;font" not in p.text
+
+
+# ---------------------------------------------------------------------------- Perspectivas: diseño (21-12-2026)
+def test_perspectivas_parte_textos_largos_sin_cambiar_palabras():
+    import informe_perspectivas as ip
+    corto = "La tasa de EE. UU. subió a 4,93 %. El dólar bajó."
+    assert ip._partir(corto) == [corto]
+    largo = "La tasa de EE. UU. Subió a 4,93 %. El dólar bajó. El cobre subió 2,5 %. La TPM no cambió. El IPC se publica el lunes."
+    partes = ip._partir(largo)
+    assert len(partes) == 2 and " ".join(partes) == largo and not partes[0].endswith("UU.")
+
+
+def test_perspectivas_ipom_por_anio_y_solo_muestra_lo_que_cambio():
+    import informe_perspectivas as ip
+    filas = [{"Variable": "IPC diciembre", "Año": "2026", "sep": "4,3", "jun": "4,2"}, {"Variable": "IPC diciembre", "Año": "2027", "sep": "3,0", "jun": "3,0"},
+             {"Variable": "PIB", "Año": "2027", "sep": "2,00–3,00", "jun": "—"}]
+    assert ip._por_anio(filas, "sep", "jun") == [{"Variable": "PIB", "2026": "—", "2027": "2,00–3,00"},
+                                                 {"Variable": "IPC diciembre", "2026": "4,3 (4,2)", "2027": "3,0"}]
+
+
+def test_perspectivas_que_cambio_esta_semana_no_muestra_series_sin_dato_nuevo():
+    import pandas as pd
+
+    import informe_perspectivas as ip
+    import minuta_riesgo as mr
+    fechas = pd.to_datetime(["2026-11-25", "2026-12-02", "2026-12-07"])
+    filas = [{"nombre": mr.nombre("usd"), "fecha": f, "valor": v} for f, v in zip(fechas, (1000.0, 1010.0, 9999.0))]
+    filas += [{"nombre": mr.nombre("tpm"), "fecha": f, "valor": 4.5} for f in fechas]
+    filas += [{"nombre": mr.nombre("cobre"), "fecha": pd.Timestamp("2026-11-20"), "valor": 5.0}]            # sin dato en la semana
+    corte = pd.Timestamp("2026-12-03")
+    exp = ip.Expediente()
+    texto = " ".join(ip._texto(ip._semana(mr._Lector(pd.DataFrame(filas), corte), corte, exp)))
+    assert "Cambio: +1,0 %" in texto and "sin cambio" in texto and "9.999" not in texto and "Cobre" not in texto
+    assert "07-12" in texto and "Publicación IPC" in texto and "Reunión de Política Monetaria" not in texto      # la RPM es el 15-12
+    assert any("Cambio en la semana, Dólar observado" in x["texto"] for x in exp.lineas)
+
+
+def test_la_regla_del_capitulo_no_cruza_el_titulo():
+    pymupdf = pytest.importorskip("pymupdf")
+    import informe_base as ib
+    datos = ib.construir_pdf(ib.titulo_seccion("4. Sistema bancario y gestión") + [ib.parrafo("Texto.")], "Prueba", "Prueba")
+    with pymupdf.open(stream=datos, filetype="pdf") as d:
+        titulo = next(b for b in d[0].get_text("dict")["blocks"] for l in b.get("lines", []) for x in l["spans"] if "Sistema" in x["text"])
+        base = max(x["origin"][1] for l in titulo["lines"] for x in l["spans"] if "Sistema" in x["text"])
+        reglas = [g["rect"].y0 for g in d[0].get_drawings() if g["rect"].width > 400 and g["rect"].y0 > 60 and g["rect"].y0 < 700]
+    assert reglas and min(reglas) > base + 4                                   # la regla queda bajo las descendentes (g, y)
+
+
+def test_ipom_de_diciembre_rige_desde_su_publicacion_y_la_nota_del_cobre_no_queda_vencida():
+    import informe_perspectivas as ip
+    antes, _ = ri.vigente("Banco Central de Chile", date(2026, 12, 15), "Informe de Política Monetaria")
+    ipom, ant = ri.vigente("Banco Central de Chile", date(2026, 12, 16), "Informe de Política Monetaria")
+    assert antes.id == "bcch_ipom_2026-09" and (ipom.id, ant.id) == ("bcch_ipom_2026-12", "bcch_ipom_2026-09")
+    assert ri.cifra(ipom, "PIB", "2026").valor == -0.5 and ri.cifra(ipom, "PIB", "2027").texto == "1,75–2,75"
+    assert ri.cifra(ipom, "IPC diciembre", "2026").valor == 5.0 and ri.cifra(ipom, "IPC diciembre", "2027").valor == 3.6
+    assert ri.cifra(ipom, "TPM vigente", "RPM 15-12-2026").valor == 4.75
+    dic = " ".join(ip._texto(ip.cochilco_vs_ipom(date(2026, 12, 21), ip.Expediente())))
+    sep = " ".join(ip._texto(ip.cochilco_vs_ipom(date(2026, 12, 3), ip.Expediente())))
+    assert "09-12-2026" in dic and "02-09-2026" not in dic and "la del IPoM" in dic and "5,35" in dic
+    assert "02-09-2026" in sep and "la de Cochilco" in sep

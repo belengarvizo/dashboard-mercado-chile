@@ -26,6 +26,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Image, KeepTogether, Paragraph, Table
 
 import expectativas as ex
@@ -35,7 +36,10 @@ import referencias_institucionales as ri
 from daily_brief import cifras
 
 TITULO = "Perspectivas Macrofinancieras"
-GENERADOR = "informe_perspectivas 1.0"
+GENERADOR = "informe_perspectivas 1.1"
+TESIS = ParagraphStyle("tesis", parent=ib.ESTILOS["texto"], fontName=ib.SERIF_BOLD, fontSize=11.2, leading=14, alignment=0, spaceBefore=6, spaceAfter=3)
+CUERPO = ParagraphStyle("cuerpo_fpm", parent=ib.ESTILOS["texto"], fontSize=9.3, leading=13.4, alignment=0, spaceAfter=5)
+DERECHOS = "© 2026 Belén Muñoz Garvizo. Todos los derechos reservados."
 NATURALEZAS = ("Observado", "Cálculo FRI", "Interpretación", "Expectativa de mercado", "Proyección externa", "Escenario hipotético")
 CAPITULOS = (("resumen", "1. Resumen ejecutivo"), ("internacional", "2. Escenario internacional"), ("nacional", "3. Escenario nacional"),
              ("banca", "4. Sistema bancario"), ("derivados", "5. Mercado de derivados"),
@@ -55,7 +59,7 @@ Responde SOLO un objeto JSON:
 {{"capitulos": {{"resumen": [P, ...], "internacional": [P, ...], "nacional": [P, ...], "banca": [P, ...], "derivados": [P, ...],
   "perspectivas": [P, ...]}},
   "recuadro": null o {{"titulo": "...", "parrafos": [P, ...]}}}}
-donde cada P es {{"tesis": "<una oración>", "texto": "<2–5 oraciones>", "naturaleza": [<de: {naturalezas}>],
+donde cada P es {{"tesis": "<una oración>", "texto": "<2–3 oraciones, una sola idea>", "naturaleza": [<de: {naturalezas}>],
   "evidencia": ["E3", "E17", ...]}}
 
 Reglas obligatorias:
@@ -101,6 +105,7 @@ class Edicion:
     piezas: list = field(default_factory=list)
     registro: dict = field(default_factory=dict)
     datos_portada: list = field(default_factory=list)
+    semana: list = field(default_factory=list)     # «Qué cambió esta semana» y «Qué mirar la próxima»: van bajo el índice
 
 
 # ---------------------------------------------------------------------------- expediente
@@ -193,6 +198,17 @@ def _expectativas(macro: pd.DataFrame, corte, exp: Expediente) -> list:
                                               "Distintas de las expectativas implícitas en precios (swap cámara, BCP−BCU), que incluyen premios.")]
 
 
+def _por_anio(filas: list[dict], nueva: str, previa: str) -> list[dict]:
+    """Una fila por variable y los años en columnas: «4,3 (4,2)» es la proyección vigente y, si cambió, la anterior."""
+    anios = sorted({f["Año"] for f in filas})
+    tabla: dict = {}
+    for f in filas:
+        antes = f.get(previa, "—")
+        tabla.setdefault(f["Variable"], {})[f["Año"]] = f[nueva] + (f" ({antes})" if antes not in ("—", f[nueva]) else "")
+    orden = sorted(tabla.items(), key=lambda x: x[0] != "PIB")                        # el PIB primero; el resto, como en el IPoM
+    return [{"Variable": v, **{a: por.get(a, "—") for a in anios}} for v, por in orden]
+
+
 def _institucional(corte: date, exp: Expediente) -> tuple[list, list, list]:
     """(piezas de proyecciones IPoM, piezas Cochilco para internacional, piezas del recuadro del cobre)."""
     try:
@@ -215,10 +231,13 @@ def _institucional(corte: date, exp: Expediente) -> tuple[list, list, list]:
             exp.agregar("perspectivas", "Proyección externa",
                         f"{c.variable} {c.horizonte}: {val} ({c.unidad})" + (f"; en el IPoM anterior {ant}" if ant else ""),
                         ri.cita(ipom))
+        nueva, previa = ipom.titulo.split(", ")[-1], (ipom_ant.titulo.split(", ")[-1] if ipom_ant else "")
         principales = [f for f in filas if f["Variable"] in ("PIB", "IPC diciembre", "IPC subyacente diciembre", "Precio del cobre BML",
                                                               "Formación bruta de capital fijo", "Consumo privado", "Cuenta corriente (% del PIB)")]
-        piezas_ipom = [ib.con_su_nota(mr._tabla(principales), f"Proyección externa: {ri.cita(ipom)}. Cifras del escenario central; "
-                                                                 "el registro completo está en datos_referencia/institucional.")]
+        piezas_ipom = [ib.con_su_nota(mr._tabla(_por_anio(principales, nueva, previa or "Anterior")),
+                                      f"Proyección externa: {ri.cita(ipom)}. Escenario central"
+                                      + (f"; entre paréntesis, la proyección de {previa} si cambió." if previa else ".")
+                                      + " PIB, inversión, consumo e IPC en %; cobre en centavos de dólar por libra.")]
     coch_tend, _ = ri.vigente("Cochilco", corte, "Informe de Tendencias")
     coch_sem, coch_sem_ant = ri.vigente("Cochilco", corte, "Informe del Mercado Internacional")
     piezas_int, recuadro = [], []
@@ -231,12 +250,17 @@ def _institucional(corte: date, exp: Expediente) -> tuple[list, list, list]:
         piezas_int = [ib.con_su_nota(mr._tabla(filas), f"Observado por Cochilco: {ri.cita(coch_sem)}. No reemplaza la serie del cobre del BCCh "
                                                         "que FRI usa en sus cálculos.")]
     if coch_tend:
-        filas = [{"Variable": c.variable, "Año": c.horizonte, "Proyección": ib.num(c.valor, 2), "Unidad": c.unidad.replace("_", " "),
-                  "Nota": c.nota or "—"} for c in coch_tend.cifras]
+        unidades = {"usd_por_lb": "USD/lb", "millones_t": "millones de t", "miles_t": "miles de t"}
+        por: dict = {}
+        for c in coch_tend.cifras:
+            por.setdefault(f"{c.variable} ({unidades.get(c.unidad, c.unidad.replace('_', ' '))})", {})[c.horizonte] = ib.num(c.valor, 2 if c.unidad != "miles_t" else 0) + (
+                f" ({c.nota})" if c.nota else "")
+        anios = sorted({c.horizonte for c in coch_tend.cifras})
+        filas = [{"Variable": v, **{a: x.get(a, "—") for a in anios}} for v, x in por.items()]
         for c in coch_tend.cifras:
             exp.agregar("perspectivas", "Proyección externa", f"Cochilco proyecta {c.variable} {c.horizonte}: {ib.num(c.valor, 2)} {c.unidad}"
                         + (f" ({c.nota})" if c.nota else ""), ri.cita(coch_tend))
-        recuadro = [ib.con_su_nota(mr._tabla(filas), f"Proyección externa: {ri.cita(coch_tend)}.")]
+        recuadro = [ib.con_su_nota(mr._tabla(filas), f"Proyección externa: {ri.cita(coch_tend)}. Entre paréntesis, la variación anual o la proporción de la demanda.")]
     return piezas_ipom, piezas_int, recuadro
 
 
@@ -320,18 +344,36 @@ def validar(datos: dict, exp: Expediente) -> tuple[dict, dict | None, list[str]]
 
 
 def _parrafos_pdf(parrafos: list[dict]) -> list:
-    """Párrafo con tesis en negrita y, al final, su naturaleza y evidencias en letra pequeña. Se arma el marcado de ReportLab
+    """Tesis como subtítulo y, debajo, su texto con la naturaleza al final (las evidencias E1, E2… van en el anexo). Se arma el marcado de ReportLab
     directamente (ib.parrafo escapa los «<», por eso las etiquetas aparecían literales en la revisión del 08-12-2026)."""
     salida = []
     for p in parrafos:
-        nat = " · ".join(p["naturaleza"])
-        marca = f'<font size="7" color="{ib.MUTED}">[{_esc(nat)}; {_esc(", ".join(p["evidencia"]))}]</font>'
-        salida.append(Paragraph(f"<b>{_esc(p['tesis'])}</b> {_esc(p['texto'])} {marca}", ib.ESTILOS["texto"]))
+        marca = f'<font size="7" color="{ib.MUTED}">[{_esc(" · ".join(p["naturaleza"]))}]</font>'
+        tesis = Paragraph(_esc(p["tesis"]), TESIS)
+        partes = _partir(p["texto"])
+        textos = [Paragraph(_esc(t) + (f" {marca}" if i == len(partes) - 1 else ""), CUERPO) for i, t in enumerate(partes)]
+        salida += [KeepTogether([tesis, textos[0]])] + textos[1:]
     return salida
+
+
+def _partir(texto: str, maximo: int = 3) -> list[str]:
+    """Parte un texto largo en párrafos de hasta `maximo` oraciones, sin cambiar una palabra. No corta en abreviaturas («EE. UU.»)."""
+    oraciones = re.split(r"(?<=\.)(?<![A-Z]\.)\s+(?=[A-ZÁÉÍÓÚÑ«])", texto.strip())
+    if len(oraciones) <= maximo:
+        return [texto.strip()]
+    medio = (len(oraciones) + 1) // 2
+    return [" ".join(oraciones[:medio]), " ".join(oraciones[medio:])]
 
 
 def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _repite_tasas(f) -> bool:
+    """La tabla «Tasa | Último | Cambio 12 meses» (BCP y Tesoro a 10 años) repite cifras de las tablas de los capítulos 2 y 3."""
+    t = next((x for x in getattr(f, "_content", [f]) if isinstance(x, Table)), None)
+    celdas = getattr(t, "_cellvalues", None) or [[""]]
+    return " ".join(_texto(celdas[0][0])) == "Tasa"
 
 
 def _evidencia(piezas: list) -> list:
@@ -420,9 +462,10 @@ def cochilco_vs_ipom(corte: date, exp: "Expediente") -> list:
                         f"{ib.num(b.valor, 2)} USD/lb ({ri.cita(coch)}); diferencia {ib.num(b.valor - a.valor / 100, 2, True)} USD/lb")
     if not filas:
         return []
-    return [ib.con_su_nota(mr._tabla(filas), "[Proyección externa] Supuesto del escenario central del IPoM (cierre estadístico "
-                                             "02-09-2026) y proyección de Cochilco (publicada el 30-10-2026, con dos meses más de "
-                                             "información). Metodologías distintas: no se promedian ni se elige una.")]
+    reciente = "el IPoM" if ipom.fecha_publicacion > coch.fecha_publicacion else "Cochilco"
+    return [ib.con_su_nota(mr._tabla(filas), f"[Proyección externa] Supuesto del escenario central del IPoM ({ipom.version}) y proyección de "
+                                             f"Cochilco (publicada el {coch.fecha_publicacion:%d-%m-%Y}); la publicación más reciente es "
+                                             f"la de {reciente}. Metodologías distintas: no se promedian ni se elige una.".replace("de el IPoM", "del IPoM"))]
 
 
 def graficos(lx, corte) -> dict[str, list]:
@@ -475,6 +518,67 @@ def _solo_evidencia_grafica(piezas: list, max_graficos: int = 2, max_tablas: int
     return salida
 
 
+# ---------------------------------------------------------------------------- semana y anexo
+def _semana(lx, corte: pd.Timestamp, exp: "Expediente") -> list:
+    """«Qué cambió esta semana» (último dato frente al vigente 7 días antes) y «Qué mirar la próxima» (calendario oficial)."""
+    from calendario_economico import INDICADOR_POR_TIPO, proximos_eventos
+    filas = []
+    for rotulo, x, dec, unidad, en_pb in (("Dólar observado", lx.s("usd"), 2, " CLP", False), ("Cobre", lx.s("cobre"), 2, " USD/lb", False),
+                                          ("TPM", lx.s("tpm"), 2, " %", True), ("Bono en pesos a 10 años (BCP)", lx.s("bcp10"), 2, " %", True),
+                                          ("Bono en UF a 10 años (BCU)", lx.s("bcu10"), 2, " %", True),
+                                          ("Tesoro de EE. UU. a 10 años", lx.s("ust10"), 2, " %", True),
+                                          ("Spread corporativo Baa, EE. UU.", lx.s("baa"), 2, " pp", True)):
+        antes = x[x.index <= corte - pd.Timedelta(days=7)]
+        if not len(antes) or x.index[-1] <= corte - pd.Timedelta(days=7):       # sin dato nuevo en la semana: no se muestra
+            continue
+        v, a = float(x.iloc[-1]), float(antes.iloc[-1])
+        delta = (v - a) * 100 if en_pb else (v / a - 1) * 100
+        d = 0 if en_pb else 1
+        cambio = "sin cambio" if round(delta, d) == 0 else f"{ib.num(delta, d, True)} {'pb' if en_pb else '%'}"
+        filas.append({"Indicador": rotulo, "Hace una semana": f"{ib.num(a, dec)}{unidad}", "Último": f"{ib.num(v, dec)}{unidad}", "Cambio": cambio,
+                      "Dato del": ib.fecha(x.index[-1])})
+        exp.agregar("resumen", "Cálculo FRI", f"Cambio en la semana, {rotulo}: de {ib.num(a, dec)}{unidad} ({ib.fecha(antes.index[-1])}) a "
+                    f"{ib.num(v, dec)}{unidad} ({ib.fecha(x.index[-1])}): {cambio}")
+    piezas = [ib.Spacer(1, 10)]
+    if filas:
+        piezas += _con_titulo("Qué cambió esta semana", [mr._tabla(filas)])
+    eventos = proximos_eventos((corte + pd.Timedelta(days=1)).date(), dias=6)
+    lineas = [ib.parrafo(f"**{e.fecha_inicio:%d-%m}{'' if e.fecha_fin == e.fecha_inicio else f' al {e.fecha_fin:%d-%m}'}** · {e.descripcion} · "
+                         f"{INDICADOR_POR_TIPO[e.tipo]['organismo']}" + ("" if e.confirmado else " (fecha estimada)")) for e in eventos]
+    for e in eventos:
+        exp.agregar("perspectivas", "Observado", f"Agenda de la semana siguiente: {e.descripcion}", INDICADOR_POR_TIPO[e.tipo]["organismo"], f"{e.fecha_inicio:%d-%m-%Y}")
+    return piezas + [ib.Spacer(1, 6)] + _con_titulo("Qué mirar la próxima semana", lineas or [ib.parrafo("Sin publicaciones en el calendario de FRI.")])
+
+
+def _con_titulo(titulo: str, piezas: list) -> list:
+    """Subtítulo siempre pegado a su primera pieza (nunca solo al pie de la página)."""
+    primera = piezas[0]._content if isinstance(piezas[0], KeepTogether) else [piezas[0]]      # sin anidar KeepTogether
+    return [KeepTogether([ib.parrafo(titulo, "subseccion")] + list(primera))] + piezas[1:]
+
+
+def _normas(registro: dict) -> list:
+    """Documentos normativos consultados: una vez cada uno, con sus páginas."""
+    from fri import conocimiento as k
+    refs = registro.get("referencias") or []
+    if not refs:
+        return []
+    fichas = {d["id"]: d for d in k.documentos(referencias=True)}
+    docs: dict = {}
+    for r in refs:
+        docs.setdefault(r["doc"], set()).add(r["pagina"])
+    textos = [f"{fichas[d]['titulo']} (p. {', '.join(str(p) for p in sorted(ps))})" for d, ps in docs.items() if d in fichas]
+    return [ib.parrafo("**Normas consultadas:** " + "; ".join(textos) + ". SA-CCR es un estándar del Comité de Basilea que Chile no ha adoptado; el "
+                       "documento citado es su versión en EE. UU. FRI no calcula requerimientos de capital completos.")]
+
+
+def _evidencias_por_parrafo(caps: dict, recuadro: dict | None) -> list:
+    lineas = [f"{titulo.split('. ', 1)[0]}.{i} → {', '.join(p['evidencia'])}" for clave, titulo in CAPITULOS for i, p in enumerate(caps.get(clave, []), 1)]
+    lineas += [f"7.{i} → {', '.join(p['evidencia'])}" for i, p in enumerate((recuadro or {}).get("parrafos", []), 1)]
+    if not lineas:
+        return []
+    return [ib.parrafo("**Evidencia por párrafo** (capítulo.párrafo → líneas del registro JSON de la edición): " + " · ".join(lineas) + ".", "nota")]
+
+
 # ---------------------------------------------------------------------------- construcción
 def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, eventos=None, redactor=None,
               noticias_semana: list[dict] | None = None, anterior: dict | None = None, ultima_cmf=None) -> Edicion:
@@ -494,7 +598,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     b = []; mr._nacional(lx, b, res, registro); bloques["nacional"] += _sin_titulo(b)
     b = []; mr._mercado(lx, b, res, limitaciones); bloques["nacional"] += _sin_titulo(b)
     b = []; mr._credito_liquidez_solvencia(lx, b, res, limitaciones, registro); bloques["banca"] += _sin_titulo(b)
-    b = []; mr._regulacion(b, registro, limitaciones); bloques["banca"] += _sin_titulo(b)
+    b = []; mr._regulacion(b, registro, limitaciones)          # sus documentos van al anexo, sin repetidos (_normas)
     b = []; r = mr._derivados(lx, b, res, registro, motor_api, limitaciones); bloques["derivados"] += _sin_titulo(b)
     b = []; mr._escenarios(r, b, res); bloques["perspectivas"] += _sin_titulo(b)
     for clave in ("internacional", "nacional", "banca", "derivados", "perspectivas"):
@@ -511,6 +615,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
         sin_nueva = pd.Timestamp(ultima_cmf) < corte - pd.Timedelta(days=7)
         exp.agregar("banca", "Observado", f"Última publicación de la CMF en la base: {ib.fecha(ultima_cmf)}"
                     + (" (no hubo publicación nueva en la semana; los datos son mensuales)." if sin_nueva else "."))
+    semana = _semana(lx, corte, exp)
     for linea in res:
         exp.agregar("resumen", "Dato de tabla FRI", re.sub(r"\*\*", "", linea))
     cifras_clave = {"tpm": lx.ultimo("tpm")[0], "ipc12": lx.ultimo("ipc12")[0], "usd": lx.ultimo("usd")[0],
@@ -541,7 +646,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     if not con_narrativa:
         limitaciones.append("Sin redacción analítica en esta edición: cada capítulo presenta la evidencia de FRI sin la narrativa integrada.")
     if descartes:
-        limitaciones.append(f"{len(descartes)} párrafos del borrador se descartaron por no respaldarse en el expediente.")
+        limitaciones.append(f"{len(descartes)} párrafos del borrador se descartaron por no pasar las reglas de validación (cifras sin respaldo o afirmaciones no permitidas).")
 
     aviso = ib.parrafo(f"**Estado de la redacción:** {estado_redaccion}.", "nota")
     piezas: list = []
@@ -557,10 +662,9 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
         if con_narrativa:
             piezas += _parrafos_pdf(caps.get(clave, []))
             piezas += graficos_cap.get(clave, [])
-            evidencia = _evidencia(bloques[clave])
+            evidencia = [f for f in _evidencia(bloques[clave]) if not _repite_tasas(f)]
             if evidencia:
-                piezas.append(ib.parrafo("Evidencia del capítulo", "subseccion"))
-                piezas += evidencia
+                piezas += _con_titulo("Evidencia del capítulo", evidencia)
         else:
             piezas += bloques[clave]
     if recuadro or recuadro_cobre:
@@ -572,6 +676,7 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
                                      "indicadores de su informe semanal (capítulo 2). Sin redacción analítica en esta edición."))
         piezas += recuadro_cobre
     b = []; mr._anexo(lx, b, registro, limitaciones)
+    b += _normas(registro) + _evidencias_por_parrafo(caps, recuadro)
     if con_narrativa:     # la lista completa de series va al registro JSON: el anexo impreso queda en convenciones y limitaciones
         b = [f for f in b if isinstance(f, Paragraph) and f.style.name not in ("seccion", "seccion_numerada")]
     piezas += ib.titulo_seccion("Anexo. Fuentes, metodología y limitaciones") + _sin_titulo(b)
@@ -586,17 +691,15 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
                      "expediente": exp.lineas, "cifras_clave": cifras_clave, "series": lx.usadas, "limitaciones": limitaciones})
     portada = [f"Semana al {ib.fecha(corte)} · fecha de corte de los datos", f"Edición {eid} · elaborada {elaborada.replace('T', ' ')}",
                "**BORRADOR para revisión manual**", f"Redacción: {estado_redaccion}.",
-               "Publicación independiente de FRI; sin afiliación con el Banco Central de Chile, la CMF, Cochilco ni otra institución."]
-    return Edicion(eid, corte.date().isoformat(), elaborada, piezas, registro, portada)
+               "Publicación independiente de FRI; sin afiliación con el Banco Central de Chile, la CMF, Cochilco ni otra institución.",
+               f"{ib.FIRMA} · {DERECHOS}"]
+    return Edicion(eid, corte.date().isoformat(), elaborada, piezas, registro, portada, semana)
 
 
 def pdf(e: Edicion) -> bytes:
     return ib.construir_pdf(copy.deepcopy(e.piezas), f"{TITULO} · BORRADOR", f"FRI — {TITULO} {e.id}",
                             portada=ib.portada_editorial(TITULO, "FRI · Informe semanal de investigación macrofinanciera", e.datos_portada),
-                            indice=True, version=e.id,
-                            contraportada=ib.contraportada([f"Edición {e.id} · corte {ib.fecha(e.corte)} · **borrador para revisión manual**.",
-                                                            "Cada afirmación remite a su evidencia (E1, E2, …) en el registro JSON de la edición.",
-                                                            "Publicación independiente de FRI; sin afiliación institucional."]))
+                            indice=True, tras_indice=e.semana, version=e.id)
 
 
 class Archivo(mr.ArchivoMinutas):
