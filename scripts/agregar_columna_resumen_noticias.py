@@ -27,7 +27,7 @@ DDL = "ALTER TABLE noticias ADD COLUMN IF NOT EXISTS resumen TEXT"
 def main() -> None:
     engine = get_engine()
     url = str(engine.url)
-    if "altaria.proxy.rlwy.net" not in url and "railway" not in url:
+    if "rlwy.net" not in url and "railway" not in url:       # dirección pública (*.proxy.rlwy.net) o interna de Railway
         print(f"AVISO: DATABASE_URL no parece de Railway (no se muestra: lleva la credencial). Abortando por seguridad.")
         sys.exit(1)
 
