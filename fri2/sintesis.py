@@ -169,7 +169,11 @@ def _brief(cargadores) -> None:
         return
     ultima = df.assign(fecha=pd.to_datetime(df["fecha"])).sort_values("fecha").iloc[-1]
     bilingue = ultima.get("contenido_bilingue")
-    if isinstance(bilingue, str) and "<<<" in bilingue:
+    import daily_brief as db
+    if db.es_documento(bilingue):        # formato nuevo (daily_brief.MARCA): solo español en FRI desde el 23-12-2026
+        texto = db.a_markdown(db.cargar(bilingue), ingles=False)
+        c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}. Generada por IA en su fecha; sin revisión posterior.")
+    elif isinstance(bilingue, str) and "<<<" in bilingue:
         texto = resumen_en_espanol(bilingue)
         c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}. Generada por IA en su fecha y traducida al español al generarse; sin revisión posterior.")
     else:
@@ -177,6 +181,10 @@ def _brief(cargadores) -> None:
         c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}, solo en inglés: esta edición no tiene su traducción al español guardada. "
                "Generada por IA en su fecha y sin revisión posterior.")
     st.markdown(brief_html(texto), unsafe_allow_html=True)   # sin enlaces a Informes al pie (10-12-2026)
+    pdf = cargadores.get("pdf_brief")
+    if pdf is not None:     # el PDF del Daily Brief se descarga aquí (23-12-2026); se genera recién al hacer clic
+        st.download_button("Descargar el Daily Brief en PDF", data=pdf, file_name=f"FRI_Daily_Brief_{ultima['fecha']:%Y-%m-%d}.pdf",
+                           mime="application/pdf", key="fri2_sintesis_brief_pdf")
 
 
 def _en_linea(texto: str) -> str:

@@ -1,0 +1,104 @@
+{
+ "id": "cochilco_tendencias_2026-3T",
+ "institucion": "Cochilco",
+ "titulo": "Informe de Tendencias del Mercado del Cobre. Proyecciones 2026 y 2027. Tercer trimestre de 2026",
+ "fecha_publicacion": "2026-10-30",
+ "version": "DEPP 26/2026",
+ "fuente": "Resumen ejecutivo (pp. 2–3)",
+ "url": "https://www.cochilco.cl/web/download/1011/2026/17035/informe-de-tendencias-del-mercado-del-cobre-proyecciones-2026-y-2027-tercer-trimestre-de-2026.pdf",
+ "sha256_fuente": "cbdccc743dee9037fc8688787b33fceefa64407ed4a75ad3105a26242285fe5c",
+ "carga": "carga manual validada (08-12-2026)",
+ "cifras": [
+  {
+   "variable": "Precio del cobre (promedio anual)",
+   "horizonte": "2026",
+   "valor": 6.18,
+   "unidad": "usd_por_lb",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Precio del cobre (promedio anual)",
+   "horizonte": "2027",
+   "valor": 5.95,
+   "unidad": "usd_por_lb",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Producción minera mundial",
+   "horizonte": "2026",
+   "valor": 23.3,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "−0,6 %"
+  },
+  {
+   "variable": "Producción minera mundial",
+   "horizonte": "2027",
+   "valor": 24.08,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "+3,4 %"
+  },
+  {
+   "variable": "Oferta de cobre refinado",
+   "horizonte": "2026",
+   "valor": 27.64,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "+1,1 %"
+  },
+  {
+   "variable": "Oferta de cobre refinado",
+   "horizonte": "2027",
+   "valor": 28.2,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "+2,0 %"
+  },
+  {
+   "variable": "Consumo de cobre refinado",
+   "horizonte": "2026",
+   "valor": 27.5,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "+1,5 %"
+  },
+  {
+   "variable": "Consumo de cobre refinado",
+   "horizonte": "2027",
+   "valor": 27.98,
+   "unidad": "millones_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "+1,8 %"
+  },
+  {
+   "variable": "Balance del mercado de refinado (superávit)",
+   "horizonte": "2026",
+   "valor": 144,
+   "unidad": "miles_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "0,5 % de la demanda"
+  },
+  {
+   "variable": "Balance del mercado de refinado (superávit)",
+   "horizonte": "2027",
+   "valor": 215,
+   "unidad": "miles_t",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "0,8 % de la demanda"
+  }
+ ],
+ "notas": "Fecha de publicación tomada de los metadatos del PDF (creado el 30-10-2026): la página no la indica."
+}

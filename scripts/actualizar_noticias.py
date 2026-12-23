@@ -107,6 +107,57 @@ FUENTES_RSS = {
     ],
 }
 
+
+# --- Cobertura ampliada (2026-12-08, Daily Brief) -----------------------------------------------------------------------
+# Fuentes NO críticas: si una falla, se registra y el paso sigue (las cuatro de FUENTES_RSS conservan su comportamiento).
+# Canal oficial cuando el medio o la institución publica un RSS vigente (probado en vivo el 08-12-2026); si no existe o está
+# desactualizado (WSJ: sus feeds públicos no tienen notas de los últimos 7 días; FMI: 403; BIS: feed sin actualizar), búsqueda
+# de Google Noticias filtrada por sitio, el mismo mecanismo ya usado para La Tercera y Emol. En ese canal la «descripción» es
+# solo el titular: el Brief lo trata como «solo titular» y limita el comentario.
+def _gn(consulta: str, idioma: str = "en") -> str:
+    if idioma == "en":
+        return "https://news.google.com/rss/search?q=" + quote(consulta, safe="") + "&hl=en-US&gl=US&ceid=US:en"
+    return "https://news.google.com/rss/search?q=" + quote(consulta, safe="") + "&hl=es-419&gl=CL&ceid=CL:es-419"
+
+
+HORAS_VENTANA_INSTITUCIONAL = 168  # comunicados oficiales: una semana
+_ECO_EN = "(economy OR markets OR business OR inflation OR \"central bank\" OR tariffs OR geopolitics)"
+
+FUENTES_RSS_AMPLIADAS = {
+    # internacionales
+    "Reuters": ("internacional", [(_gn(f"site:reuters.com {_ECO_EN} when:2d"), HORAS_VENTANA)]),
+    "Associated Press": ("internacional", [(_gn(f"site:apnews.com {_ECO_EN} when:2d"), HORAS_VENTANA)]),
+    "Bloomberg": ("internacional", [(_gn("site:bloomberg.com (economy OR markets) when:2d"), HORAS_VENTANA)]),
+    "Financial Times": ("internacional", [("https://www.ft.com/world?format=rss", HORAS_VENTANA)]),
+    "CNBC": ("internacional", [("https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", HORAS_VENTANA),
+                               ("https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", HORAS_VENTANA)]),
+    "BBC": ("internacional", [("https://feeds.bbci.co.uk/news/business/rss.xml", HORAS_VENTANA)]),
+    "The Wall Street Journal": ("internacional", [(_gn("site:wsj.com (economy OR markets OR business) when:2d"), HORAS_VENTANA)]),
+    # nacionales
+    "BioBioChile": ("nacional", [(_gn("site:biobiochile.cl economía when:2d", "es"), HORAS_VENTANA)]),
+    "Cooperativa": ("nacional", [(_gn("site:cooperativa.cl economía when:2d", "es"), HORAS_VENTANA)]),
+    # institucionales
+    "Banco Central de Chile": ("institucional", [(_gn("site:bcentral.cl when:7d", "es"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "CMF": ("institucional", [(_gn("site:cmfchile.cl when:7d", "es"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "Ministerio de Hacienda": ("institucional", [(_gn("site:hacienda.cl when:7d", "es"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "INE": ("institucional", [(_gn("site:ine.gob.cl when:7d", "es"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "DIPRES": ("institucional", [(_gn("site:dipres.gob.cl when:7d", "es"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "Congreso Nacional": ("institucional", [(_gn("(site:camara.cl OR site:senado.cl) (proyecto OR ley OR Hacienda) when:7d", "es"),
+                                             HORAS_VENTANA_INSTITUCIONAL)]),
+    "Reserva Federal": ("institucional", [("https://www.federalreserve.gov/feeds/press_all.xml", HORAS_VENTANA_INSTITUCIONAL)]),
+    "Banco Central Europeo": ("institucional", [("https://www.ecb.europa.eu/rss/press.html", HORAS_VENTANA_INSTITUCIONAL)]),
+    "Banco de Inglaterra": ("institucional", [("https://www.bankofengland.co.uk/rss/news", HORAS_VENTANA_INSTITUCIONAL)]),
+    "FMI": ("institucional", [(_gn("site:imf.org when:7d"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "BIS": ("institucional", [(_gn("site:bis.org when:7d"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "OCDE": ("institucional", [(_gn("site:oecd.org (economic OR outlook OR economy) when:7d"), HORAS_VENTANA_INSTITUCIONAL)]),
+    "Banco Mundial": ("institucional", [(_gn("site:worldbank.org when:7d"), HORAS_VENTANA_INSTITUCIONAL)]),
+}
+CATEGORIA_FUENTE = {"Diario Financiero": "nacional", "La Tercera Pulso": "nacional", "Emol Economía": "nacional",
+                    "Yahoo Finance": "internacional", **{f: c for f, (c, _) in FUENTES_RSS_AMPLIADAS.items()}}
+# Canales cuya descripción RSS es solo el titular (Google Noticias): el Brief limita el comentario.
+FUENTES_SOLO_TITULAR = {f for f, (_, b) in FUENTES_RSS_AMPLIADAS.items() if all("news.google.com" in u for u, _ in b)} | {
+    "La Tercera Pulso", "Emol Economía"}
+
 # Sub-marcas no editoriales (avisos clasificados, guías) que Google Noticias
 # mezcla con las notas cuando la búsqueda es amplia. Se detectan por el
 # dominio real de la fuente (entry.source.href, que sí trae el sitio de
@@ -160,6 +211,18 @@ USER_AGENT_NAVEGADOR = (
 )
 
 
+def limpiar_resumen(html: str, titulo: str) -> str | None:
+    """Descripción pública del RSS en texto plano (sin HTML ni entidades), o None si no aporta nada más que el titular
+    (Google Noticias repite el título y el medio). Se recorta a 600 caracteres: es un resumen, no el artículo."""
+    import html as _h
+    import re as _re
+    texto = _re.sub(r"\s+", " ", _h.unescape(_re.sub(r"<[^>]+>", " ", html or ""))).replace("\xa0", " ").strip()
+    base = _re.sub(r"\W+", "", (titulo or "").lower())
+    if not texto or _re.sub(r"\W+", "", texto.lower()).startswith(base[: max(20, len(base) - 5)]) and len(texto) < len(titulo) + 60:
+        return None
+    return texto[:600]
+
+
 def descargar_titulares(url: str, horas_ventana: int = HORAS_VENTANA) -> list[dict]:
     """Descarga un feed RSS y devuelve los titulares de las últimas
     `horas_ventana` horas, descartando páginas de etiqueta y avisos
@@ -195,6 +258,7 @@ def descargar_titulares(url: str, horas_ventana: int = HORAS_VENTANA) -> list[di
             "titulo": entrada.title,
             "link": entrada.link,
             "fecha_publicacion": fecha_publicacion,
+            "resumen": limpiar_resumen(entrada.get("summary", ""), entrada.title),
         })
 
     return resultado
@@ -204,7 +268,9 @@ def actualizar_todas_las_noticias():
     session = get_session()
 
     try:
-        for fuente, busquedas in FUENTES_RSS.items():
+        fallidas = []
+        todas = [(f, b, True) for f, b in FUENTES_RSS.items()] + [(f, b, False) for f, (_, b) in FUENTES_RSS_AMPLIADAS.items()]
+        for fuente, busquedas, critica in todas:
             print(f"Descargando titulares de {fuente}...")
             # El fetch del feed RSS es propenso a cortes transitorios de red
             # (ej. Google Noticias resetea la conexión de a ratos).
@@ -217,8 +283,16 @@ def actualizar_todas_las_noticias():
             titulares = []
             vistos_link = set()
             vistos_titulo = set()
-            for url, horas in busquedas:
-                for t in con_reintentos(descargar_titulares, url, horas):
+            try:
+                lotes = [con_reintentos(descargar_titulares, url, horas) for url, horas in busquedas]
+            except Exception as e:  # noqa: BLE001
+                if critica:
+                    raise
+                fallidas.append(f"{fuente}: {type(e).__name__}")
+                print(f"  -> {fuente} no disponible ({type(e).__name__}); se continúa con las demás fuentes")
+                continue
+            for lote in lotes:
+                for t in lote:
                     titulo_norm = t["titulo"].strip().lower()
                     if t["link"] in vistos_link or titulo_norm in vistos_titulo:
                         continue
@@ -245,6 +319,7 @@ def actualizar_todas_las_noticias():
                         link=t["link"],
                         fecha_publicacion=t["fecha_publicacion"],
                         fecha_descarga=datetime.now(),
+                        resumen=t.get("resumen"),
                     )
                     for t in titulares
                     if t["link"] not in links_existentes
@@ -271,7 +346,7 @@ def actualizar_todas_las_noticias():
             session.commit()
 
         con_reintentos_db(session, _guardar_metadata)
-        print("Actualización de noticias completada.")
+        print("Actualización de noticias completada." + (f" Fuentes no disponibles: {'; '.join(fallidas)}" if fallidas else ""))
 
     except Exception as e:
         session.rollback()

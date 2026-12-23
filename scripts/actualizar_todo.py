@@ -99,6 +99,7 @@ LIMITE_SEGUNDOS_POR_FUENTE = {
     "informe_semanal": 5 * 60,
     "cochilco": 5 * 60,
     "cmf": 10 * 60,
+    "cochilco": 5 * 60,
     "bcch": 45 * 60,
     "yfinance": 45 * 60,
 }

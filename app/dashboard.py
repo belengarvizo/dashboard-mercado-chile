@@ -343,8 +343,30 @@ def cargar_brief_diario():
 
 @st.cache_data(ttl=3600)
 def cargar_briefs_historicos():
-    """Ediciones del Brief Premercado que guardó el cron (una por fecha). Solo lectura, para Informes → Archivo."""
-    return pd.read_sql("SELECT fecha, contenido, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+    """Ediciones del Brief Premercado que guardó el cron (una por fecha). Solo lectura, para Informes (historial y archivo)."""
+    try:
+        return pd.read_sql("SELECT fecha, contenido, contenido_bilingue, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+    except Exception:   # base sin la columna contenido_bilingue: el historial muestra el texto
+        return pd.read_sql("SELECT fecha, contenido, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+
+
+@st.cache_data(ttl=3600)
+def generar_pdf_brief_edicion(fecha_iso: str) -> bytes:
+    """PDF de una edición del formato nuevo, con los indicadores disponibles AL DÍA de la edición (Informes → historial)."""
+    import brief_pdf
+    import daily_brief as _daily
+    from sqlalchemy import text as _sql
+    condicion = "fecha = CAST(:f AS DATE)" if engine.dialect.name == "postgresql" else "substr(fecha, 1, 10) = :f"
+    fila = pd.read_sql(_sql(f"SELECT contenido_bilingue FROM brief_diario WHERE {condicion}"), engine, params={"f": fecha_iso})
+    if fila.empty or not _daily.es_documento(fila.iloc[0]["contenido_bilingue"]):
+        raise ValueError(f"La edición del {fecha_iso} no está en el formato nuevo.")
+    doc = _daily.cargar(fila.iloc[0]["contenido_bilingue"])
+    hasta = pd.Timestamp(fecha_iso)
+    macro, precios = cargar_series_macro(), cargar_precios_acciones()
+    macro = macro[pd.to_datetime(macro["fecha"]) <= hasta]
+    precios = precios[pd.to_datetime(precios["fecha"]) <= hasta] if not precios.empty else precios
+    return brief_pdf.generar(doc, calcular_resumen_mercado(macro, precios), proximos_eventos(hasta.date(), dias=7),
+                             rfui.pendiente_2s10s(macro), dif_bcp_bcu.ultimas_observaciones(calcular_serie_inflacion_breakeven(macro)))
 
 
 def calcular_cambios_periodo(serie: pd.Series) -> dict:
@@ -2482,7 +2504,10 @@ if _MODO_FRI:
         _seccion = fri2_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                    cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
                                                "briefs": cargar_briefs_historicos, "brief": cargar_brief_diario,
-                                               "noticias": cargar_noticias})
+                                               "noticias": cargar_noticias,
+                                               # se evalúan al hacer clic (las funciones se definen más abajo en este script)
+                                               "pdf_brief": lambda: generar_pdf_brief_premercado(),
+                                               "pdf_brief_fecha": lambda f: generar_pdf_brief_edicion(f)})
     else:
         _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                   cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
@@ -2565,7 +2590,7 @@ def _texto_fecha_indicador(ind: dict) -> str:
     fecha = pd.Timestamp(ind["resultado"][2])
     if ind.get("cadencia") == "mensual":
         return f"{_MESES_EN[fecha.month]} {fecha.year}"
-    return f"as of {fecha.strftime('%Y-%m-%d')}"
+    return f"as of {fecha.strftime('%d-%m-%Y')}"   # revisión editorial 08-12-2026: fecha única dd-mm-aaaa
 
 
 _MD_BOLD = re.compile(r"\*\*(.+?)\*\*")
@@ -2611,6 +2636,24 @@ def generar_pdf_brief_premercado() -> bytes:
     con grilla azul)."""
     import io
     from datetime import datetime
+
+    # Edición en el formato nuevo (daily_brief.MARCA): PDF editorial de brief_pdf (español completo y luego inglés).
+    # Las ediciones antiguas conservan el formato de más abajo.
+    import daily_brief as _daily
+    _doc = None
+    try:
+        _fila_db = cargar_brief_diario()
+        if not _fila_db.empty and _daily.es_documento(_fila_db.iloc[0]["contenido_bilingue"]):
+            _doc = _daily.cargar(_fila_db.iloc[0]["contenido_bilingue"])
+    except Exception:  # noqa: BLE001 -- sin edición nueva legible, el PDF sigue con el formato anterior
+        _doc = None
+    if _doc:
+        import brief_pdf
+        _macro = cargar_series_macro()
+        return brief_pdf.generar(
+            _doc, calcular_resumen_mercado(_macro, cargar_precios_acciones()),
+            proximos_eventos(pd.Timestamp(_doc["fecha"]).date(), dias=7),        # la agenda parte del día de la edición
+            rfui.pendiente_2s10s(_macro), dif_bcp_bcu.ultimas_observaciones(calcular_serie_inflacion_breakeven(_macro)))
 
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
@@ -2658,13 +2701,14 @@ def generar_pdf_brief_premercado() -> bytes:
         story.extend([_ib_pdf.CondPageBreak(3.2 * cm), titulo, regla])
 
     def _pie_pagina(canvas, doc):
+        _ib_pdf.dibujar_rotulo_muestra(canvas)   # muestras locales: rótulo visible en cada página
         canvas.saveState()
         canvas.setStrokeColor(c_rule)
         canvas.setLineWidth(0.5)
         canvas.line(1.8 * cm, 1.5 * cm, letter[0] - 1.8 * cm, 1.5 * cm)
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(c_muted)
-        canvas.drawString(1.8 * cm, 1.1 * cm, f"Generated {reloj.ahora_santiago().strftime('%Y-%m-%d %H:%M')} (Santiago time) — {_ib_pdf.MARCA}")
+        canvas.drawString(1.8 * cm, 1.1 * cm, f"Generated {reloj.ahora_santiago().strftime('%d-%m-%Y %H:%M')} (Santiago time) — {_ib_pdf.MARCA}")
         canvas.drawRightString(letter[0] - 1.8 * cm, 1.1 * cm, f"Page {doc.page}")
         canvas.restoreState()
 
@@ -2677,10 +2721,11 @@ def generar_pdf_brief_premercado() -> bytes:
     story = [
         _ib_pdf.Logo(16), Spacer(1, 8),                      # Fase H: logotipo FRI. (identidad editorial común)
         Paragraph("Financial Market", estilo_titulo),
-        Paragraph(f"As of {hoy.strftime('%d/%m/%Y')}", estilo_fecha),
+        Paragraph(f"{hoy.strftime('%d-%m-%Y')}", estilo_fecha),
         HRFlowable(width="100%", thickness=1.5, color=c_gold, spaceBefore=7, spaceAfter=4),
         Paragraph(
-            f"Prepared before the Santiago Stock Exchange opens — {_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
+            "Prepared before the Santiago Stock Exchange opens — "
+            f"{_ib_pdf.MARCA} · {_ib_pdf.FIRMA}",
             estilo_tagline,
         ),
         Spacer(1, 10),
@@ -2750,12 +2795,11 @@ def generar_pdf_brief_premercado() -> bytes:
         tabla = Table(filas, hAlign="LEFT", colWidths=[6.5 * cm, 3.2 * cm, 2.5 * cm, 2.8 * cm])
         tabla.setStyle(TableStyle(comandos_tabla))
         story.append(tabla)
-
         # H3-01: 2s10s de la curva H.15 (10 y 2 años en la misma fecha); si no hay fecha común, se dice.
         spread_2s10s = rfui.pendiente_2s10s(df_macro)
         story.append(Spacer(1, 8))
         if spread_2s10s:
-            fecha_spread = pd.Timestamp(spread_2s10s["fecha"]).strftime("%Y-%m-%d")
+            fecha_spread = pd.Timestamp(spread_2s10s["fecha"]).strftime("%d-%m-%Y")
             etiqueta = "Inverted curve" if spread_2s10s["invertida"] else "Normal curve"
             story.append(Paragraph(
                 f"<b>{etiqueta}.</b> 2s10s spread (10-year − 2-year Treasury, H.15): "
@@ -2783,9 +2827,9 @@ def generar_pdf_brief_premercado() -> bytes:
             for evento in eventos_semana:
                 indicador = INDICADOR_POR_TIPO[evento.tipo]
                 if evento.fecha_inicio == evento.fecha_fin:
-                    fecha_texto = evento.fecha_inicio.strftime("%Y-%m-%d")
+                    fecha_texto = evento.fecha_inicio.strftime("%d-%m-%Y")
                 else:
-                    fecha_texto = f"{evento.fecha_inicio.strftime('%b %d')} to {evento.fecha_fin.strftime('%Y-%m-%d')}"
+                    fecha_texto = f"{evento.fecha_inicio.strftime('%d-%m-%Y')} to {evento.fecha_fin.strftime('%d-%m-%Y')}"
                 if evento.hora:
                     fecha_texto += f" · {evento.hora} CLT"
                 nota_estimado = "" if evento.confirmado else " (estimated date, not confirmed)"
@@ -2811,8 +2855,8 @@ def generar_pdf_brief_premercado() -> bytes:
         else:
             fila_brief = df_brief.iloc[0]
             story.append(Paragraph(
-                f"Generated on {pd.Timestamp(fila_brief['generado_en']).strftime('%Y-%m-%d %H:%M')} "
-                f"for {pd.Timestamp(fila_brief['fecha']).strftime('%Y-%m-%d')}.",
+                f"Generated on {pd.Timestamp(fila_brief['generado_en']).strftime('%d-%m-%Y %H:%M')} "
+                f"for {pd.Timestamp(fila_brief['fecha']).strftime('%d-%m-%Y')}.",
                 estilo_italic,
             ))
             # El brief usa "## " para secciones (Global Overview, etc.), "### "
@@ -3099,7 +3143,7 @@ if _seccion == "Brief Premercado":
         # H3-01: 2s10s de la curva H.15 (10 y 2 años en la misma fecha), no ^TNX ni el proxy de futuros 2YY=F.
         spread_2s10s = rfui.pendiente_2s10s(df_macro)
         if spread_2s10s:
-            fecha_spread = pd.Timestamp(spread_2s10s["fecha"]).strftime("%Y-%m-%d")
+            fecha_spread = pd.Timestamp(spread_2s10s["fecha"]).strftime("%d-%m-%Y")
             texto_spread = (
                 f"2s10s spread (10-year − 2-year Treasury, H.15): {_texto_cifra_2s10s(spread_2s10s['spread'])} "
                 f"(10Y {fmt_cl(spread_2s10s['ust10'], '.2f')}% − 2Y {fmt_cl(spread_2s10s['ust2'], '.2f')}%) as of {fecha_spread}."

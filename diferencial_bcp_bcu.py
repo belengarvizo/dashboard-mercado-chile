@@ -59,7 +59,7 @@ def ultimas_observaciones(serie: pd.Series) -> dict | None:
 
 
 def _dia(fecha: pd.Timestamp) -> str:
-    return fecha.strftime("%Y-%m-%d")
+    return fecha.strftime("%d-%m-%Y")   # fecha única dd-mm-aaaa (revisión editorial 08-12-2026)
 
 
 def texto_resumen(obs: dict) -> str:

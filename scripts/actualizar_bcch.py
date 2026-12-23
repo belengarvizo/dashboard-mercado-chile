@@ -115,6 +115,11 @@ SERIES_A_DESCARGAR = {
     "F049.DES.TAS.INE9.10.M": {"nombre": "Tasa de desocupación nacional (INE, sin ajuste estacional)", "frecuencia": "mensual"},
 }
 
+# Expectativas de mercado (EEE y EOF) del BCCh: mismos endpoint y token que las demás series. El catálogo de códigos vive en
+# expectativas.py (fuente única, compartida con catalogo_series y el Informe de Perspectivas).
+import expectativas as _expectativas  # noqa: E402
+SERIES_A_DESCARGAR.update(_expectativas.para_cron())
+
 BCCH_URL = "https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx"
 
 # El BCCh no publica la tasa de la Fed ni el bono del Tesoro de EEUU como
@@ -533,7 +538,18 @@ def _construir_jobs() -> list[dict]:
             "codigo": f"FRED.{fred_id}", "nombre": info["nombre"], "frecuencia": info["frecuencia"],
             "kind": "fred", "ident": fred_id, "first_date_completo": "2010-01-01",
         })
+    # Monitor SIID ampliado: NO críticas (una falla no detiene el paso) y SEMANALES (casi todas son mensuales), para no
+    # multiplicar las solicitudes diarias a la API del BCCh. Ver _toca_siid_ampliado.
+    for d in fuente_bde.CATALOGO_AMPLIADO:
+        jobs.append({"codigo": d["codigo"], "nombre": fuente_bde.nombre(d), "frecuencia": d["frecuencia"],
+                     "kind": "bcch", "ident": d["codigo"], "first_date_completo": "2015-01-01", "ampliado": True})
     return jobs
+
+
+def _toca_siid_ampliado(hoy: date | None = None) -> bool:
+    """Las series ampliadas del SIID se actualizan los lunes (o siempre con FRI_SIID_AMPLIADO=1)."""
+    hoy = hoy or date.today()
+    return os.environ.get("FRI_SIID_AMPLIADO") == "1" or hoy.weekday() == 0
 
 
 def _descargar_job(job: dict, incremental: bool) -> list[dict]:
@@ -572,7 +588,22 @@ def actualizar_todas_las_series(refresh_completo=False):
     try:
         # --- Fase 1: ventana incremental para todas las series (una falla de descarga no corta las demás) ---
         fallas_centrales, fallas_secundarias = [], []
+        toca_ampliado = _toca_siid_ampliado()
+        existentes = None
+        fallidas_ampliadas = []
         for job in jobs:
+            if job.get("ampliado"):
+                if not toca_ampliado:
+                    continue
+                if existentes is None:   # una sola consulta: qué series ya tienen historia
+                    existentes = {c for (c,) in session.query(SerieMacro.codigo_serie).distinct()}
+                try:
+                    observaciones = _descargar_job(job, incremental=job["codigo"] in existentes)
+                    _guardar_y_commitear(job["codigo"], job["nombre"], job["frecuencia"], observaciones)
+                except Exception as e:  # noqa: BLE001 -- no crítica: se registra y se sigue
+                    session.rollback()
+                    fallidas_ampliadas.append(f"{job['codigo']}: {type(e).__name__}")
+                continue
             print(f"Descargando {job['nombre']} ({job['codigo']})...")
             try:
                 observaciones = _descargar_con_reintento(job, incremental=True)
@@ -583,6 +614,10 @@ def actualizar_todas_las_series(refresh_completo=False):
                 continue
             _guardar_y_commitear(job["codigo"], job["nombre"], job["frecuencia"], observaciones)
             print(f"  -> {len(observaciones)} observaciones (ventana reciente)")
+        if toca_ampliado:
+            print(f"Monitor SIID ampliado: {sum(1 for j in jobs if j.get('ampliado')) - len(fallidas_ampliadas)} series al día; "
+                  f"{len(fallidas_ampliadas)} con error" + (f" (p. ej., {fallidas_ampliadas[:3]})" if fallidas_ampliadas else ""))
+        jobs = [j for j in jobs if not j.get("ampliado")]   # la re-sincronización rotativa sigue solo con las series base
         if fallas_secundarias:
             _registrar_fallas(session, fallas_secundarias)
         if fallas_centrales or len(fallas_secundarias) > MAX_FALLAS_SECUNDARIAS:

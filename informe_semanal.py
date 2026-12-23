@@ -285,10 +285,12 @@ def construir(macro: pd.DataFrame, precios: pd.DataFrame | None, briefs: pd.Data
     a = en_o_antes(usd, corte - pd.DateOffset(years=1)) if len(usd) else None
     if a:
         ch = (usd.iloc[-1] / a[0] - 1) * 100
-        t.append(f"**Peso chileno.** En 12 meses el dólar observado {'subió' if ch > 0 else 'bajó'} {n(abs(ch), 1)} %: el peso se {'depreció' if ch > 0 else 'apreció'}.")
+        t.append(f"**Peso chileno.** En 12 meses el dólar observado {'subió' if ch > 0 else 'bajó'} {n(abs(ch), 1)} %: el peso se {'depreció' if ch > 0 else 'apreció'} "
+                 f"(ventana del {ib.fecha(a[1])} al {ib.fecha(usd.index[-1])}).")
     b = en_o_antes(cobre, corte - pd.DateOffset(years=1)) if len(cobre) else None
     if b:
-        t.append(f"**Cobre.** {n(cobre.iloc[-1])} USD/lb ({n((cobre.iloc[-1] / b[0] - 1) * 100, 1, True)} % en 12 meses).")
+        t.append(f"**Cobre.** {n(cobre.iloc[-1])} USD/lb ({n((cobre.iloc[-1] / b[0] - 1) * 100, 1, True)} % en 12 meses, "
+                 f"del {ib.fecha(b[1])} al {ib.fecha(cobre.index[-1])}).")
     base = corte - pd.DateOffset(years=1)
     indexadas = [(nombre, (x / x[x.index >= base].iloc[0] * 100)[lambda z: z.index >= base], color, estilo)
                  for nombre, x, color, estilo in (("Dólar observado", usd, ib.NARANJA, "-"), ("Cobre", cobre, ib.G500, "-")) if len(x[x.index >= base])]

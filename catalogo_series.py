@@ -49,6 +49,8 @@ UNIDADES = {
     "mm_eur_encadenados": "millones de euros encadenados (volumen real)",
     "precio": "precio de cierre en la moneda de cotización del instrumento",
     "nivel_indice_bursatil": "puntos de índice bursátil",
+    "usd_por_oz_troy": "dólares por onza troy",
+    "toneladas": "toneladas métricas",
     "miles_toneladas": "miles de toneladas métricas",
 }
 
@@ -230,6 +232,10 @@ for _p in ("1MO", "3MO", "6MO", "2", "3", "5", "7", "10", "20", "30"):
     _M[f"FRED.DGS{_p}"] = ("Board of Governors of the Federal Reserve System (H.15)", "tasas", "EE. UU.", "porcentaje anual", "pct", "USD",
                           "no aplica", "Treasury constant maturity", "fred_fed_junta", "")
 
+# Expectativas EEE/EOF del BCCh (fuente única: expectativas.py)
+import expectativas as _expectativas  # noqa: E402
+_M.update(_expectativas.para_catalogo())
+
 # Transformaciones que FRI aplica a series concretas (para C6/C7; las que no figuran se muestran tal cual)
 _TRANSFORMACIONES = {
     "F022.BCLP.TIS.AN10.NO.Z.D": ("BCP − BCU al mismo plazo, en puntos porcentuales (diferencial_bcp_bcu.py)",),
@@ -269,7 +275,7 @@ _PROVEEDOR = {"bcch": ("API del BCCh", "actualizar_bcch.descargar_serie"), "fred
 def _desde_job(j: dict) -> Serie:
     import fuente_bde as bde
     proveedor, conector = _PROVEEDOR[j["kind"]]
-    der = next((d for d in bde.CATALOGO if d["codigo"] == j["codigo"]), None)
+    der = bde.POR_CODIGO.get(j["codigo"])
     if der:
         unidad = {"millones de USD": "mm_usd", "miles de millones de CLP": "mmm_clp", "miles de UF": "miles_uf", "CLP por UF": "clp_por_uf"}[der["unidad"]]
         return Serie(j["codigo"], j["nombre"], j["ident"], "series_macro", proveedor, conector,
@@ -301,6 +307,25 @@ def _cmf() -> list[Serie]:
                                 "no aplica", "fin de mes del reporte; flujos acumulados en el año" if "acumulad" in rotulo else "fin de mes del reporte",
                                 "cmf", cmf.BASE + "w4-propertyname-733.html", metodologia=f"Reporte {'de Información Financiera' if tipo == 'financiero' else 'de Adecuación de Capital'} de la CMF",
                                 entidad="por institución (dinámica) y «Sistema Bancario»", tipo_dato="estadística_regulatoria"))
+    return salida
+
+
+def _cochilco() -> list[Serie]:
+    """Series mensuales de los históricos en Excel de Cochilco (fuente_cochilco.SERIES_EXCEL). Complementan al BCCh: el cobre
+    diario de FRI sigue siendo F019.PPB.PRE.100.D; aquí se agrega la historia larga mensual (desde 1960), COMEX, oro, plata,
+    inventarios y producción chilena."""
+    import fuente_cochilco as fc
+    salida = []
+    for codigo, (pagina, titulo, columna, unidad, factor, nombre) in fc.SERIES_EXCEL.items():
+        u0 = {"usd_por_lb": "centavos de dólar por libra", "usd_por_oz_troy": "dólares por onza troy", "toneladas": "toneladas métricas",
+              "miles_toneladas": "miles de toneladas métricas de cobre fino"}[unidad]
+        salida.append(Serie(codigo, nombre, f"Excel «{titulo}», columna «{columna}»", "series_macro", "Cochilco (Excel público)",
+                            "actualizar_cochilco.actualizar", "Comisión Chilena del Cobre (Cochilco)", "mensual",
+                            "produccion" if "PROD" in codigo or "INV" in codigo else "materias_primas", "Chile" if "PROD" in codigo else "Global",
+                            u0, unidad, "USD" if "usd" in unidad else "no aplica", "no aplica",
+                            "promedio mensual" if "usd" in unidad else "fin de mes" if "INV" in codigo else "total del mes", "cochilco",
+                            fc.PAGINAS_EXCEL[pagina], transformaciones=("centavos → dólares (÷ 100)",) if factor != 1 else (),
+                            notas="Archivo histórico; su continuidad depende de que Cochilco lo actualice (los de precios e inventarios llegan a dic-2024)."))
     return salida
 
 

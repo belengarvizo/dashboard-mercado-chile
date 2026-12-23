@@ -193,7 +193,7 @@ def test_el_resumen_muestra_la_cifra_en_pp_y_el_cambio_sin_color_con_su_fecha(tm
     assert metrica.proto.color == 2              # MetricColor GRAY: ni verde ni rojo
     (caption,) = at.caption
     # el cambio se compara con la fecha común anterior (aquí NO es el día hábil anterior) y lo dice
-    assert caption.value.startswith(f"as of {FECHAS[-3]:%Y-%m-%d} · change vs {FECHAS[-4]:%Y-%m-%d}, the previous date "
+    assert caption.value.startswith(f"as of {FECHAS[-3]:%d-%m-%Y} · change vs {FECHAS[-4]:%d-%m-%Y}, the previous date "
                                     "with data for both bonds.")
     assert "1D" not in caption.value and "daily" not in caption.value.lower()
     for expresion in ENGANOSAS:
@@ -258,7 +258,7 @@ def test_el_brief_trae_la_misma_cifra_y_fecha_con_su_advertencia():
     df = _macro(huecos=True)
     serie = _serie_esperada(df)
     texto = _texto_del_brief(df)
-    assert f"BCP 10Y − BCU 10Y spread: {fmt_cl(serie.iloc[-1], '.2f')} pp as of {FECHAS[-3]:%Y-%m-%d}." in texto
+    assert f"BCP 10Y − BCU 10Y spread: {fmt_cl(serie.iloc[-1], '.2f')} pp as of {FECHAS[-3]:%d-%m-%Y}." in texto
     assert "not a direct measure of expected inflation" in texto and "the UF lags CPI" in texto
     for expresion in ENGANOSAS:
         assert expresion not in texto, expresion

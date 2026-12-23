@@ -1,0 +1,491 @@
+{
+ "id": "bcch_ipom_2026-12",
+ "institucion": "Banco Central de Chile",
+ "titulo": "Informe de Política Monetaria, diciembre 2026",
+ "fecha_publicacion": "2026-12-16",
+ "version": "IPoM dic-2026 (cierre estadístico 09-12-2026)",
+ "fuente": "PDF del IPoM entregado por la propietaria; Tablas 1, 2, 3, I.1 y II.4",
+ "url": null,
+ "sha256_fuente": "a3964607d24f3b0639a6a93c60cce46eb2530f0fa3a8a0ba8c0708ca1a21b960",
+ "carga": "lectura automática de las tablas del PDF; la columna de septiembre del mismo PDF coincide con el registro anterior (21-12-2026)",
+ "cifras": [
+  {
+   "variable": "IPC promedio",
+   "horizonte": "2026",
+   "valor": 3.9,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC promedio",
+   "horizonte": "2027",
+   "valor": 4.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC promedio",
+   "horizonte": "2028",
+   "valor": 3.2,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC diciembre",
+   "horizonte": "2026",
+   "valor": 5.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC diciembre",
+   "horizonte": "2027",
+   "valor": 3.6,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC diciembre",
+   "horizonte": "2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente promedio",
+   "horizonte": "2026",
+   "valor": 3.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente promedio",
+   "horizonte": "2027",
+   "valor": 3.7,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente promedio",
+   "horizonte": "2028",
+   "valor": 3.1,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente diciembre",
+   "horizonte": "2026",
+   "valor": 3.6,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente diciembre",
+   "horizonte": "2027",
+   "valor": 3.4,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "IPC subyacente diciembre",
+   "horizonte": "2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Términos de intercambio",
+   "horizonte": "2026",
+   "valor": 11.6,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Términos de intercambio",
+   "horizonte": "2027",
+   "valor": -2.9,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Términos de intercambio",
+   "horizonte": "2028",
+   "valor": 1.4,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB socios comerciales",
+   "horizonte": "2026",
+   "valor": 3.2,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB socios comerciales",
+   "horizonte": "2027",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB socios comerciales",
+   "horizonte": "2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB mundial PPC",
+   "horizonte": "2026",
+   "valor": 3.4,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB mundial PPC",
+   "horizonte": "2027",
+   "valor": 3.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB mundial PPC",
+   "horizonte": "2028",
+   "valor": 3.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Demanda interna",
+   "horizonte": "2026",
+   "valor": 0.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Demanda interna",
+   "horizonte": "2027",
+   "valor": 2.8,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Demanda interna",
+   "horizonte": "2028",
+   "valor": 4.3,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Formación bruta de capital fijo",
+   "horizonte": "2026",
+   "valor": -3.2,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Formación bruta de capital fijo",
+   "horizonte": "2027",
+   "valor": 5.8,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Formación bruta de capital fijo",
+   "horizonte": "2028",
+   "valor": 8.5,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Consumo privado",
+   "horizonte": "2026",
+   "valor": 1.1,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Consumo privado",
+   "horizonte": "2027",
+   "valor": 1.6,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Consumo privado",
+   "horizonte": "2028",
+   "valor": 2.8,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Cuenta corriente (% del PIB)",
+   "horizonte": "2026",
+   "valor": 0.4,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Cuenta corriente (% del PIB)",
+   "horizonte": "2027",
+   "valor": -1.1,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Cuenta corriente (% del PIB)",
+   "horizonte": "2028",
+   "valor": -1.8,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Precio del cobre BML",
+   "horizonte": "2026",
+   "valor": 605.0,
+   "unidad": "centavos_usd_por_lb",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Precio del cobre BML",
+   "horizonte": "2027",
+   "valor": 535.0,
+   "unidad": "centavos_usd_por_lb",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Precio del cobre BML",
+   "horizonte": "2028",
+   "valor": 560.0,
+   "unidad": "centavos_usd_por_lb",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Petróleo, promedio WTI-Brent",
+   "horizonte": "2026",
+   "valor": 93.0,
+   "unidad": "usd_por_barril",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Petróleo, promedio WTI-Brent",
+   "horizonte": "2027",
+   "valor": 81.0,
+   "unidad": "usd_por_barril",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Petróleo, promedio WTI-Brent",
+   "horizonte": "2028",
+   "valor": 72.0,
+   "unidad": "usd_por_barril",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB",
+   "horizonte": "2026",
+   "valor": -0.5,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "cifra puntual publicada (el IPoM anterior publicó un rango)"
+  },
+  {
+   "variable": "PIB",
+   "horizonte": "2027",
+   "valor": 2.25,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "1,75–2,75",
+   "nota": "rango publicado; valor = punto medio"
+  },
+  {
+   "variable": "PIB",
+   "horizonte": "2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "2,50–3,50",
+   "nota": "rango publicado; valor = punto medio"
+  },
+  {
+   "variable": "PIB no minero",
+   "horizonte": "2026",
+   "valor": 0.5,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "PIB no minero",
+   "horizonte": "2027",
+   "valor": 2.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "1,50–2,50",
+   "nota": "rango publicado; valor = punto medio"
+  },
+  {
+   "variable": "PIB no minero",
+   "horizonte": "2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "2,50–3,50",
+   "nota": "rango publicado; valor = punto medio"
+  },
+  {
+   "variable": "PIB minero",
+   "horizonte": "2026",
+   "valor": -7.5,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "Tabla I.1"
+  },
+  {
+   "variable": "PIB minero",
+   "horizonte": "2027",
+   "valor": 3.7,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "Tabla I.1"
+  },
+  {
+   "variable": "PIB minero",
+   "horizonte": "2028",
+   "valor": 2.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": "Tabla I.1"
+  },
+  {
+   "variable": "IPC en torno a 2 años",
+   "horizonte": "4T-2028",
+   "valor": 3.0,
+   "unidad": "pct",
+   "naturaleza": "Proyección institucional",
+   "texto": "",
+   "nota": ""
+  },
+  {
+   "variable": "Tasa Fed funds (promedio anual, rango superior)",
+   "horizonte": "2026",
+   "valor": 3.8,
+   "unidad": "pct",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": "Tabla II.4"
+  },
+  {
+   "variable": "Tasa Fed funds (promedio anual, rango superior)",
+   "horizonte": "2027",
+   "valor": 4.7,
+   "unidad": "pct",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": "Tabla II.4"
+  },
+  {
+   "variable": "Tasa Fed funds (promedio anual, rango superior)",
+   "horizonte": "2028",
+   "valor": 4.5,
+   "unidad": "pct",
+   "naturaleza": "Supuesto institucional",
+   "texto": "",
+   "nota": "Tabla II.4"
+  },
+  {
+   "variable": "TPM vigente",
+   "horizonte": "RPM 15-12-2026",
+   "valor": 4.75,
+   "unidad": "pct",
+   "naturaleza": "Observado",
+   "texto": "",
+   "nota": "alza de 25 pb en la RPM de diciembre"
+  }
+ ],
+ "notas": "Proyecciones del escenario central. La inflación volvería a 3 % a mediados de 2028. El corredor de TPM no se publica como cifra."
+}

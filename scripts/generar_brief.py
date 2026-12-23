@@ -12,6 +12,7 @@ Requiere la variable de entorno:
   GEMINI_API_KEY -> API key de Google AI Studio para Gemini
 """
 
+import json
 import os
 import re
 import sys
@@ -25,7 +26,9 @@ from google import genai
 from models import get_session, get_engine, Noticia, BriefDiario, ErrorActualizacion
 from market_data import calcular_resumen_mercado, calcular_atribucion_ipsa, VENTANA_ATRIBUCION_IPSA
 from retry_utils import ESPERAS_REINTENTO_SEGUNDOS
-from scripts.actualizar_noticias import FUENTES_RSS
+from scripts.actualizar_noticias import (CATEGORIA_FUENTE, FUENTES_RSS, FUENTES_RSS_AMPLIADAS, FUENTES_SOLO_TITULAR,
+                                        HORAS_VENTANA_INSTITUCIONAL)
+import daily_brief as db
 
 MODELO_GEMINI = "gemini-3.6-flash"
 # Si el modelo principal devuelve 503 "high demand" y agota sus reintentos,
@@ -268,6 +271,43 @@ class BriefBloqueadoError(RuntimeError):
     recitation, etc.). Reintentar el mismo prompt no sirve."""
 
 
+# FRI no usa herramientas ni llamadas a funciones: la llamada automática (AFC) del SDK se desactiva explícitamente (evita el
+# aviso «Direct use of automatic function calling…» y cualquier invocación implícita). El modelo y los demás parámetros no cambian.
+try:
+    from google.genai import types as _tipos_genai
+    _CONFIG_GENERACION = _tipos_genai.GenerateContentConfig(
+        automatic_function_calling=_tipos_genai.AutomaticFunctionCallingConfig(disable=True))
+    # Para respuestas que FRI lee como JSON (informe semanal): el modelo queda obligado a devolver JSON válido. Incidente del
+    # 23-12-2026: la redacción semanal llegó y no se pudo leer (JSONDecodeError).
+    _CONFIG_JSON = _tipos_genai.GenerateContentConfig(
+        automatic_function_calling=_tipos_genai.AutomaticFunctionCallingConfig(disable=True),
+        response_mime_type="application/json")
+except Exception:  # noqa: BLE001 -- SDK sin esa opción: se llama como antes
+    _CONFIG_GENERACION = _CONFIG_JSON = None
+
+_CAUSA_HTTP = {
+    400: "solicitud rechazada (400): si la respuesta es una página HTML de Google, la solicitud HTTP llegó mal formada; la causa más "
+         "común es la clave con espacios, saltos de línea o comillas",
+    401: "credencial no válida (401)", 403: "credencial sin permiso para este modelo o proyecto (403)",
+    404: "modelo no encontrado para esta clave (404)", 429: "límite de solicitudes o cuota (429)",
+}
+
+
+def diagnostico_error_gemini(exc: Exception) -> str:
+    """Texto de diagnóstico SIN datos sensibles: tipo, código HTTP, estado y causa probable. Nunca incluye la clave ni la URL, y
+    no copia cuerpos HTML."""
+    codigo = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    estado = getattr(exc, "status", None)
+    mensaje = str(getattr(exc, "message", None) or exc or "")
+    if "<html" in mensaje.lower():
+        titulo = re.search(r"<title>(.*?)</title>", mensaje, re.I | re.S)
+        mensaje = f"página HTML «{titulo.group(1).strip() if titulo else 'sin título'}»"
+    mensaje = re.sub(r"AIza[0-9A-Za-z_\-]{10,}", "[OCULTO]", mensaje)
+    mensaje = re.sub(r"(?i)((?:key|token|api_key|apikey)=)[^&\s'\"]+", r"\1[OCULTO]", mensaje)[:200]
+    causa = _CAUSA_HTTP.get(codigo, "")
+    return f"{type(exc).__name__}" + (f" HTTP {codigo}" if codigo else "") + (f" {estado}" if estado else "") +         (f" · {mensaje}" if mensaje else "") + (f" · causa probable: {causa}" if causa else "")
+
+
 def _clasificar_error_gemini(exc: Exception) -> str:
     """Clasifica un fallo de la llamada a Gemini en una categoría accionable:
     "cuota" | "transitorio" | "bloqueo" | "otro". Ver ErrorActualizacion."""
@@ -279,6 +319,10 @@ def _clasificar_error_gemini(exc: Exception) -> str:
 
     if codigo == 429 or any(k in texto for k in ("resource_exhausted", "quota", "rate limit", "too many requests")):
         return "cuota"
+    if type(exc).__name__ in ("ReadError", "ConnectError", "RemoteProtocolError", "ReadTimeout", "ConnectTimeout", "WriteError"):
+        return "transitorio"            # cortes de red de httpx: se reintentan como los 5xx
+    if codigo in (400, 401, 403, 404):
+        return {400: "solicitud_invalida", 401: "credencial", 403: "credencial", 404: "modelo"}[codigo]
     if codigo in (500, 502, 503, 504) or any(
         k in texto for k in ("timeout", "timed out", "deadline", "unavailable", "503", "502", "504", "internal error")
     ):
@@ -364,7 +408,8 @@ def _texto_de_respuesta_gemini(respuesta) -> str:
     raise BriefBloqueadoError(f"Gemini no devolvió texto ({motivo})")
 
 
-def _generar_contenido_brief(cliente, prompt: str) -> str:
+def _generar_contenido_brief(cliente, prompt: str, config=None, info: dict | None = None, con_respaldo: bool = True,
+                             esperas: tuple | None = None) -> str:
     """Llama a Gemini, con tres tratamientos distintos según el tipo de fallo:
 
     - TRANSITORIO (timeout / 5xx): reintenta con backoff, solo contra el
@@ -382,19 +427,27 @@ def _generar_contenido_brief(cliente, prompt: str) -> str:
     La distinción entre los dos tipos de 429 es la que faltaba: antes los dos
     caían en "cuota" y se abandonaba al instante, así que se perdía la
     traducción bilingüe los días en que el paso cruzaba el límite por minuto.
+    `config`: configuración de la llamada (por defecto _CONFIG_GENERACION). `info`: si se entrega, recibe el modelo que respondió
+    y su finish_reason (p. ej., MAX_TOKENS indica una respuesta cortada). `con_respaldo=False`: solo el modelo principal (el
+    informe semanal prefiere fallar y reintentarse más tarde antes que recibir un texto de un modelo más liviano; 23-12-2026).
+    `esperas`: segundos entre reintentos transitorios del modelo principal (por defecto ESPERAS_REINTENTO_SEGUNDOS).
     """
     ultimo_error = None
     segundos_dormidos = 0.0  # presupuesto compartido por todos los modelos
-    for i, modelo in enumerate([MODELO_GEMINI] + MODELOS_GEMINI_FALLBACK):
+    for i, modelo in enumerate([MODELO_GEMINI] + (MODELOS_GEMINI_FALLBACK if con_respaldo else [])):
         es_principal = i == 0
-        reintentos = ESPERAS_REINTENTO_SEGUNDOS if es_principal else ()
+        reintentos = (ESPERAS_REINTENTO_SEGUNDOS if esperas is None else esperas) if es_principal else ()
         if not es_principal:
             print(f"  Probando con el modelo de respaldo '{modelo}'...")
         intento = 0
         esperas_por_tasa = 0
         while True:
             try:
-                respuesta = cliente.models.generate_content(model=modelo, contents=prompt)
+                respuesta = cliente.models.generate_content(model=modelo, contents=prompt, config=config or _CONFIG_GENERACION)
+                if info is not None:
+                    candidatos = getattr(respuesta, "candidates", None) or []
+                    fr = getattr(candidatos[0], "finish_reason", None) if candidatos else None
+                    info.update(modelo=modelo, finish_reason=str(getattr(fr, "name", fr)))
                 if not es_principal:
                     print(f"  Gemini respondió con el modelo de respaldo '{modelo}'.")
                 return _texto_de_respuesta_gemini(respuesta)
@@ -461,13 +514,106 @@ def generar_traduccion_y_glosario(cliente, contenido_en: str) -> str:
     return _generar_contenido_brief(cliente, prompt)
 
 
+
+# ============================================================================ FRI Daily Brief (2026-12-08)
+# Reemplaza el CONTENIDO del paso «brief» (mismas dos llamadas a Gemini, mismos reintentos y registro de errores). Las
+# funciones y prompts anteriores se conservan arriba sin cambios (ediciones antiguas y trazabilidad).
+TITULARES_POR_FUENTE_DAILY = 8
+
+
+def obtener_titulares_daily(session) -> list[dict]:
+    """Cupo parejo por fuente sobre TODAS las fuentes (originales y ampliadas), cada una con su ventana; con enlace, fecha y
+    descripción. Sin la columna `resumen` (migración pendiente) la consulta falla: ver agregar_columna_resumen_noticias.py."""
+    ahora = datetime.now()
+    fuentes = [(f, HORAS_VENTANA_TITULARES) for f in FUENTES_RSS] + [
+        (f, HORAS_VENTANA_INSTITUCIONAL if cat == "institucional" else HORAS_VENTANA_TITULARES)
+        for f, (cat, _) in FUENTES_RSS_AMPLIADAS.items()]
+    filas = []
+    for fuente, horas in fuentes:
+        filas.extend(session.query(Noticia).filter(Noticia.fecha_publicacion >= ahora - timedelta(hours=horas), Noticia.fuente == fuente)
+                     .order_by(Noticia.fecha_publicacion.desc()).limit(TITULARES_POR_FUENTE_DAILY).all())
+    filas.sort(key=lambda n: n.fecha_publicacion, reverse=True)
+    return [{"fuente": n.fuente, "titulo": n.titulo, "link": n.link, "fecha_publicacion": n.fecha_publicacion,
+             "resumen": getattr(n, "resumen", None), "solo_titular": n.fuente in FUENTES_SOLO_TITULAR,
+             "categoria": CATEGORIA_FUENTE.get(n.fuente, "nacional")} for n in filas]
+
+
+def texto_indicadores(indicadores: list[dict]) -> str:
+    lineas = []
+    for ind in indicadores:
+        if ind["resultado"] is None:
+            continue
+        valor, cambio_pct, fecha, cambio_abs = ind["resultado"]
+        unidad = f" {ind['unidad']}" if ind["unidad"] else ""
+        cambio = f"{cambio_abs:+.2f} pp" if ind["unidad"] == "%" else f"{cambio_pct:+.2f}%"
+        lineas.append(f"- {ind['etiqueta']}: {valor:,.2f}{unidad} ({cambio} vs. sesión anterior; dato al {fecha})")
+    return "\n".join(lineas)
+
+
+def texto_institucional() -> str:
+    """Publicaciones del registro institucional de los últimos 10 días (p. ej., informe semanal de Cochilco)."""
+    try:
+        import referencias_institucionales as ri
+        recientes = [d for d in ri.documentos() if (date.today() - d.fecha_publicacion).days <= 10]
+    except Exception as e:  # noqa: BLE001
+        print(f"Registro institucional no disponible ({e}); el Brief sigue sin él.")
+        return ""
+    lineas = []
+    for d in recientes:
+        cif = "; ".join(f"{c.variable} {c.horizonte}: {c.valor:g} {c.unidad}" for c in d.cifras[:6])
+        lineas.append(f"- {ri.cita(d)}. {cif}")
+    return "\n".join(lineas)
+
+
+def _horas(titulares: list[dict]) -> tuple[str, str | None]:
+    """(hora de generación, hora del titular más reciente), en hora de Santiago. Los titulares vienen en UTC (feedparser)."""
+    from zoneinfo import ZoneInfo
+    stgo = ZoneInfo("America/Santiago")
+    ahora = datetime.now(stgo).isoformat(timespec="minutes")
+    fechas = [pd.Timestamp(t["fecha_publicacion"]) for t in titulares if t.get("fecha_publicacion") is not None]
+    corte = max(fechas).tz_localize("UTC").tz_convert(stgo).isoformat(timespec="minutes") if fechas else None
+    return ahora, corte
+
+
+def generar_daily_brief(cliente, session, indicadores: list[dict]) -> tuple[str, str]:
+    """(markdown para la web, documento JSON para el PDF). Llamada 1 crítica; llamada 2 (inglés) no crítica."""
+    titulares = db.numerar(obtener_titulares_daily(session))
+    ind_txt = texto_indicadores(indicadores)
+    try:
+        inst = texto_institucional()
+        respuesta = _generar_contenido_brief(cliente, db.prompt_es(titulares, ind_txt, inst))
+    except Exception as e:  # noqa: BLE001 -- respaldo: titulares reales sin análisis, declarado; el error queda registrado
+        categoria = _clasificar_error_gemini(e)
+        _registrar_error_actualizacion("brief", categoria, type(e).__name__, diagnostico_error_gemini(e))
+        print(f"Gemini no disponible ({categoria}: {diagnostico_error_gemini(e)}); el Daily Brief sale con titulares y descripciones, sin análisis.")
+        noticias = db.sin_redaccion(titulares)
+        doc = db.documento(noticias, date.today().isoformat(), [], [f"sin redacción con IA ({categoria})"], "sin IA", *_horas(titulares))
+        return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
+    noticias, descartes = db.validar_es(db.leer_json(respuesta), titulares, ind_txt, inst)
+    noticias, descartes_revision = db.revisar(noticias, titulares)       # tema, afirmaciones sensibles y agrupaciones
+    descartes += descartes_revision
+    if not noticias:
+        raise BriefBloqueadoError(f"ninguna noticia superó la validación ({len(descartes)} descartadas)")
+    obs = []
+    try:
+        obs = db.validar_en(db.leer_json(_generar_contenido_brief(cliente, db.prompt_en(noticias))), noticias)
+    except Exception as e:  # noqa: BLE001  -- el inglés no es crítico: se declara su ausencia
+        categoria = _clasificar_error_gemini(e)
+        _registrar_error_actualizacion("brief_traduccion", categoria, type(e).__name__, diagnostico_error_gemini(e))
+        for n in noticias:
+            n.nota_en = "English version not available today."
+        obs = [f"traducción no generada ({categoria})"]
+    doc = db.documento(noticias, date.today().isoformat(), descartes, obs, MODELO_GEMINI, *_horas(titulares))
+    if descartes:
+        print(f"Daily Brief: {len(descartes)} noticias descartadas por validación: {[x['motivo'] for x in descartes[:5]]}")
+    return db.a_markdown(doc), json.dumps(doc, ensure_ascii=False, default=str)
+
+
 def generar_brief_diario():
     session = get_session()
 
     try:
         api_key = os.environ["GEMINI_API_KEY"]
-
-        titulares = obtener_titulares_recientes(session)
 
         engine = get_engine()
         # Sin ORDER BY en el SQL: con estas tablas ya grandes (precios_acciones
@@ -504,65 +650,31 @@ def generar_brief_diario():
         except Exception as e:
             print(f"No se pudo calcular la atribución del IPSA para el prompt (se sigue sin ella): {e}")
 
-        prompt = construir_prompt(titulares, indicadores, instruccion_extra)
-
-        print(f"Llamando a Gemini ({MODELO_GEMINI}) con {len(titulares)} titulares y {len(indicadores)} indicadores...")
+        # Daily Brief: la atribución del IPSA (instruccion_extra) se conserva como contexto del indicador, no como sección.
+        del instruccion_extra
+        print(f"Llamando a Gemini ({MODELO_GEMINI}) para el FRI Daily Brief...")
         cliente = genai.Client(api_key=api_key)
         try:
-            contenido = _generar_contenido_brief(cliente, prompt)
+            contenido, documento_json = generar_daily_brief(cliente, session, indicadores)
         except Exception as e:
-            categoria = _clasificar_error_gemini(e)
-            if categoria == "cuota":
-                print("Brief NO generado hoy: cuota de Gemini agotada "
-                      f"({type(e).__name__}: {e}). No se reintenta hoy; brief_diario "
-                      "queda sin fila para hoy.")
-            elif categoria == "bloqueo":
-                print("Brief NO generado hoy: Gemini bloqueó la respuesta "
-                      f"({type(e).__name__}: {e}). No se reintenta el mismo prompt.")
-            elif categoria == "transitorio":
-                print("Brief NO generado hoy: Gemini falló de forma transitoria y "
-                      f"agotó los reintentos ({type(e).__name__}: {e}).")
+            print(f"Daily Brief NO generado hoy ({_clasificar_error_gemini(e)}: {type(e).__name__}: {e}).")
             raise
 
         hoy = date.today()
         existente = session.query(BriefDiario).filter_by(fecha=hoy).first()
         if existente:
             existente.contenido = contenido
+            existente.contenido_bilingue = documento_json
             existente.generado_en = datetime.now()
         else:
-            session.add(BriefDiario(fecha=hoy, contenido=contenido, generado_en=datetime.now()))
-
+            session.add(BriefDiario(fecha=hoy, contenido=contenido, contenido_bilingue=documento_json, generado_en=datetime.now()))
         session.commit()
-        print("Brief diario generado y guardado.")
-
-        # --- Traducción bilingüe + glosario (paso NO crítico) ---
-        # El brief en inglés ya está commiteado arriba. Si la traducción falla
-        # (cuota de Gemini, error transitorio agotado, respuesta bloqueada),
-        # se registra en errores_actualizacion y se sigue: contenido_bilingue
-        # queda NULL y el PDF sale solo en inglés desde `contenido`. Nunca
-        # re-lanza -- un fallo acá no debe tumbar el paso "brief".
-        try:
-            print("Generando traducción bilingüe + glosario...")
-            contenido_bilingue = generar_traduccion_y_glosario(cliente, contenido)
-            fila = session.query(BriefDiario).filter_by(fecha=hoy).first()
-            if fila is not None:
-                fila.contenido_bilingue = contenido_bilingue
-                session.commit()
-                print("Traducción bilingüe + glosario guardados.")
-        except Exception as e:
-            session.rollback()
-            categoria = _clasificar_error_gemini(e)
-            _registrar_error_actualizacion(
-                "brief_traduccion", categoria, type(e).__name__, str(e)
-            )
-            print(f"Traducción bilingüe NO generada hoy ({categoria}: "
-                  f"{type(e).__name__}: {e}). El brief en inglés queda igual; "
-                  "el PDF saldrá solo en inglés.")
+        print("FRI Daily Brief generado y guardado.")
 
     except Exception as e:
         session.rollback()
         # Deja el detalle en la BD para diagnosticar sin el log de Railway.
-        _registrar_error_actualizacion("brief", _clasificar_error_gemini(e), type(e).__name__, str(e))
+        _registrar_error_actualizacion("brief", _clasificar_error_gemini(e), type(e).__name__, diagnostico_error_gemini(e))
         print(f"Error generando el brief diario: {e}")
         raise
     finally:

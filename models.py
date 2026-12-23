@@ -66,6 +66,9 @@ class Noticia(Base):
     link = Column(String, nullable=False)
     fecha_publicacion = Column(DateTime, nullable=False)
     fecha_descarga = Column(DateTime, nullable=False)
+    # Descripción pública del RSS (texto plano, ≤600 caracteres) o NULL si el canal solo trae el titular. Daily Brief
+    # 2026-12-08. Columna nueva sobre tabla existente: requiere scripts/agregar_columna_resumen_noticias.py ANTES de desplegar.
+    resumen = Column(Text, nullable=True)
 
 
 class BriefDiario(Base):
