@@ -71,7 +71,7 @@ def _redactor(respuestas: list):
 
     def redactar(prompt):
         info: dict = {}
-        texto = _generar_contenido_brief(cliente, prompt, config=_CONFIG_JSON, info=info)
+        texto = _generar_contenido_brief(cliente, prompt, config=_CONFIG_JSON, info=info, con_respaldo=False)
         respuestas.append({**info, "caracteres": len(texto), "texto": texto})
         return texto
     return redactar

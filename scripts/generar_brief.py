@@ -408,7 +408,7 @@ def _texto_de_respuesta_gemini(respuesta) -> str:
     raise BriefBloqueadoError(f"Gemini no devolvió texto ({motivo})")
 
 
-def _generar_contenido_brief(cliente, prompt: str, config=None, info: dict | None = None) -> str:
+def _generar_contenido_brief(cliente, prompt: str, config=None, info: dict | None = None, con_respaldo: bool = True) -> str:
     """Llama a Gemini, con tres tratamientos distintos según el tipo de fallo:
 
     - TRANSITORIO (timeout / 5xx): reintenta con backoff, solo contra el
@@ -427,11 +427,12 @@ def _generar_contenido_brief(cliente, prompt: str, config=None, info: dict | Non
     caían en "cuota" y se abandonaba al instante, así que se perdía la
     traducción bilingüe los días en que el paso cruzaba el límite por minuto.
     `config`: configuración de la llamada (por defecto _CONFIG_GENERACION). `info`: si se entrega, recibe el modelo que respondió
-    y su finish_reason (p. ej., MAX_TOKENS indica una respuesta cortada).
+    y su finish_reason (p. ej., MAX_TOKENS indica una respuesta cortada). `con_respaldo=False`: solo el modelo principal (el
+    informe semanal prefiere fallar y reintentarse más tarde antes que recibir un texto de un modelo más liviano; 23-12-2026).
     """
     ultimo_error = None
     segundos_dormidos = 0.0  # presupuesto compartido por todos los modelos
-    for i, modelo in enumerate([MODELO_GEMINI] + MODELOS_GEMINI_FALLBACK):
+    for i, modelo in enumerate([MODELO_GEMINI] + (MODELOS_GEMINI_FALLBACK if con_respaldo else [])):
         es_principal = i == 0
         reintentos = ESPERAS_REINTENTO_SEGUNDOS if es_principal else ()
         if not es_principal:

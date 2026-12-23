@@ -468,6 +468,11 @@ def cochilco_vs_ipom(corte: date, exp: "Expediente") -> list:
                                              f"la de {reciente}. Metodologías distintas: no se promedian ni se elige una.".replace("de el IPoM", "del IPoM"))]
 
 
+def _figura(titulo: str, imagen) -> KeepTogether:
+    """Título del gráfico y gráfico en la misma página (el título no queda solo al pie)."""
+    return KeepTogether([ib.parrafo(titulo, "subseccion"), imagen])
+
+
 def graficos(lx, corte) -> dict[str, list]:
     """Pocos gráficos analíticos con series reales de la base (identidad naranja/gris; sin proyecciones ni corredores)."""
     import renta_fija_ui as rfui
@@ -478,31 +483,31 @@ def graficos(lx, corte) -> dict[str, list]:
     comun = ust.index.intersection(spread.index)
     if len(comun) > 50:
         baa = (ust[comun] + spread[comun])
-        salida["internacional"] = [ib.parrafo("Gráfico. Treasury 10 años y rendimiento Baa implícito (%)", "subseccion"),
+        salida["internacional"] = [_figura("Gráfico. Treasury 10 años y rendimiento Baa implícito (%)",
                                    grafico_lineas([("Treasury 10 años", ust[ust.index >= desde], ib.G500, "-"),
-                                                   ("Baa implícito", baa[baa.index >= desde], ib.NARANJA, "-")], alto=4.4, sufijo=" %")]
+                                                   ("Baa implícito", baa[baa.index >= desde], ib.NARANJA, "-")], alto=4.4, sufijo=" %"))]
     tpm, ipc = lx.s("tpm"), lx.s("ipc12")
     if len(tpm) and len(ipc):
         series = [("TPM", tpm[tpm.index >= desde], ib.NARANJA, "-"), ("IPC, 12 meses", ipc[ipc.index >= desde], ib.G500, "-")]
         eee = lx.s(ex.POR_CODIGO["F089.IPC.V12.14.M"].nombre)
         if len(eee):
             series.append(("EEE: inflación en 11 meses", eee[eee.index >= desde], ib.O300, "--"))
-        salida["nacional"] = [ib.parrafo("Gráfico. Política monetaria, inflación y expectativas (%)", "subseccion"),
-                              grafico_lineas(series, alto=4.4, referencia=(3.0, "Meta 3 %"), sufijo=" %")]
+        salida["nacional"] = [_figura("Gráfico. Política monetaria, inflación y expectativas (%)",
+                              grafico_lineas(series, alto=4.4, referencia=(3.0, "Meta 3 %"), sufijo=" %"))]
     bcp, bcu = _serie_id(lx, "F022.BCLP.TIS.AN10.NO.Z.D"), _serie_id(lx, "F022.BUF.TIS.AN10.UF.Z.D")
     if len(bcp) and len(bcu):
         salida.setdefault("nacional", []).extend([
-            ib.parrafo("Gráfico. Bonos del BCCh a 10 años: en pesos (BCP) y en UF (BCU) (%)", "subseccion"),
+            _figura("Gráfico. Bonos del BCCh a 10 años: en pesos (BCP) y en UF (BCU) (%)",
             grafico_lineas([("BCP 10 años", bcp[bcp.index >= desde], ib.NARANJA, "-"), ("BCU 10 años", bcu[bcu.index >= desde], ib.G500, "-")],
-                           alto=4.0, sufijo=" %")])
+                           alto=4.0, sufijo=" %"))])
     usd, cobre = lx.s("usd"), lx.s("cobre")
     if len(usd) and len(cobre):
         d2 = corte - pd.DateOffset(years=2)
         u, c = usd[usd.index >= d2], cobre[cobre.index >= d2]
         if len(u) and len(c):
-            salida["derivados"] = [ib.parrafo("Gráfico. Dólar observado y cobre, índice base 100 hace dos años", "subseccion"),
+            salida["derivados"] = [_figura("Gráfico. Dólar observado y cobre, índice base 100 hace dos años",
                                    grafico_lineas([("Dólar observado", u / u.iloc[0] * 100, ib.NARANJA, "-"),
-                                                   ("Cobre (BCCh)", c / c.iloc[0] * 100, ib.G500, "-")], alto=4.0)]
+                                                   ("Cobre (BCCh)", c / c.iloc[0] * 100, ib.G500, "-")], alto=4.0))]
     return salida
 
 

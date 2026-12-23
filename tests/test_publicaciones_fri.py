@@ -395,7 +395,8 @@ def test_redaccion_semanal_pide_json_y_guarda_la_respuesta(monkeypatch):
     assert gb._CONFIG_JSON.response_mime_type == "application/json"
     usadas = []
 
-    def falsa(cliente, prompt, config=None, info=None):
+    def falsa(cliente, prompt, config=None, info=None, con_respaldo=True):
+        assert con_respaldo is False                      # el semanal no usa modelos de respaldo
         usadas.append(config); info.update(modelo="m", finish_reason="STOP")
         return '{"capitulos": {}}'
     monkeypatch.setenv("GEMINI_API_KEY", "x")
@@ -404,3 +405,29 @@ def test_redaccion_semanal_pide_json_y_guarda_la_respuesta(monkeypatch):
     respuestas = []
     assert gp._redactor(respuestas)("p") == '{"capitulos": {}}'
     assert usadas == [gb._CONFIG_JSON] and respuestas[0]["finish_reason"] == "STOP" and respuestas[0]["texto"]
+
+
+def test_sin_respaldo_solo_se_intenta_el_modelo_principal(monkeypatch):
+    import scripts.generar_brief as gb
+    llamados = []
+
+    class Modelos:
+        def generate_content(self, model, contents, config):
+            llamados.append(model)
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+    monkeypatch.setattr(gb, "ESPERAS_REINTENTO_SEGUNDOS", ())
+    monkeypatch.setattr(gb.time, "sleep", lambda *_: None)
+    cliente = type("C", (), {"models": Modelos()})()
+    with pytest.raises(Exception):
+        gb._generar_contenido_brief(cliente, "p", con_respaldo=False)
+    assert set(llamados) == {gb.MODELO_GEMINI}
+    llamados.clear()
+    with pytest.raises(Exception):
+        gb._generar_contenido_brief(cliente, "p")
+    assert len(set(llamados)) == 1 + len(gb.MODELOS_GEMINI_FALLBACK)
+
+
+def test_graficos_del_semanal_llevan_titulo_y_figura_juntos():
+    import informe_perspectivas as ip
+    k = ip._figura("Gráfico. X", ip.ib.parrafo("imagen"))
+    assert isinstance(k, ip.KeepTogether) and len(k._content) == 2
