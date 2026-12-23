@@ -58,15 +58,23 @@ def _ultima_cmf(macro):
     return None if x.empty else x["fecha"].max()
 
 
-def _redactor():
+def _redactor(respuestas: list):
+    """Llamada a Gemini en modo JSON. Cada respuesta queda en `respuestas` (texto, modelo y finish_reason) para guardarla junto
+    a la edición: si FRI no puede leerla, se ve por qué (incidente del 23-12-2026)."""
     if not os.environ.get("GEMINI_API_KEY"):
         print("GEMINI_API_KEY no está definida: el informe sale sin redacción analítica (lo declara).")
         return None
     from google import genai
 
-    from scripts.generar_brief import _generar_contenido_brief
+    from scripts.generar_brief import _CONFIG_JSON, _generar_contenido_brief
     cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    return lambda prompt: _generar_contenido_brief(cliente, prompt)
+
+    def redactar(prompt):
+        info: dict = {}
+        texto = _generar_contenido_brief(cliente, prompt, config=_CONFIG_JSON, info=info)
+        respuestas.append({**info, "caracteres": len(texto), "texto": texto})
+        return texto
+    return redactar
 
 
 def main() -> None:
@@ -95,10 +103,15 @@ def main() -> None:
     if not args.corte:
         raise SystemExit("Indica --corte AAAA-MM-DD.")
     macro = _macro(args.sqlite)
-    ed = ip.construir(macro, args.corte, args.version, eventos=_eventos(args.sqlite), redactor=None if args.sin_ia else _redactor(),
+    respuestas: list = []
+    ed = ip.construir(macro, args.corte, args.version, eventos=_eventos(args.sqlite), redactor=None if args.sin_ia else _redactor(respuestas),
                       noticias_semana=_noticias_semana(args.sqlite, args.corte), anterior=archivo.ultimo_registro(),
                       ultima_cmf=_ultima_cmf(macro), avisos=args.aviso)
     e = archivo.guardar_borrador(ed, ip.pdf(ed))
+    if respuestas:
+        destino = archivo.ruta / f"{e.id}-respuesta-gemini.json"
+        destino.write_text(json.dumps(respuestas, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"Respuesta de Gemini guardada: {destino.name} (fin: {respuestas[-1].get('finish_reason')}, {respuestas[-1]['caracteres']} caracteres)")
     print(f"Borrador {e.id}: {e.paginas} páginas · {archivo.ruta / e.archivo}")
     print(f"Redacción: {ed.registro['redaccion']}")
     for lim in ed.registro["limitaciones"]:

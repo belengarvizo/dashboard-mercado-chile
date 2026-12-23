@@ -277,8 +277,13 @@ try:
     from google.genai import types as _tipos_genai
     _CONFIG_GENERACION = _tipos_genai.GenerateContentConfig(
         automatic_function_calling=_tipos_genai.AutomaticFunctionCallingConfig(disable=True))
+    # Para respuestas que FRI lee como JSON (informe semanal): el modelo queda obligado a devolver JSON válido. Incidente del
+    # 23-12-2026: la redacción semanal llegó y no se pudo leer (JSONDecodeError).
+    _CONFIG_JSON = _tipos_genai.GenerateContentConfig(
+        automatic_function_calling=_tipos_genai.AutomaticFunctionCallingConfig(disable=True),
+        response_mime_type="application/json")
 except Exception:  # noqa: BLE001 -- SDK sin esa opción: se llama como antes
-    _CONFIG_GENERACION = None
+    _CONFIG_GENERACION = _CONFIG_JSON = None
 
 _CAUSA_HTTP = {
     400: "solicitud rechazada (400): si la respuesta es una página HTML de Google, la solicitud HTTP llegó mal formada; la causa más "
@@ -403,7 +408,7 @@ def _texto_de_respuesta_gemini(respuesta) -> str:
     raise BriefBloqueadoError(f"Gemini no devolvió texto ({motivo})")
 
 
-def _generar_contenido_brief(cliente, prompt: str) -> str:
+def _generar_contenido_brief(cliente, prompt: str, config=None, info: dict | None = None) -> str:
     """Llama a Gemini, con tres tratamientos distintos según el tipo de fallo:
 
     - TRANSITORIO (timeout / 5xx): reintenta con backoff, solo contra el
@@ -421,6 +426,8 @@ def _generar_contenido_brief(cliente, prompt: str) -> str:
     La distinción entre los dos tipos de 429 es la que faltaba: antes los dos
     caían en "cuota" y se abandonaba al instante, así que se perdía la
     traducción bilingüe los días en que el paso cruzaba el límite por minuto.
+    `config`: configuración de la llamada (por defecto _CONFIG_GENERACION). `info`: si se entrega, recibe el modelo que respondió
+    y su finish_reason (p. ej., MAX_TOKENS indica una respuesta cortada).
     """
     ultimo_error = None
     segundos_dormidos = 0.0  # presupuesto compartido por todos los modelos
@@ -433,7 +440,11 @@ def _generar_contenido_brief(cliente, prompt: str) -> str:
         esperas_por_tasa = 0
         while True:
             try:
-                respuesta = cliente.models.generate_content(model=modelo, contents=prompt, config=_CONFIG_GENERACION)
+                respuesta = cliente.models.generate_content(model=modelo, contents=prompt, config=config or _CONFIG_GENERACION)
+                if info is not None:
+                    candidatos = getattr(respuesta, "candidates", None) or []
+                    fr = getattr(candidatos[0], "finish_reason", None) if candidatos else None
+                    info.update(modelo=modelo, finish_reason=str(getattr(fr, "name", fr)))
                 if not es_principal:
                     print(f"  Gemini respondió con el modelo de respaldo '{modelo}'.")
                 return _texto_de_respuesta_gemini(respuesta)

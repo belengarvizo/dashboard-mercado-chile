@@ -528,6 +528,8 @@ def _semana(lx, corte: pd.Timestamp, exp: "Expediente") -> list:
                                           ("Bono en UF a 10 años (BCU)", lx.s("bcu10"), 2, " %", True),
                                           ("Tesoro de EE. UU. a 10 años", lx.s("ust10"), 2, " %", True),
                                           ("Spread corporativo Baa, EE. UU.", lx.s("baa"), 2, " pp", True)):
+        if x is None or not len(x):                                   # serie ausente o vacía en la base: no se muestra
+            continue
         antes = x[x.index <= corte - pd.Timedelta(days=7)]
         if not len(antes) or x.index[-1] <= corte - pd.Timedelta(days=7):       # sin dato nuevo en la semana: no se muestra
             continue
@@ -637,12 +639,15 @@ def construir(macro: pd.DataFrame, corte, version: int = 1, motor_api=None, even
     caps, recuadro, descartes = {}, None, []
     estado_redaccion = "sin redacción analítica (Gemini no disponible)"
     if redactor is not None:
+        texto = None
         try:
             texto = redactor(PROMPT.format(corte=ib.fecha(corte), expediente=exp.como_texto(), naturalezas=", ".join(NATURALEZAS)))
             import daily_brief
             caps, recuadro, descartes = validar(daily_brief.leer_json(texto), exp)
             estado_redaccion = "borrador analítico redactado con IA (Gemini) y validado contra el expediente; pendiente de revisión"
         except Exception as e:  # noqa: BLE001 -- sin redacción, el informe sale con su evidencia y lo declara
+            estado_redaccion = ("sin redacción analítica (Gemini respondió, pero su respuesta no se pudo leer)" if texto is not None
+                                else "sin redacción analítica (la llamada a Gemini falló)")
             limitaciones.append(f"La redacción analítica falló ({type(e).__name__}): el informe muestra solo la evidencia.")
     con_narrativa = any(caps.get(k) for k, _ in CAPITULOS)
     if not con_narrativa:

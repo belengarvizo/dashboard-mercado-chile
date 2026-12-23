@@ -371,3 +371,36 @@ def test_ipom_de_diciembre_rige_desde_su_publicacion_y_la_nota_del_cobre_no_qued
     sep = " ".join(ip._texto(ip.cochilco_vs_ipom(date(2026, 12, 3), ip.Expediente())))
     assert "09-12-2026" in dic and "02-09-2026" not in dic and "la del IPoM" in dic and "5,35" in dic
     assert "02-09-2026" in sep and "la de Cochilco" in sep
+
+
+def test_perspectivas_declara_si_gemini_respondio_algo_ilegible_o_no_respondio():
+    import pandas as pd
+
+    import informe_perspectivas as ip
+    macro = pd.DataFrame({"nombre": pd.Series(dtype=str), "fecha": pd.Series(dtype="datetime64[ns]"), "valor": pd.Series(dtype=float)})
+
+    def falla(_):
+        raise TimeoutError
+    for redactor, esperado in ((lambda p: '{"capitulos": {"resumen": [', "respondió, pero su respuesta no se pudo leer"),
+                               (falla, "la llamada a Gemini falló")):
+        ed = ip.construir(macro, "2026-12-21", redactor=redactor)
+        assert esperado in ed.registro["redaccion"] and "no disponible" not in ed.registro["redaccion"]
+
+
+def test_redaccion_semanal_pide_json_y_guarda_la_respuesta(monkeypatch):
+    import scripts.generar_brief as gb
+    import scripts.generar_perspectivas as gp
+    if gb._CONFIG_JSON is None:
+        pytest.skip("SDK de Gemini no disponible")
+    assert gb._CONFIG_JSON.response_mime_type == "application/json"
+    usadas = []
+
+    def falsa(cliente, prompt, config=None, info=None):
+        usadas.append(config); info.update(modelo="m", finish_reason="STOP")
+        return '{"capitulos": {}}'
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr("google.genai.Client", lambda **_: object())
+    monkeypatch.setattr(gb, "_generar_contenido_brief", falsa)
+    respuestas = []
+    assert gp._redactor(respuestas)("p") == '{"capitulos": {}}'
+    assert usadas == [gb._CONFIG_JSON] and respuestas[0]["finish_reason"] == "STOP" and respuestas[0]["texto"]
