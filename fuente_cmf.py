@@ -138,7 +138,8 @@ def nombre(indicador: str, institucion: str) -> str:
 def reportes(html: str, tipo: str) -> list[tuple[date, int]]:
     """[(fin de mes, id del artículo)] de un listado, del más reciente al más antiguo."""
     salida = {}
-    for aid, titulo in re.findall(r'href="w4-article-(\d+)\.html"[^>]*>([^<]{5,200})<', html):
+    # Dos formatos de enlace: «w4-article-115274.html» (hasta 2026) y «.../115274:Titulo-del-reporte» (sitio nuevo, dic-2026)
+    for aid, titulo in re.findall(r'href="(?:w4-article-|[^"]*/)(\d+)(?:\.html|:[^"]*)"[^>]*>([^<]{5,200})<', html):
         m = re.search(TITULOS[tipo], titulo.strip(), flags=re.I)
         if m and m.group(1).lower() in MESES:
             mes, anio = MESES[m.group(1).lower()], int(m.group(2))

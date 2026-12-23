@@ -45,7 +45,10 @@ def obtener(meses: int, ya: dict[str, set], descargar=None) -> tuple[list[dict],
     filas, avisos = [], []
     for tipo, listado in cmf.LISTADOS.items():
         html = descargar(f"{cmf.BASE}w4-propertyvalue-{listado}.html").decode("utf-8", errors="replace")
-        for fecha, aid in cmf.reportes(html, tipo)[:meses]:
+        publicados = cmf.reportes(html, tipo)
+        if not publicados:      # el listado nunca está vacío: si no se reconoce ninguno, cambió el sitio y hay que avisar
+            raise RuntimeError(f"CMF: no se reconoció ningún reporte en el listado «{tipo}»; pudo cambiar el formato del sitio")
+        for fecha, aid in publicados[:meses]:
             if fecha in ya.get(tipo, set()):
                 continue
             nuevas, faltan = cmf.parsear(descargar(cmf.url_archivo(aid)), tipo, fecha)

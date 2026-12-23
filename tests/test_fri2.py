@@ -146,6 +146,17 @@ def test_el_listado_cmf_da_el_fin_de_mes_de_cada_reporte():
             '<a href="w4-article-114567.html">Reporte Mensual de Información Financiera del Sistema Bancario - Septiembre 2026</a>'
             '<a href="w4-article-1.html">Otra cosa</a>')
     assert cmf.reportes(html, "financiero") == [(date(2026, 10, 31), 115274), (date(2026, 9, 30), 114567)]
+    # formato del sitio nuevo de la CMF (dic-2026)
+    nuevo = ('<a href="/cmf/estadisticas/Reportes/115274:Reporte-Mensual-Octubre-2026">Reporte Mensual de Información Financiera '
+             'del Sistema Bancario - Octubre 2026</a><a href="/cmf/estadisticas/Reportes/9:Otra">Otra cosa</a>')
+    assert cmf.reportes(nuevo, "financiero") == [(date(2026, 10, 31), 115274)]
+
+
+def test_cmf_avisa_si_no_reconoce_ningun_reporte():
+    import pytest
+    from scripts import actualizar_cmf
+    with pytest.raises(RuntimeError, match="no se reconoció ningún reporte"):
+        actualizar_cmf.obtener(1, {}, descargar=lambda u: b"<html></html>")
 
 
 def test_el_lector_bde_lee_codigos_nombres_y_valores():
