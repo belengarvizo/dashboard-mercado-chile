@@ -334,8 +334,30 @@ def cargar_brief_diario():
 
 @st.cache_data(ttl=3600)
 def cargar_briefs_historicos():
-    """Ediciones del Brief Premercado que guardó el cron (una por fecha). Solo lectura, para Informes → Archivo."""
-    return pd.read_sql("SELECT fecha, contenido, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+    """Ediciones del Brief Premercado que guardó el cron (una por fecha). Solo lectura, para Informes (historial y archivo)."""
+    try:
+        return pd.read_sql("SELECT fecha, contenido, contenido_bilingue, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+    except Exception:   # base sin la columna contenido_bilingue: el historial muestra el texto
+        return pd.read_sql("SELECT fecha, contenido, generado_en FROM brief_diario ORDER BY fecha DESC", engine)
+
+
+@st.cache_data(ttl=3600)
+def generar_pdf_brief_edicion(fecha_iso: str) -> bytes:
+    """PDF de una edición del formato nuevo, con los indicadores disponibles AL DÍA de la edición (Informes → historial)."""
+    import brief_pdf
+    import daily_brief as _daily
+    from sqlalchemy import text as _sql
+    condicion = "fecha = CAST(:f AS DATE)" if engine.dialect.name == "postgresql" else "substr(fecha, 1, 10) = :f"
+    fila = pd.read_sql(_sql(f"SELECT contenido_bilingue FROM brief_diario WHERE {condicion}"), engine, params={"f": fecha_iso})
+    if fila.empty or not _daily.es_documento(fila.iloc[0]["contenido_bilingue"]):
+        raise ValueError(f"La edición del {fecha_iso} no está en el formato nuevo.")
+    doc = _daily.cargar(fila.iloc[0]["contenido_bilingue"])
+    hasta = pd.Timestamp(fecha_iso)
+    macro, precios = cargar_series_macro(), cargar_precios_acciones()
+    macro = macro[pd.to_datetime(macro["fecha"]) <= hasta]
+    precios = precios[pd.to_datetime(precios["fecha"]) <= hasta] if not precios.empty else precios
+    return brief_pdf.generar(doc, calcular_resumen_mercado(macro, precios), proximos_eventos(hasta.date(), dias=7),
+                             rfui.pendiente_2s10s(macro), dif_bcp_bcu.ultimas_observaciones(calcular_serie_inflacion_breakeven(macro)))
 
 
 def calcular_cambios_periodo(serie: pd.Series) -> dict:
@@ -2472,7 +2494,10 @@ if _MODO_FRI:
         import fri2.interfaz as fri2_ui
         _seccion = fri2_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                    cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,
-                                               "briefs": cargar_briefs_historicos, "noticias": cargar_noticias})
+                                               "briefs": cargar_briefs_historicos, "noticias": cargar_noticias,
+                                               # se evalúa al hacer clic (la función se define más abajo en este script)
+                                               "pdf_brief": lambda: generar_pdf_brief_premercado(),
+                                               "pdf_brief_fecha": lambda f: generar_pdf_brief_edicion(f)})
     else:
         _seccion = fri_ui.navegar(cargar_ultima_actualizacion, AUTORA,
                                   cargadores={"macro": cargar_series_macro, "precios": cargar_precios_acciones,

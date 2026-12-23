@@ -367,8 +367,9 @@ def cargar(texto: str) -> dict:
     return json.loads(texto)
 
 
-def a_markdown(doc: dict) -> str:
-    """Versión web (columna `contenido`): cada noticia en español y luego en inglés, con su fuente."""
+def a_markdown(doc: dict, ingles: bool = True) -> str:
+    """Versión web (columna `contenido`): cada noticia en español y luego en inglés, con su fuente. `ingles=False`: solo español
+    (lo que se muestra en FRI desde el 23-12-2026)."""
     nombres = {k: (es, en) for k, es, en in SECCIONES}
     lineas = []
     for clave in CLAVES_SECCION:
@@ -376,14 +377,16 @@ def a_markdown(doc: dict) -> str:
         if not items:
             continue
         es, en = nombres[clave]
-        lineas.append(f"## {es} · {en}")
+        lineas.append(f"## {es} · {en}" if ingles else f"## {es}")
         for n in items:
             lineas.append(f"### {n['titular']}")
             lineas.append(n["noticia"])
             lineas.append(f"*Análisis.* {n['analisis']}")
             if n["solo_titular"]:
                 lineas.append(f"*{AVISO_SOLO_TITULAR}*")
-            if n.get("en"):
+            if not ingles:
+                pass
+            elif n.get("en"):
                 lineas.append(f"**{n['en']['titular']}**")
                 lineas.append(n["en"]["noticia"])
                 lineas.append(f"*Analysis.* {n['en']['analisis']}")
@@ -391,7 +394,7 @@ def a_markdown(doc: dict) -> str:
                     lineas.append(f"*{AVISO_SOLO_TITULAR_EN}*")
             elif n.get("nota_en"):
                 lineas.append(f"*{n['nota_en']}*")
-            lineas.append("Fuente / Source: " + "; ".join(f"[{f['medio']}, {f['fecha']}]({f['enlace']})" for f in n["fuentes"]))
+            lineas.append(("Fuente / Source: " if ingles else "Fuente: ") + "; ".join(f"[{f['medio']}, {f['fecha']}]({f['enlace']})" for f in n["fuentes"]))
             lineas.append("")
     return "\n".join(lineas).strip()
 

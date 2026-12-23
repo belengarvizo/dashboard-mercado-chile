@@ -214,7 +214,8 @@ def _app(seccion, pestana, yahoo=False):
     st.session_state["_devuelta"] = fri2.navegar(lambda: meta, "Autora", cargadores={
         "macro": lambda: macro, "precios": vacio, "briefs": lambda: pd.DataFrame({"fecha": ["2026-12-02", "2026-12-03"], "contenido": ["viejo", "**Global Overview**\n- Item uno cuesta $5\n" + "x" * 3000],
                                          "generado_en": pd.Timestamp("2026-12-03 11:00")}),
-        "noticias": lambda: pd.DataFrame({"fuente": ["x"], "titulo": ["Titular"], "link": ["https://example.org"], "fecha_publicacion": [pd.Timestamp("2026-12-01")]})})
+        "noticias": lambda: pd.DataFrame({"fuente": ["x"], "titulo": ["Titular"], "link": ["https://example.org"], "fecha_publicacion": [pd.Timestamp("2026-12-01")]}),
+        "pdf_brief": lambda: b"%PDF-1.4 prueba", "pdf_brief_fecha": lambda f: b"%PDF-1.4 " + f.encode()})
 
 
 PANTALLAS = [("sintesis", "")] + [("internacional", p) for p in ("panorama", "actividad", "inflacion", "empleo", "politica", "tasas")] + \
@@ -349,6 +350,18 @@ def test_sintesis_muestra_el_extracto_del_ultimo_brief_sin_llamar_a_gemini():
     assert not any(e.label == "Leer el extracto" for e in at.expander)
 
 
+def test_el_pdf_del_daily_se_descarga_en_sintesis_y_el_semanal_sigue_en_informes():
+    at = _correr_ruta("sintesis", "", {}, yahoo=True)
+    botones = at.get("download_button")
+    assert len(botones) == 1 and botones[0].proto.label == "Descargar el Daily Brief en PDF"
+    assert botones[0].proto.deferred_file_id                                 # el PDF se genera recién al hacer clic
+    import fri2.interfaz as fi
+    import fri2.publicaciones as pub
+    assert ("Perspectivas Macrofinancieras", pub.mostrar) in fi._pestanas()["informes"]
+    fuente = open(os.path.join(RAIZ, "app", "dashboard.py"), encoding="utf-8").read()
+    assert '"pdf_brief": lambda: generar_pdf_brief_premercado()' in fuente
+
+
 def test_el_aviso_de_fuente_no_disponible_conserva_su_contraste_en_fri_2():
     """La regla general de párrafos en negro no debe dejar ilegible el aviso oscuro de politica_fuentes."""
     import politica_fuentes as pf
@@ -374,3 +387,35 @@ def test_las_posiciones_netas_del_mcf_usan_la_nomenclatura_oficial_de_contrapart
     et = {d["codigo"]: d["etiqueta"] for d in bde.CATALOGO}
     assert et["F029.FWD.STO.ML.D"].endswith("con residentes no bancos") and et["F029.FWD.STO.ME.D"].endswith("con no residentes")
     assert not any("mercado local" in e or "mercado externo" in e for e in et.values())
+
+
+def _app_historial(con_nueva):
+    import os
+    import pandas as pd
+    import streamlit as st
+    import daily_brief as db
+    import fri2.historial_brief as hb
+    os.environ["FRI_YAHOO_AUTORIZADO"] = "si"
+    doc = db.documento([], "2026-12-08", [], [], "modelo") if con_nueva else None
+    df = pd.DataFrame({"fecha": ["2026-12-03", "2026-12-08"], "contenido": ["**Global Overview** en inglés", "versión web"],
+                       "contenido_bilingue": [None, __import__("json").dumps(doc) if doc else None],
+                       "generado_en": [pd.Timestamp("2026-12-03 07:00"), pd.Timestamp("2026-12-08 07:00")]})
+    hb.mostrar({"briefs": lambda: df, "pdf_brief_fecha": lambda f: b"%PDF " + f.encode()})
+
+
+def test_informes_muestra_el_historial_del_daily_con_pdf_de_cada_edicion_nueva():
+    at = AppTest.from_function(_app_historial, args=(True,), default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+    caja = at.selectbox(key="fri2_historial_brief")
+    assert caja.options == ["08-12-2026", "03-12-2026"]                                    # la más reciente primero
+    assert at.get("download_button")[0].proto.label == "Descargar esta edición en PDF"
+    caja.select_index(1).run()                                                 # edición antigua: texto, sin PDF
+    assert at.get("download_button")[0].proto.label == "Descargar esta edición (texto)"
+    assert any("formato anterior" in c.value for c in at.caption)
+
+
+def test_daily_brief_en_informes_tiene_historial_y_el_brief_del_dia_sigue_disponible():
+    at = _correr_ruta("informes", "daily", {})
+    assert at.selectbox(key="fri2_historial_brief") is not None
+    assert any(t.label == "Abrir el Brief del día con indicadores en vivo" for t in at.toggle)

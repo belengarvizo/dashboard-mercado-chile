@@ -113,7 +113,7 @@ def varias(*acciones: Callable) -> Callable:
 
 
 def _pestanas() -> dict[str, list[tuple[str, Callable]]]:
-    from fri2 import banca, derivados, internacional, nacional, publicaciones, sintesis
+    from fri2 import banca, derivados, historial_brief, internacional, nacional, publicaciones, sintesis
     rotulos = {"Renta Variable y ETFs": "ETF y renta variable", "Acciones Dow Jones": "Acciones Dow Jones", "Benchmark": "Comparación internacional",
                "Acciones IPSA": "Acciones IPSA", "Atribución IPSA": "Atribución IPSA", "FX y Carry Trade": "Divisas y carry trade", "Commodities": "Materias primas"}
     return {
@@ -126,7 +126,8 @@ def _pestanas() -> dict[str, list[tuple[str, Callable]]]:
                           ("Investigaciones y expedientes", v1("investigacion", "Investigaciones guardadas")), ("Explorador de datos", clasica("Indicadores macro"))],
         # Dos publicaciones periódicas visibles (08-12-2026). Los generadores anteriores (informe semanal, minuta, renta fija)
         # siguen disponibles: sus ediciones históricas y los informes a pedido están en «Archivo».
-        "informes": [("Daily Brief", original("Abrir el FRI Daily Brief del día (con su PDF)", "Brief Premercado")),
+        # Daily Brief: historial de ediciones (23-12-2026); el PDF del día se descarga en Síntesis.
+        "informes": [("Daily Brief", varias(historial_brief.mostrar, original("Abrir el Brief del día con indicadores en vivo", "Brief Premercado"))),
                      ("Perspectivas Macrofinancieras", publicaciones.mostrar),
                      ("Archivo", varias(v1("archivo"), v1("especializados")))],
     }

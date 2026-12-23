@@ -228,14 +228,19 @@ def _brief(cargadores) -> None:
         st.caption("La base no tiene ediciones del Brief.")
         return
     ultima = df.assign(fecha=pd.to_datetime(df["fecha"])).sort_values("fecha").iloc[-1]
-    texto = str(ultima["contenido"])
+    import daily_brief as db
+    nueva = db.es_documento(ultima.get("contenido_bilingue"))
+    texto = db.a_markdown(db.cargar(ultima["contenido_bilingue"]), ingles=False) if nueva else str(ultima["contenido"])   # solo español
     corte = texto[:EXTRACTO_BRIEF].rsplit("\n", 1)[0] if len(texto) > EXTRACTO_BRIEF else texto
     c.nota(f"Edición del {ultima['fecha']:%d-%m-%Y}, generada con IA en su fecha y sin revisión posterior "
            "(las ediciones anteriores al 08-12-2026 están en inglés).")
     with st.expander("Leer el extracto", expanded=False):
         st.markdown(corte.replace("$", "\\$") + ("\n\n…" if len(texto) > len(corte) else ""))
-    c.texto('<a href="?s=informes&p=daily" target="_self">Brief completo, con indicadores y PDF</a> · '
-            '<a href="?s=informes&p=archivo" target="_self">Ediciones anteriores</a>')
+    pdf = cargadores.get("pdf_brief")
+    if pdf is not None:     # el PDF del Daily Brief se descarga aquí (23-12-2026); se genera recién al hacer clic
+        st.download_button("Descargar el Daily Brief en PDF", data=pdf, file_name=f"FRI_Daily_Brief_{ultima['fecha']:%Y-%m-%d}.pdf",
+                           mime="application/pdf", key="fri2_sintesis_brief_pdf")
+    c.texto('<a href="?s=informes&p=daily" target="_self">Historial del Daily Brief</a>')
 
 
 def _publicaciones() -> None:

@@ -103,14 +103,15 @@ def _texto_pdf(datos: bytes) -> list[str]:
         return [" ".join(p.get_text().split()) for p in d]
 
 
-def test_pdf_diario_ordena_indicadores_agenda_espanol_e_ingles():
+def test_pdf_diario_ordena_indicadores_agenda_y_noticias_solo_en_espanol():
     import brief_pdf
     from calendario_economico import proximos_eventos
     pags = _texto_pdf(brief_pdf.generar(_doc_pdf(8), _indicadores(99), proximos_eventos(date(2026, 12, 8), dias=7)))
     todo = " ".join(pags)
-    orden = [todo.index(x) for x in ("Lo más importante de hoy", "Indicadores", "Agenda de los próximos 7 días", "Noticias y análisis", "English version", "† Redactada")]
+    orden = [todo.index(x) for x in ("Lo más importante de hoy", "Indicadores", "Agenda de los próximos 7 días", "Noticias y análisis", "† Redactada")]
     assert orden == sorted(orden) and "Lo más importante de hoy" in pags[0] and "Agenda" in pags[0]
-    assert all(f"Titular número {i} & prueba <x>" in todo and f"Headline number {i}" in todo for i in range(8))
+    assert all(f"Titular número {i} & prueba <x>" in todo for i in range(8))
+    assert "Headline number" not in todo and "English version" not in todo and "Source" not in todo and " / " not in todo
     assert todo.count("Redactada solo a partir del titular") == 1 and "↓ 1,25 %" in todo and "sin cambio" in todo
     assert "Reunión de Política Monetaria" in todo and "Meeting" not in todo and "© 2026 Belén Muñoz Garvizo" in pags[-1]
     assert len(pags) <= 4
@@ -435,3 +436,10 @@ def test_graficos_del_semanal_llevan_titulo_y_figura_juntos():
     import informe_perspectivas as ip
     k = ip._figura("Gráfico. X", ip.ib.parrafo("imagen"))
     assert isinstance(k, ip.KeepTogether) and len(k._content) == 2
+
+
+def test_lectura_web_del_daily_solo_en_espanol():
+    doc = _doc_pdf(3)
+    es = db.a_markdown(doc, ingles=False)
+    assert "Titular número 0" in es and "Headline number" not in es and "Source" not in es and "Fuente:" in es
+    assert "Headline number 0" in db.a_markdown(doc)                     # la columna guardada por el cron no cambia

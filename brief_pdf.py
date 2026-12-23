@@ -1,6 +1,6 @@
-"""PDF del FRI Daily Brief: español completo primero y versión en inglés al final (rediseño del 21-12-2026).
+"""PDF del FRI Daily Brief, solo en español (rediseño del 21-12-2026; sin versión en inglés desde el 23-12-2026).
 
-Orden: lo más importante, indicadores, agenda, noticias en español, inglés a dos columnas y notas. No calcula ni redacta nada:
+Orden: lo más importante, indicadores, agenda, noticias y notas. No calcula ni redacta nada:
 recibe la edición validada (daily_brief.documento), los indicadores (market_data.calcular_resumen_mercado) y los eventos
 (calendario_economico). Los avisos que antes se repetían en cada noticia son marcas († y ‡) explicadas una sola vez al final."""
 from __future__ import annotations
@@ -42,9 +42,6 @@ E = {
     "texto": _estilo("bp_texto", 9, 12.4, spaceAfter=2.5),
     "fuente": _estilo("bp_fuente", 7.5, 9.6, textColor=ib._C["muted"]),
     "agenda": _estilo("bp_agenda", 9, 12.4, spaceAfter=2),
-    "titular_en": _estilo("bp_titular_en", 9.6, 11.6, fontName=ib.SERIF_BOLD, spaceAfter=1.5),
-    "texto_en": _estilo("bp_texto_en", 8, 10.5, spaceAfter=2),
-    "tema_en": _estilo("bp_tema_en", 7, 9, fontName="Helvetica-Bold", textColor=ib._C["naranja"], spaceBefore=3, spaceAfter=1.5),
 }
 
 
@@ -148,45 +145,23 @@ def _noticias_es(doc: dict, compacto: bool = False) -> list:
     return piezas or [Paragraph("No hubo noticias que superaran la validación hoy.", E["texto"])]
 
 
-def _noticias_en(doc: dict, compacto: bool = False) -> list:
-    """Dos noticias por fila, cada una con su tema (no depende del largo de la página)."""
-    nombres = {k: en for k, _es, en in db.SECCIONES}
-    celdas = [[Paragraph(nombres[n["seccion"]].upper(), E["tema_en"]), Paragraph(db._esc(n["en"]["titular"]) + _marcas(n), E["titular_en"]),
-               Paragraph(db._esc(n["en"]["noticia"]), E["texto_en"]), Paragraph(f"<b>Analysis.</b> {db._esc(n['en']['analisis'])}", E["texto_en"])]
-              for n in _ordenadas(doc) if n.get("en")]
-    if not celdas:
-        return []
-    filas = [[celdas[i], "", celdas[i + 1] if i + 1 < len(celdas) else ""] for i in range(0, len(celdas), 2)]
-    medio = 0.8 * cm
-    col = (ib.ANCHO_UTIL - medio) / 2
-    t = Table(filas, colWidths=[col, medio, col])
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                           ("TOPPADDING", (0, 0), (-1, -1), 1 if compacto else 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 1 if compacto else 5),
-                           ("LINEBELOW", (0, 0), (-1, -2), 0.4, ib._C["rule"])]))
-    return [t]
-
-
 def _notas(doc: dict, tasas: bool) -> list:
     ns = doc["noticias"]
     t = []
     if any(n["solo_titular"] for n in ns):
-        t.append("† Redactada solo a partir del titular de la fuente. / Written from the source headline only.")
+        t.append("† Redactada solo a partir del titular de la fuente.")
     if any(n.get("notas") for n in ns):
-        t.append("‡ Reúne titulares de distintos medios que FRI interpretó como un mismo hecho, sin leer las notas completas. / Groups headlines that "
-                 "FRI read as the same event.")
+        t.append("‡ Reúne titulares de distintos medios que FRI interpretó como un mismo hecho, sin leer las notas completas.")
     if any("news.google.com" in (f["enlace"] or "") for n in ns for f in n["fuentes"]):
         t.append("Algunos enlaces pasan por Google Noticias antes de llegar al medio.")
-    sin_en = sum(1 for n in ns if not n.get("en"))
-    if sin_en and any(n.get("en") for n in ns):
-        t.append(f"Noticias sin versión en inglés: {sin_en}; su traducción no pasó el control de cifras. / Items withheld in English: {sin_en}.")
     t.append("«Lo más importante» reúne las noticias publicadas por más medios distintos.")
     if tasas:
         t.append("BCP − BCU aproxima la compensación por inflación e incluye primas de riesgo y liquidez; no es una inflación esperada pura.")
     if ns and all(n["analisis"] == db.SIN_ANALISIS for n in ns):
-        t.append("Edición sin IA: son los titulares de las fuentes, sin análisis ni traducción. No es una recomendación de inversión.")
+        t.append("Edición sin IA: son los titulares de las fuentes, sin análisis. No es una recomendación de inversión.")
     else:
         t.append("Noticias seleccionadas y redactadas con IA (Gemini) desde titulares y descripciones públicas; FRI contrasta automáticamente sus cifras con "
-                 "esas fuentes. No es una recomendación de inversión. / AI-written from public headlines; not investment advice.")
+                 "esas fuentes. No es una recomendación de inversión.")
     return [KeepTogether([HRFlowable(width="100%", thickness=0.4, color=ib._C["rule"], spaceBefore=4, spaceAfter=4)]
                          + [Paragraph(" ".join(t), E["fuente"])])]
 
@@ -197,9 +172,10 @@ def generar(doc: dict, indicadores: list[dict], eventos: list, spread_2s10s: dic
     Si la última página queda casi vacía, prueba con márgenes y separaciones un poco menores y se queda con esa versión solo si ahorra la página."""
     datos, paginas, ocupada = _armar(doc, indicadores, eventos, spread_2s10s, bcp_bcu)
     if paginas > 1 and ocupada < OCUPACION_MINIMA:
-        otra, menos, _ = _armar(doc, indicadores, eventos, spread_2s10s, bcp_bcu, ajuste=0.45 * cm)
-        if menos < paginas:
-            return otra
+        for ajuste in (0.45 * cm, 0.8 * cm):       # dos intentos, de menos a más compacto
+            otra, menos, _ = _armar(doc, indicadores, eventos, spread_2s10s, bcp_bcu, ajuste=ajuste)
+            if menos < paginas:
+                return otra
     return datos
 
 
@@ -246,9 +222,6 @@ def _armar(doc, indicadores, eventos, spread_2s10s, bcp_bcu, ajuste: float = 0) 
         cuerpo += [Spacer(1, 5), Paragraph(" · ".join(tasas), E["agenda"])]
     cuerpo += _seccion("Agenda de los próximos 7 días") + _agenda(eventos)
     cuerpo += _seccion("Noticias y análisis") + _noticias_es(doc, bool(ajuste))
-    ingles = _noticias_en(doc, bool(ajuste))
-    if ingles:
-        cuerpo += _seccion("English version") + ingles
     cuerpo += _notas(doc, bool(bcp_bcu))
     fin = {}
 
