@@ -395,8 +395,8 @@ def test_redaccion_semanal_pide_json_y_guarda_la_respuesta(monkeypatch):
     assert gb._CONFIG_JSON.response_mime_type == "application/json"
     usadas = []
 
-    def falsa(cliente, prompt, config=None, info=None, con_respaldo=True):
-        assert con_respaldo is False                      # el semanal no usa modelos de respaldo
+    def falsa(cliente, prompt, config=None, info=None, con_respaldo=True, esperas=None):
+        assert sum(esperas) == 600 and con_respaldo is False                      # el semanal no usa modelos de respaldo
         usadas.append(config); info.update(modelo="m", finish_reason="STOP")
         return '{"capitulos": {}}'
     monkeypatch.setenv("GEMINI_API_KEY", "x")
@@ -421,6 +421,10 @@ def test_sin_respaldo_solo_se_intenta_el_modelo_principal(monkeypatch):
     with pytest.raises(Exception):
         gb._generar_contenido_brief(cliente, "p", con_respaldo=False)
     assert set(llamados) == {gb.MODELO_GEMINI}
+    llamados.clear()
+    with pytest.raises(Exception):
+        gb._generar_contenido_brief(cliente, "p", con_respaldo=False, esperas=(1, 1, 1))
+    assert llamados == [gb.MODELO_GEMINI] * 4
     llamados.clear()
     with pytest.raises(Exception):
         gb._generar_contenido_brief(cliente, "p")

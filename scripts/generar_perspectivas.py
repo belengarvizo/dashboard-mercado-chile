@@ -58,6 +58,10 @@ def _ultima_cmf(macro):
     return None if x.empty else x["fecha"].max()
 
 
+# Saturación del modelo (503): se espera hasta ~10 minutos en total antes de rendirse. Los rechazos no se cobran.
+ESPERAS_SEMANAL = (30, 60, 90, 120, 150, 150)
+
+
 def _redactor(respuestas: list):
     """Llamada a Gemini en modo JSON. Cada respuesta queda en `respuestas` (texto, modelo y finish_reason) para guardarla junto
     a la edición: si FRI no puede leerla, se ve por qué (incidente del 23-12-2026)."""
@@ -71,7 +75,8 @@ def _redactor(respuestas: list):
 
     def redactar(prompt):
         info: dict = {}
-        texto = _generar_contenido_brief(cliente, prompt, config=_CONFIG_JSON, info=info, con_respaldo=False)
+        texto = _generar_contenido_brief(cliente, prompt, config=_CONFIG_JSON, info=info, con_respaldo=False,
+                                         esperas=ESPERAS_SEMANAL)
         respuestas.append({**info, "caracteres": len(texto), "texto": texto})
         return texto
     return redactar
