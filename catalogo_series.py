@@ -262,7 +262,7 @@ def _jobs() -> list[dict]:
     return jobs
 
 
-_PROVEEDOR = {"bcch": ("API del BCCh", "actualizar_bcch.descargar_serie"), "fred": ("FRED (CSV público)", "actualizar_bcch.descargar_serie_fred"),
+_PROVEEDOR = {"bcch": ("API del BCCh", "actualizar_bcch.descargar_serie"), "fred": ("FRED (API oficial con FRED_API_KEY; sin clave, CSV público)", "actualizar_bcch.descargar_serie_fred"),
               "yf": ("Yahoo Finance", "actualizar_bcch.descargar_serie_yfinance")}
 
 

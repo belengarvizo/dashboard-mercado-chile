@@ -137,6 +137,16 @@ NOMBRE_UST2 = "Bono del Tesoro de EEUU a 2 años (UST2Y, proxy 2YY=F)"
 CODIGO_TPM_EEUU = "FRED.DFF"
 NOMBRE_TPM_EEUU = "Tasa de política monetaria de EEUU (Effective Federal Funds Rate)"
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+# API oficial de FRED (23-12-2026). El CSV de la página de gráficos es para personas y FRED lo bloquea a ratos (403 del 21-12);
+# la API es el canal para programas, con clave gratuita (FRED_API_KEY). Sin clave, FRI sigue usando el CSV como antes.
+FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations"
+
+
+class FredError(RuntimeError):
+    """Falla de FRED con un mensaje claro y SIN la URL (la de la API lleva la clave)."""
+
+
+_FRED_CLAVE_RECHAZADA = False   # si FRED rechaza la clave, el resto de la corrida usa el CSV (se avisa una sola vez)
 
 # Treasury Constant Maturity a 1 año (serie "DGS1" del H.15 de la Reserva
 # Federal, publicada en FRED) — la tasa libre de riesgo que pide
@@ -298,11 +308,53 @@ def descargar_serie_yfinance(ticker: str, first_date: str = "2015-01-01") -> lis
     return resultado
 
 
+def _clave_fred() -> str:
+    return (os.environ.get("FRED_API_KEY") or "").strip()
+
+
+def _descargar_fred_api(fred_id: str, first_date: str, clave: str) -> list[dict]:
+    try:
+        r = requests.get(FRED_API_URL, params={"series_id": fred_id, "api_key": clave, "file_type": "json",
+                                               "observation_start": first_date}, timeout=30)
+    except requests.RequestException as e:
+        raise FredError(f"FRED (API) sin respuesta para {fred_id}: {type(e).__name__}") from None
+    if r.status_code != 200:
+        try:
+            detalle = str(r.json().get("error_message", ""))[:160]
+        except ValueError:
+            detalle = ""
+        detalle = detalle.replace(clave, "***") if clave else detalle
+        raise FredError(f"FRED (API) respondió {r.status_code} para {fred_id}" + (f": {detalle}" if detalle else ""))
+    resultado = []
+    for o in r.json().get("observations", []):
+        try:
+            resultado.append({"fecha": datetime.strptime(o["date"], "%Y-%m-%d").date(), "valor": float(o["value"])})
+        except (KeyError, ValueError):   # FRED usa "." para datos faltantes
+            continue
+    return resultado
+
+
 def descargar_serie_fred(fred_id: str, first_date: str = "2015-01-01") -> list[dict]:
-    """Descarga una serie pública de FRED vía su endpoint CSV (no requiere
-    API key para series individuales)."""
-    response = requests.get(FRED_URL, params={"id": fred_id}, timeout=30)
-    response.raise_for_status()
+    """Descarga una serie de FRED: por la API oficial si existe FRED_API_KEY; si no (o si FRED rechaza la clave), por el CSV
+    público de la página de gráficos. En ambos casos pide solo desde `first_date`."""
+    global _FRED_CLAVE_RECHAZADA
+    clave = _clave_fred()
+    if clave and not _FRED_CLAVE_RECHAZADA:
+        try:
+            return _descargar_fred_api(fred_id, first_date, clave)
+        except FredError as e:
+            if " 400 " not in f" {e} " and " 401 " not in f" {e} " and " 403 " not in f" {e} ":
+                raise
+            _FRED_CLAVE_RECHAZADA = True
+            print(f"  [!] FRED rechazó la clave de la API ({e}); el resto de esta corrida usa el CSV público. Revisa FRED_API_KEY.")
+    try:
+        response = requests.get(FRED_URL, params={"id": fred_id, "cosd": first_date}, timeout=30)
+    except requests.RequestException as e:
+        raise FredError(f"FRED (CSV) sin respuesta para {fred_id}: {type(e).__name__}") from None
+    if response.status_code != 200:
+        raise FredError(f"FRED (CSV) respondió {response.status_code} para {fred_id}"
+                        + (": FRED está bloqueando las descargas automáticas; la API oficial con FRED_API_KEY lo evita"
+                           if response.status_code == 403 else ""))
 
     primera_fecha = datetime.strptime(first_date, "%Y-%m-%d").date()
     resultado = []

@@ -403,7 +403,9 @@ hora de la última actualización de cada fuente de datos.
   `F049.DES.TAS.INE.10.M`, encontrada vía `SearchSeries`, usada en
   "Importante" del Brief Premercado.
 
-**FRED (Federal Reserve Economic Data, vía su endpoint CSV público, sin API key):**
+**FRED (Federal Reserve Economic Data):** por la API oficial si existe `FRED_API_KEY` (gratuita; ver `.env.example`); sin
+clave, por el CSV público de la página de gráficos, que FRED a veces bloquea (403). En ambos casos se pide solo la ventana
+reciente, no la historia completa. Si FRED rechaza la clave, el resto de la corrida usa el CSV y lo avisa en el log.
 - Effective Federal Funds Rate (serie `DFF`) — usada como la tasa de
   política monetaria de EEUU en "Importante" del Brief Premercado; el BCCh
   no publica tasas de política de EEUU en su catálogo, y Yahoo Finance no
